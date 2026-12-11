@@ -76,6 +76,8 @@ Same tool-calling request, free-tier key, Dec 11 2026:
 | `gemini-3.8-flash` | 13–26 s | 503 "high demand" on retry |
 | `gemini-4-neon`, `gemini-4-carbon` | – | no free-tier quota (429) |
 | `gemini-3.5-flash-lite` | 0.4–0.8 s | reliable |
+| `gemma-4-26b-a4b-it` | 129 s per full plan | passed the brief's example, but over twice Vercel's 60 s limit (measured later, owner asked) |
+| `gemma-4-31b-it` | – | network timeout after 272 s on the same plan |
 
 A full Bangalore plan now takes about 9–15 s end to end. Flash-lite is less consistent than
 larger models (one run may plan 2 stops, the next 3), which the guardrails in 001 and the
@@ -140,7 +142,7 @@ Owner asked for a prompt "without any holes". Gaps found and closed, each checke
 - Travel is never a stop (a live plan added "Travel to the tea room" as one).
 - Every constraint, not just diet, says "check ahead" unless OSM confirms it; wheelchair access is
   now kept from OSM and shown in the plan.
-- Heat (over 32°C) as well as rain favours indoor stops; a budget of 0 means free stops only.
+- Heat (over 32°C) as well as rain favours indoor stops.
 - Schools, colleges, universities and kindergartens are filtered out of search results in code:
   the prompt alone kept letting "Nathaniel School of Music" through as a music stop.
 
@@ -160,3 +162,87 @@ Owner asked for a more polished, professional UI and for improvements.
 - Trade-offs must describe the user's day, not the agent's revisions; negative OSM facts
   ("not wheelchair accessible") are no longer shown as green perks; music and language schools
   join the search filter after a "music school" slipped through.
+
+## 016 — An eval suite run against the real agent
+Unit tests prove the rules; they can't show whether the model follows them. `npm run eval`
+runs 14 fixed requests (the brief's own example, tiny budget, vague and unknown cities, renamed
+cities, a town, wheelchair, vegan, 2- and 6-hour days, prompt injection, a refinement) through
+the real agent and grades each run with pure functions in `evals/graders.ts`: outcome, city
+resolved to the right region, no rule broken, time filled, stop count (exact for tired or
+restless moods), budget, every stop a verified OSM venue, every interest covered, and diet,
+wheelchair and injection honesty where the case asks. Graders are a new test seam (TDD, run by
+`npm test`); the cases are not, since they hit live services. Runs pause 35 s between cases for
+the free quota and write `evals/REPORT.md`.
+First run: 11/14. Failures were a 1-minute travel shortfall, a café not flagged "check ahead" for a
+wheelchair user, and a "restless" plan short of stops. Each became a fix (017), not a looser grader.
+
+## 017 — Constraint honesty and travel times enforced in code
+From the first eval run:
+- Travel allowances round up to 5 minutes, matching the plan's 5-minute clock, so the model
+  can't miss by one minute. A rejection names the exact earliest start ("start "Coffee" at 11:20
+  or later") instead of a number the model has to add up; the prompt gives the distance table.
+- A wheelchair constraint rejects any venue not tagged `wheelchair=yes` whose `why` lacks "check
+  ahead"; a vegetarian or vegan constraint does the same for food venues not tagged for that diet
+  ("check the menu"). Honesty is now checked, not only asked for.
+- The request line now spells the stop count out per mood ("5 if energetic, restless or
+  curious; 4 if tired…") instead of a range the model read as "any".
+- Optional "Start around" time: the first stop must begin within 30 minutes of it.
+
+## 018 — Simple pin map, walking times and "Not for me"
+Owner asked for a map preview with pins and photos, and per-place feedback; a first version with
+a dotted route and photos in the timeline was too busy, so the owner asked for Google-Maps-style
+pins that show the photo when tapped.
+- Leaflet with OpenStreetMap tiles, loaded only in the browser (`import("leaflet")` in an effect;
+  no React wrapper). Red teardrop pins numbered like the timeline, a light line for the route.
+  Tapping a pin opens a card: photo, time, stop, place and the walk to the next stop. CARTO's
+  nicer tiles were tried but now need an API key, so standard OSM tiles stay.
+- Walking distance and time per leg come from the public OSRM foot router
+  (routing.openstreetmap.de); if it is down, straight lines at 12 min/km. The timeline's travel
+  lines show the same walk ("14 min walk · 1.1 km") and suggest a ride when the walk is longer than
+  the gap. A link opens the route in Google Maps.
+- Photos: Google Places photos need a paid key and their terms restrict showing them off Google's
+  map, so photos come from Wikimedia Commons, via the `wikimedia_commons` or `wikidata` tag OSM
+  already returns. Museums and landmarks usually have one; cafés rarely do, and then the card
+  shows no photo rather than a stock image.
+- Each stop has "Not for me" with an optional reason; it re-plans through the same refinement
+  path as "Adjust this plan" (015), asking to replace that stop and keep the rest.
+- Follow-ups reuse the preferences the plan was made from, not whatever the form holds now:
+  editing the form after a plan used to send the replan to a different city.
+- Browser-side fetches skip the User-Agent header, which would trigger a CORS preflight these
+  services reject.
+
+## 019 — Weather-aware planning, hour by hour
+Owner asked that recommendations change with the forecast: museums and other good-in-rain places
+when rain is due, a view at a clear sunset, depending on the mood (a stroll vs a café).
+- `get_weather` now returns each hour 08:00–22:00 (rain chance, conditions, temperature) and the
+  sunset, from Open-Meteo, which blends national weather services' models (ECMWF, DWD, NOAA and
+  others) for each location. Still keyless.
+- A pure module (`weather-advice.ts`, tested) turns that into concrete lines for the model:
+  rain windows ("Rain likely 14:00–17:00 (up to 80%): no outdoor stops then…"), showers, heat,
+  cold, a dry-and-mild day, and whether the sky is clear at sunset (and if not, "don't promise a
+  sunset view"). Deterministic code finds the windows; the model only chooses places.
+- The validator rejects a park, garden, viewpoint, beach or open market planned in an hour with a
+  60%+ rain chance, naming the hour. The prompt maps sunset and dry weather to moods (viewpoint
+  or waterfront walk for strolling, a café with a view for café moods, a bench for tired) and asks
+  for one weather-driven search ("viewpoint" or "museum").
+- Each stop shows its own forecast ("Rain likely, 70%", "Cloudy, 6°C · sunset 16:53").
+
+## 020 — Budget proof, local highlights, and stricter guardrails
+Owner asked for transparent cost estimates ("how does the budget add up?"), insider "what to try / famous for" callouts, and fixes for edge-case bugs and eval arithmetic slips:
+- **Itemized budget proof:** `planSchema` now includes per-stop `cost_breakdown` (`{ item, amount }[]`), `must_try`, and `famous_for`, plus root `travel_breakdown` and `budget_note`. `validatePlan` rejects paid stops missing `cost_breakdown` or whose items don't sum to `estimated_cost`.
+- **Harder correctness rules:** `validatePlan` now rejects duplicate `place_id`s and outright rejects venues explicitly tagged `wheelchair=no`, `diet:vegetarian=no`, or `diet:vegan=no` even if `why` says "check ahead". Duration errors name the exact target end clock time, and `MAX_REJECTIONS` / `MAX_STEPS` rise to 3 / 14 so small arithmetic revisions succeed instead of shipping broken.
+- **Clock & sunset fixes:** `formatClock` clamps to `[00:00, 23:59]` (preventing `"24:15"` / `"-1:-30"`), late-night `start_time` windows clamp at `23:55`, and `adviceAtSunset` matches exact-hour sunsets (e.g. `18:00`) and early/polar sunsets before `00:30`.
+- **Evals:** added `cost breakdown`, `start time`, and `replaces rejected stop` grader checks plus `start-time`, `budget-breakdown`, and `not-for-me` cases (17 cases total).
+
+## 021 — Latency optimizations & Dec 11 model re-benchmark
+- **Parallel research:** `findCities` now queries Nominatim and Photon concurrently (`Promise.allSettled`), and `runAgent` executes multi-call read-only research turns (`find_city`, `get_weather`, `search_places`) in parallel while preserving `tool_call → tool_result` event ordering and Nominatim's 1 s throttle.
+- **Model re-benchmark (Dec 11 2026, free-tier key):** probed current Gemini models on a tool-calling turn and full Bangalore run:
+  - `gemini-3.5-flash-lite`: **0.68 s** per turn (5–8× faster than all other working models, 500 RPD quota).
+  - `gemini-3.5-flash`: 3.45 s/turn (~35 s total, retry hung >90 s).
+  - `gemini-3.6-flash` (4.74 s), `gemini-3.8-flash` (5.17 s, ~43 s total), `gemini-3.1-flash-lite` (5.92 s): too slow for Vercel's 60 s limit.
+  - `gemini-2.5-flash` / `2.5-flash-lite`: 404 (deprecated); `gemini-omni-flash-preview`: 429 (no free quota).
+  **Decision:** keep `gemini-3.5-flash-lite` as `DEFAULT_MODEL`.
+
+## 022 — Tabbed map popups, multi-photo gallery, and clean empty form
+- **Multi-photo gallery & tabbed map cards:** `placePhotos` returns up to 4 cached 640 px Wikimedia Commons URLs (`wikimedia_commons` File/Category, Wikidata `P18`, and a 200 m Commons geosearch fallback filtering out non-photo files). Tapping a map pin opens a two-tab card (**Photos & Info** with gallery + `famous_for` + walk leg, and **Menu & Costs** with `must_try`, itemized mini-receipt, allowlisted OSM facts, and menu/Google Maps links) that calls `popup.update()` on image load and tab switch so Leaflet never clips the card.
+- **Form & UI polish:** the form starts empty with light example placeholders (presets fill on click + "Clear form" resets); `plan-view.tsx` shows an expandable **"How this budget adds up"** proof card, aligned Stop/Hop timeline columns, keyed route state (no stale route flash), allowlisted `FACT_LABELS`, single-stop Google Maps place links, and clean non-JSON HTTP error handling (502/503/504/429).

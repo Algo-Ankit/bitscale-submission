@@ -19,15 +19,16 @@ const SAME_PLACE_KM = 15;
 const SIZE: Record<string, number> = { city: 3, town: 2 };
 
 export async function findCities(query: string, fetchFn: typeof fetch = fetch): Promise<City[]> {
+  const results = await Promise.allSettled([nominatim(query, fetchFn), photon(query, fetchFn)]);
   const candidates: Candidate[] = [];
   let answered = false;
   let failure: unknown;
-  for (const source of [nominatim, photon]) {
-    try {
-      candidates.push(...(await source(query, fetchFn)));
+  for (const result of results) {
+    if (result.status === "fulfilled") {
+      candidates.push(...result.value);
       answered = true;
-    } catch (error) {
-      failure = error;
+    } else {
+      failure = result.reason;
     }
   }
   if (!answered) throw failure;
@@ -46,7 +47,8 @@ const sizeOf = (kind: string) => SIZE[kind] ?? 1;
 
 const nominatim: CitySource = async (query, fetchFn) => {
   const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "3", featureType: "settlement", "accept-language": "en" });
-  await waitForNominatim();
+  const delay = waitForNominatim();
+  if (delay) await delay;
   const results = await fetchJson<NominatimResult[]>(fetchFn, "Geocoder", `https://nominatim.openstreetmap.org/search?${params}`);
   return results.map((r) => ({
     name: r.name,

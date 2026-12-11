@@ -1,23 +1,51 @@
 @import "tailwindcss";
 
 @theme {
-  --color-haze: #eaf0f5;
-  --color-ink: #1c2b3a;
-  --color-ink-soft: #52606f;
-  --color-marigold: #f2b632;
-  --color-park: #2e7a57;
+  --color-haze: #f3f0e8;
+  --color-paper: #fcfbf8;
+  --color-sand: #e9e3d5;
+  --color-amber-wash: #fdf6e4;
+  --color-ink: #1a2836;
+  --color-ink-soft: #536270;
+  --color-marigold: #f0b02c;
+  --color-park: #276e4e;
   --color-brick: #b8432f;
   --font-display: var(--font-display);
   --font-sans: var(--font-body);
 }
 
 body {
-  background: var(--color-haze);
+  background-color: var(--color-haze);
+  background-image:
+    radial-gradient(ellipse 80% 50% at 10% -10%, rgb(240 176 44 / 0.14), transparent 60%),
+    radial-gradient(ellipse 60% 45% at 95% 0%, rgb(39 110 78 / 0.08), transparent 55%);
+  background-attachment: fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
 :focus-visible {
-  outline: 3px solid var(--color-marigold);
+  outline: 2.5px solid var(--color-marigold);
   outline-offset: 2px;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up {
+    animation: none;
+  }
 }

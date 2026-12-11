@@ -42,6 +42,39 @@ describe("searchPlaces", () => {
     expect(urls[0]).toContain("q=vegetarian+restaurant");
   });
 
+  it("preserves menu, fee, description and wikipedia details while dropping unrelated tags", async () => {
+    const { fetchFn } = fakeFetch([
+      {
+        osm_type: "node",
+        osm_id: 77,
+        name: "MTR",
+        type: "restaurant",
+        lat: "12.9552",
+        lon: "77.5855",
+        extratags: {
+          wikipedia: "en:Mavalli_Tiffin_Room",
+          description: "Historic South Indian tiffin room",
+          fee: "no",
+          charge: "0 INR",
+          menu: "https://mtr.example/menu",
+          "website:menu": "https://mtr.example/full-menu.pdf",
+          "addr:postcode": "560027",
+        },
+      },
+    ]);
+
+    const places = await searchPlaces({ query: "restaurant", near: center }, fetchFn);
+
+    expect(places[0].details).toEqual({
+      wikipedia: "en:Mavalli_Tiffin_Room",
+      description: "Historic South Indian tiffin room",
+      fee: "no",
+      charge: "0 INR",
+      menu: "https://mtr.example/menu",
+      "website:menu": "https://mtr.example/full-menu.pdf",
+    });
+  });
+
   it("leaves out places a visitor cannot walk into, such as schools", async () => {
     const { fetchFn } = fakeFetch([
       { osm_type: "node", osm_id: 55, name: "Nathaniel School of Music", type: "school", lat: "12.9770", lon: "77.5901", extratags: null },

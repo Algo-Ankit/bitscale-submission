@@ -1,11 +1,16 @@
 import type { Issue, Place, Plan, PlanCheck } from "./domain";
 import { distanceKm } from "./geo";
-import { clockMinutes } from "./time";
+import type { HourForecast } from "./data/weather";
+import { clockMinutes, formatClock } from "./time";
+import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
 
 interface Rules {
   budget: number;
   availableMinutes: number;
   places: ReadonlyMap<string, Place>;
+  constraints: string[];
+  startTime?: string;
+  weather?: HourForecast[];
 }
 
 const BUDGET_TOLERANCE = 1.1;
@@ -15,6 +20,23 @@ const UNUSED_MINUTES_ALLOWED = 15;
 const MAX_MINUTES_PER_STOP = 90;
 const MIN_MINUTES_PER_STOP = 60;
 const SHORTEST_STOP_MINUTES = 30;
+const CLOCK_STEP_MINUTES = 5;
+const START_WINDOW_MINUTES = 30;
+const LAST_CLOCK_SLOT = 23 * 60 + 55;
+const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
+const CONFIRMED = new Set(["yes", "only"]);
+const OUTDOOR_CATEGORIES = new Set([
+  "park",
+  "garden",
+  "viewpoint",
+  "beach",
+  "nature_reserve",
+  "playground",
+  "picnic_site",
+  "zoo",
+  "theme_park",
+  "marketplace",
+]);
 
 export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
   const { stops } = plan;
@@ -25,11 +47,15 @@ export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
     total_minutes,
     issues: [
       ...budgetIssues(total_cost, rules.budget),
-      ...durationIssues(total_minutes, rules.availableMinutes),
+      ...costBreakdownIssues(stops),
+      ...durationIssues(stops, total_minutes, rules.availableMinutes),
+      ...startIssues(stops[0].start, rules.startTime),
       ...stopCountIssues(stops.length, rules.availableMinutes),
       ...timelineIssues(stops),
       ...placeIssues(stops, rules.places),
       ...travelIssues(stops, rules.places),
+      ...constraintIssues(stops, rules),
+      ...rainIssues(stops, rules),
     ],
   };
 }
@@ -42,12 +68,55 @@ function budgetIssues(cost: number, budget: number): Issue[] {
   return [{ severity: "error", message: `Plan costs ${cost} but the budget is ${budget}. Cut ${cost - budget}.` }];
 }
 
-function durationIssues(minutes: number, available: number): Issue[] {
+function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
+  return stops.flatMap((stop) => {
+    const items = stop.cost_breakdown ?? [];
+    if (items.length === 0) {
+      if (stop.estimated_cost > 0) {
+        return [
+          {
+            severity: "error",
+            message: `"${stop.title}" has estimated_cost ${stop.estimated_cost} without a cost_breakdown. Add itemized cost_breakdown entries that sum to ${stop.estimated_cost}.`,
+          },
+        ];
+      }
+      return [];
+    }
+    const sum = items.reduce((total, entry) => total + entry.amount, 0);
+    if (Math.round(sum * 100) !== Math.round(stop.estimated_cost * 100)) {
+      return [
+        {
+          severity: "error",
+          message: `"${stop.title}" cost_breakdown sums to ${Number(sum.toFixed(2))}, which doesn't match estimated_cost ${stop.estimated_cost}.`,
+        },
+      ];
+    }
+    return [];
+  });
+}
+
+function durationIssues(stops: Plan["stops"], minutes: number, available: number): Issue[] {
+  const firstStart = stops[0].start;
+  const lastEnd = stops[stops.length - 1].end;
+  const startMin = clockMinutes(firstStart);
+  const maxEnd = formatClock(startMin + available);
   if (minutes > available) {
-    return [{ severity: "error", message: `Plan spans ${minutes} min but the user only has ${available} min.` }];
+    return [
+      {
+        severity: "error",
+        message: `Plan spans ${minutes} min (${firstStart}–${lastEnd}) but the user only has ${available} min. End the last stop by ${maxEnd} (trim ${minutes - available} min).`,
+      },
+    ];
   }
   if (minutes < available - UNUSED_MINUTES_ALLOWED) {
-    return [{ severity: "error", message: `Plan spans ${minutes} min but the user has ${available} min. Fill the time: extend stops or add one.` }];
+    const minEnd = formatClock(startMin + available - UNUSED_MINUTES_ALLOWED);
+    const shortfall = available - UNUSED_MINUTES_ALLOWED - minutes;
+    return [
+      {
+        severity: "error",
+        message: `Plan spans ${minutes} min (${firstStart}–${lastEnd}) but the user has ${available} min. Extend stops so the last stop ends between ${minEnd} and ${maxEnd} (add at least ${shortfall} min).`,
+      },
+    ];
   }
   return [];
 }
@@ -65,6 +134,20 @@ function stopCountIssues(count: number, available: number): Issue[] {
   const needed = min === max ? `${min}` : `${min} to ${max}`;
   const fix = count < min ? "Add a stop." : "Merge or drop a stop.";
   return [{ severity: "error", message: `Plan has ${count} stops but ${available} min needs ${needed}. ${fix}` }];
+}
+
+function startIssues(firstStart: string, wanted?: string): Issue[] {
+  if (!wanted) return [];
+  const early = clockMinutes(wanted);
+  const latest = Math.max(early, Math.min(early + START_WINDOW_MINUTES, LAST_CLOCK_SLOT));
+  const actual = clockMinutes(firstStart);
+  if (actual >= early && actual <= latest) return [];
+  return [
+    {
+      severity: "error",
+      message: `The user wants to start around ${wanted}. Start the first stop between ${wanted} and ${formatClock(latest)}.`,
+    },
+  ];
 }
 
 function timelineIssues(stops: Plan["stops"]): Issue[] {
@@ -85,12 +168,24 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
 }
 
 function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
-  return stops
-    .filter((stop) => stop.place_id && !places.has(stop.place_id))
-    .map((stop) => ({
-      severity: "error",
-      message: `"${stop.title}" uses unknown place_id "${stop.place_id}". Only use ids returned by search_places.`,
-    }));
+  const seen = new Set<string>();
+  return stops.flatMap((stop) => {
+    if (!stop.place_id) return [];
+    if (!places.has(stop.place_id)) {
+      return [
+        {
+          severity: "error",
+          message: `"${stop.title}" uses unknown place_id "${stop.place_id}". Only use ids returned by search_places.`,
+        },
+      ];
+    }
+    if (seen.has(stop.place_id)) {
+      const name = places.get(stop.place_id)?.name ?? stop.place_id;
+      return [{ severity: "error", message: `"${stop.title}" repeats ${name} (${stop.place_id}). Use each place at most once.` }];
+    }
+    seen.add(stop.place_id);
+    return [];
+  });
 }
 
 function travelIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
@@ -100,13 +195,73 @@ function travelIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
     const to = stop.place_id && places.get(stop.place_id);
     if (!from || !to || from === to) return [];
     const km = distanceKm(from, to);
-    const needed = Math.ceil(TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM);
+    const needed = roundUpToClockStep(TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM);
     const gap = clockMinutes(stop.start) - clockMinutes(previous.end);
     if (gap >= needed) return [];
+    const earliest = formatClock(clockMinutes(previous.end) + needed);
     return [
       {
         severity: "error",
-        message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km). Allow about ${needed} min.`,
+        message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km). Allow ${needed} min: start "${stop.title}" at ${earliest} or later.`,
+      },
+    ];
+  });
+}
+
+const roundUpToClockStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES;
+
+function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules): Issue[] {
+  const wanted = constraints.join(" ").toLowerCase();
+  const diet = wanted.includes("vegan") ? "vegan" : wanted.includes("vegetarian") ? "vegetarian" : undefined;
+  return stops.flatMap((stop) => {
+    const place = stop.place_id ? places.get(stop.place_id) : undefined;
+    if (!place) return [];
+    const issues: Issue[] = [];
+    if (wanted.includes("wheelchair")) {
+      if (place.details.wheelchair === "no") {
+        issues.push({
+          severity: "error",
+          message: `"${stop.title}": ${place.name} is tagged wheelchair=no (not wheelchair accessible). Pick an accessible place instead.`,
+        });
+      } else if (place.details.wheelchair !== "yes" && !/check ahead/i.test(stop.why)) {
+        issues.push({
+          severity: "error",
+          message: `"${stop.title}": ${place.name} is not tagged wheelchair accessible. Say "check ahead" in its why.`,
+        });
+      }
+    }
+    if (diet && FOOD_CATEGORIES.has(place.category)) {
+      if (diet === "vegan" && place.details["diet:vegan"] === "no") {
+        issues.push({
+          severity: "error",
+          message: `"${stop.title}": ${place.name} is tagged diet:vegan=no. Pick a vegan-friendly place instead.`,
+        });
+      } else if (place.details["diet:vegetarian"] === "no") {
+        issues.push({
+          severity: "error",
+          message: `"${stop.title}": ${place.name} is tagged diet:vegetarian=no. Pick a ${diet}-friendly place instead.`,
+        });
+      } else if (!CONFIRMED.has(place.details[`diet:${diet}`]) && !/check/i.test(stop.why)) {
+        issues.push({
+          severity: "error",
+          message: `"${stop.title}": ${place.name} is not tagged diet:${diet}. Say "check the menu" in its why.`,
+        });
+      }
+    }
+    return issues;
+  });
+}
+
+function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): Issue[] {
+  return stops.flatMap((stop) => {
+    const place = stop.place_id ? places.get(stop.place_id) : undefined;
+    if (!place || !OUTDOOR_CATEGORIES.has(place.category)) return [];
+    const wet = hoursDuring(weather, stop.start, stop.end).find((hour) => hour.rain_chance_pct >= LIKELY_RAIN_PCT);
+    if (!wet) return [];
+    return [
+      {
+        severity: "error",
+        message: `"${stop.title}" at ${place.name} is outdoors while rain is likely (${wet.rain_chance_pct}% at ${wet.time}). Move it to a dry hour or pick an indoor place.`,
       },
     ];
   });

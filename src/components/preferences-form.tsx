@@ -11,15 +11,42 @@ export interface FormValues {
   mood: string;
   interests: string;
   constraints: string;
+  start_time: string;
 }
 
+export const EMPTY_FORM: FormValues = {
+  city: "",
+  budget: "",
+  available_time: "",
+  mood: "",
+  interests: "",
+  constraints: "",
+  start_time: "",
+};
+
 export function toFormValues(p: Preferences): FormValues {
-  return { ...p, budget: String(p.budget), interests: p.interests.join(", "), constraints: p.constraints.join(", ") };
+  return {
+    ...p,
+    budget: String(p.budget),
+    interests: p.interests.join(", "),
+    constraints: p.constraints.join(", "),
+    start_time: p.start_time ?? "",
+  };
 }
 
 export function toPreferences(v: FormValues): Preferences {
-  const list = (text: string) => text.split(",").map((item) => item.trim()).filter(Boolean);
-  return { ...v, budget: Number(v.budget), interests: list(v.interests), constraints: list(v.constraints) };
+  const list = (text: string) =>
+    text
+      .split(",")
+      .map((item) => item.trim())
+      .filter(Boolean);
+  return {
+    ...v,
+    budget: Number(v.budget),
+    interests: list(v.interests),
+    constraints: list(v.constraints),
+    start_time: v.start_time || undefined,
+  };
 }
 
 interface Field {
@@ -29,18 +56,28 @@ interface Field {
   hint?: string;
   required?: boolean;
   type?: string;
+  span?: boolean;
 }
 
 const WHERE_AND_WHEN: Field[] = [
-  { name: "city", label: "City", placeholder: "Bangalore", required: true },
-  { name: "available_time", label: "Time you have", placeholder: "4 hours", required: true },
-  { name: "budget", label: "Budget", placeholder: "2000", hint: "Per person, local currency", required: true, type: "number" },
+  { name: "city", label: "City", placeholder: "e.g. Bangalore, Paris, Tokyo", required: true, span: true },
+  { name: "available_time", label: "Time you have", placeholder: "e.g. 4 hours", required: true },
+  { name: "start_time", label: "Start around", placeholder: "10:00", hint: "Optional", type: "time" },
+  {
+    name: "budget",
+    label: "Budget",
+    placeholder: "e.g. 2000",
+    hint: "Per person, local currency",
+    required: true,
+    type: "number",
+    span: true,
+  },
 ];
 
 const ABOUT_YOU: Field[] = [
-  { name: "mood", label: "Mood", placeholder: "Tired but wants to do something fun" },
-  { name: "interests", label: "Interests", placeholder: "food, music, walks", hint: "Separate with commas" },
-  { name: "constraints", label: "Constraints", placeholder: "vegetarian, avoid crowds", hint: "Separate with commas" },
+  { name: "mood", label: "Mood", placeholder: "e.g. Tired but wants something fun" },
+  { name: "interests", label: "Interests", placeholder: "e.g. food, live music, walks", hint: "Separate with commas" },
+  { name: "constraints", label: "Constraints", placeholder: "e.g. vegetarian, avoid crowds", hint: "Separate with commas" },
 ];
 
 interface Props {
@@ -50,10 +87,19 @@ interface Props {
   onSubmit(): void;
 }
 
+function sameValues(a: FormValues, b: FormValues): boolean {
+  return (Object.keys(EMPTY_FORM) as (keyof FormValues)[]).every((key) => a[key] === b[key]);
+}
+
 export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props) {
-  const input = (field: Field) => (
-    <label key={field.name} className={field.name === "city" ? "col-span-2 block" : "block"}>
-      <span className="text-sm font-medium">{field.label}</span>
+  const hasText = Object.values(values).some((v) => v.trim() !== "");
+
+  const renderField = (field: Field) => (
+    <label key={field.name} className={field.span ? "col-span-2 block" : "block"}>
+      <span className="flex items-baseline justify-between text-sm font-medium text-ink">
+        <span>{field.label}</span>
+        {field.required && <span className="text-[11px] font-normal text-ink-soft">Required</span>}
+      </span>
       <input
         name={field.name}
         type={field.type ?? "text"}
@@ -62,7 +108,7 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
         min={field.type === "number" ? 0 : undefined}
         placeholder={field.placeholder}
         onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-1 w-full rounded-lg border border-ink/15 bg-white px-3 py-2 placeholder:text-ink-soft/60 hover:border-ink/30"
+        className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-[0.94rem] text-ink placeholder:text-ink-soft/45 transition-colors hover:border-ink/28 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-marigold/50 disabled:bg-haze/50"
       />
       {field.hint && <span className="mt-1 block text-xs text-ink-soft">{field.hint}</span>}
     </label>
@@ -70,43 +116,74 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
 
   return (
     <form
-      className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm"
+      className="rounded-2xl border border-ink/10 bg-paper p-5 shadow-[0_10px_34px_rgb(26_40_54/0.06)] sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      <p className="text-sm text-ink-soft">Start from an example</p>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {PRESETS.map((preset) => (
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Start from an example</p>
+        {hasText && (
           <button
-            key={preset.label}
             type="button"
             disabled={disabled}
-            onClick={() => onChange(toFormValues(preset.preferences))}
-            className="rounded-full bg-haze px-3 py-1 text-sm hover:bg-marigold/30 disabled:opacity-50"
+            onClick={() => onChange(EMPTY_FORM)}
+            className="text-xs font-medium text-ink-soft underline decoration-ink/25 underline-offset-2 transition-colors hover:text-ink disabled:opacity-40"
           >
-            {preset.label}
+            Clear form
           </button>
-        ))}
+        )}
+      </div>
+      <div className="mt-2.5 flex flex-wrap gap-1.5">
+        {PRESETS.map((preset) => {
+          const presetValues = toFormValues(preset.preferences);
+          const active = sameValues(values, presetValues);
+          return (
+            <button
+              key={preset.label}
+              type="button"
+              disabled={disabled}
+              aria-pressed={active}
+              onClick={() => onChange(presetValues)}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
+                active
+                  ? "border-marigold bg-amber-wash text-ink shadow-2xs"
+                  : "border-ink/10 bg-haze/80 text-ink-soft hover:border-marigold/60 hover:bg-amber-wash/70 hover:text-ink"
+              }`}
+            >
+              {preset.label}
+            </button>
+          );
+        })}
       </div>
 
-      <fieldset disabled={disabled} className="mt-5">
-        <legend className="font-display font-semibold">Where and when</legend>
-        <div className="mt-2 grid grid-cols-2 gap-3">{WHERE_AND_WHEN.map(input)}</div>
+      <fieldset disabled={disabled} className="mt-5 border-t border-ink/8 pt-5">
+        <legend className="font-display text-sm font-semibold tracking-tight text-ink">Where and when</legend>
+        <div className="mt-2.5 grid grid-cols-2 gap-3">{WHERE_AND_WHEN.map(renderField)}</div>
       </fieldset>
 
-      <fieldset disabled={disabled} className="mt-5 space-y-3">
-        <legend className="font-display font-semibold">About you</legend>
-        <div className="mt-2 space-y-3">{ABOUT_YOU.map(input)}</div>
+      <fieldset disabled={disabled} className="mt-5 border-t border-ink/8 pt-5">
+        <legend className="font-display text-sm font-semibold tracking-tight text-ink">About you</legend>
+        <div className="mt-2.5 space-y-3">{ABOUT_YOU.map(renderField)}</div>
       </fieldset>
 
       <button
         type="submit"
         disabled={disabled}
-        className="mt-6 w-full rounded-full bg-ink px-5 py-3 font-display text-lg font-semibold text-white hover:bg-ink/90 disabled:opacity-60"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 font-display text-base font-semibold text-white shadow-[0_6px_18px_rgb(26_40_54/0.2)] transition-all hover:bg-ink/90 active:scale-[0.99] disabled:opacity-60"
       >
-        {disabled ? "Planning your Saturday…" : "Plan my Saturday"}
+        {disabled ? (
+          <>
+            <span
+              aria-hidden
+              className="size-4 rounded-full border-2 border-marigold border-t-transparent motion-safe:animate-spin"
+            />
+            Planning your Saturday…
+          </>
+        ) : (
+          "Plan my Saturday"
+        )}
       </button>
       <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
     </form>

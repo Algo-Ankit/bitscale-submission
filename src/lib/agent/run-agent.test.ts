@@ -44,12 +44,41 @@ const noNetwork = (async () => {
 
 const cityResponse = [{ name: "Bengaluru", display_name: "Bengaluru, Karnataka, India", addresstype: "city", lat: "12.9768", lon: "77.5901" }];
 const noPhotonCities = { features: [] };
-const weatherResponse = {
-  daily: { weather_code: [0], temperature_2m_max: [29], temperature_2m_min: [16], precipitation_probability_max: [5] },
-};
+const hourly = Array.from({ length: 24 }, (_, h) => `2026-12-12T${String(h).padStart(2, "0")}:00`);
+const forecastWithRainChance = (rainChance: number) => ({
+  daily: {
+    weather_code: [0],
+    temperature_2m_max: [29],
+    temperature_2m_min: [16],
+    precipitation_probability_max: [rainChance],
+    sunrise: ["2026-12-12T06:31"],
+    sunset: ["2026-12-12T17:52"],
+  },
+  hourly: {
+    time: hourly,
+    temperature_2m: hourly.map(() => 22),
+    precipitation_probability: hourly.map(() => rainChance),
+    weather_code: hourly.map(() => (rainChance >= 60 ? 61 : 0)),
+  },
+});
+const weatherResponse = forecastWithRainChance(5);
 const placesResponse = [
   { osm_type: "way", osm_id: 1, name: "Cubbon Park", type: "park", lat: "12.9763", lon: "77.5929", extratags: null },
 ];
+
+function routedFetch(weather = weatherResponse): typeof fetch {
+  return (async (input: string | URL | Request) => {
+    const url = String(input);
+    const body = url.includes("photon.komoot.io")
+      ? noPhotonCities
+      : url.includes("api.open-meteo.com")
+        ? weather
+        : url.includes("featureType=settlement")
+          ? cityResponse
+          : placesResponse;
+    return new Response(JSON.stringify(body), { status: 200 });
+  }) as typeof fetch;
+}
 
 const genericPlan = (): Plan => ({ ...planAt("W1", 0), stops: [{ ...planAt("W1", 0).stops[0], place_id: undefined }] });
 
@@ -57,7 +86,18 @@ function planAt(placeId: string, estimated_cost: number): Plan {
   return {
     headline: "Green and slow",
     summary: "Gentle walk for a tired day.",
-    stops: [{ place_id: placeId, title: "Walk in Cubbon Park", start: "10:00", end: "11:30", estimated_cost, why: "You like walks" }],
+    stops: [
+      {
+        place_id: placeId,
+        title: "Walk in Cubbon Park",
+        start: "10:00",
+        end: "11:30",
+        estimated_cost,
+        cost_breakdown: estimated_cost > 0 ? [{ item: "Entry & snacks", amount: estimated_cost }] : [],
+        must_try: [],
+        why: "You like walks",
+      },
+    ],
     travel_cost: 100,
     tradeoffs: [],
     backup_plan: "Library cafe if it rains.",
@@ -75,13 +115,12 @@ const researchCalls: ToolCall[][] = [
 describe("runAgent", () => {
   it("researches with tools and returns the accepted plan with its places", async () => {
     const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }]);
-    const { fetchFn } = fakeFetch(cityResponse, noPhotonCities, weatherResponse, placesResponse);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
 
     expect(events.filter((e) => e.type === "tool_result")).toEqual([
       { type: "tool_result", name: "find_city", ok: true, summary: "Found Bengaluru, Karnataka, India" },
-      { type: "tool_result", name: "get_weather", ok: true, summary: "Saturday 2026-12-12: clear sky, 16-29°C, 5% rain" },
+      { type: "tool_result", name: "get_weather", ok: true, summary: "Saturday 2026-12-12: clear sky, 16-29°C, 5% rain, sunset 17:52" },
       { type: "tool_result", name: "search_places", ok: true, summary: '1 places for "park"' },
       { type: "tool_result", name: "submit_plan", ok: true, summary: "Plan accepted: 100 total, 90 min" },
     ]);
@@ -90,8 +129,59 @@ describe("runAgent", () => {
       plan: planAt("W1", 0),
       check: { total_cost: 100, total_minutes: 90, issues: [] },
       places: { W1: { name: "Cubbon Park" } },
+      weather: { sunset: "17:52" },
     });
     expect(inputs[0]).toContain("Plan my Saturday, 2026-12-12.");
+  });
+
+  it("runs independent research tool calls in parallel while preserving tool_call -> tool_result order", async () => {
+    let weatherStarted = false;
+    let searchStartedWhileWeatherInFlight = false;
+    let releaseWeather!: () => void;
+    const weatherGate = new Promise<void>((resolve) => {
+      releaseWeather = resolve;
+    });
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes("api.open-meteo.com")) {
+        weatherStarted = true;
+        await weatherGate;
+        return new Response(JSON.stringify(weatherResponse), { status: 200 });
+      }
+      if (url.includes("nominatim.openstreetmap.org") && !url.includes("featureType=settlement")) {
+        if (weatherStarted) {
+          searchStartedWhileWeatherInFlight = true;
+          releaseWeather();
+        }
+        return new Response(JSON.stringify(placesResponse), { status: 200 });
+      }
+      const body = url.includes("photon.komoot.io") ? noPhotonCities : cityResponse;
+      return new Response(JSON.stringify(body), { status: 200 });
+    }) as typeof fetch;
+
+    const { client } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }]);
+    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+
+    expect(searchStartedWhileWeatherInFlight).toBe(true);
+    const trace = events.filter((e) => e.type === "tool_call" || e.type === "tool_result").map((e) => `${e.type}:${e.name}`);
+    expect(trace).toEqual([
+      "tool_call:find_city",
+      "tool_result:find_city",
+      "tool_call:get_weather",
+      "tool_result:get_weather",
+      "tool_call:search_places",
+      "tool_result:search_places",
+      "tool_call:submit_plan",
+      "tool_result:submit_plan",
+    ]);
+  });
+
+  it("rejects a park walk planned for hours when rain is likely", async () => {
+    const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }], [{ name: "submit_plan", args: planAt("W1", 0) }]);
+
+    await collect(runAgent(request, { llm: client, fetchFn: routedFetch(forecastWithRainChance(70)), today: new Date("2026-12-09") }));
+
+    expect(JSON.stringify(inputs[3])).toContain("outdoors while rain is likely (70% at 10:00)");
   });
 
   it("sends rejection issues back so the agent can revise the plan", async () => {
@@ -101,9 +191,8 @@ describe("runAgent", () => {
       [{ name: "submit_plan", args: overBudget }],
       [{ name: "submit_plan", args: planAt("W1", 0) }],
     );
-    const { fetchFn } = fakeFetch(cityResponse, noPhotonCities, weatherResponse, placesResponse);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
 
     expect(events).toContainEqual({
       type: "tool_result",
@@ -120,12 +209,11 @@ describe("runAgent", () => {
     expect(events.at(-1)).toMatchObject({ type: "plan", check: { issues: [] } });
   });
 
-  it("ships the plan with its issues after two rejected revisions", async () => {
+  it("ships the plan with its issues after three rejected revisions", async () => {
     const overBudget = { name: "submit_plan", args: planAt("W1", 5000) };
-    const { client } = scriptedLlm(...researchCalls, [overBudget], [overBudget], [overBudget]);
-    const { fetchFn } = fakeFetch(cityResponse, noPhotonCities, weatherResponse, placesResponse);
+    const { client } = scriptedLlm(...researchCalls, [overBudget], [overBudget], [overBudget], [overBudget]);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
 
     expect(events.at(-1)).toMatchObject({
       type: "plan",
@@ -181,7 +269,7 @@ describe("runAgent", () => {
 
     const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
 
-    expect(events.filter((e) => e.type === "tool_call")).toHaveLength(12);
+    expect(events.filter((e) => e.type === "tool_call")).toHaveLength(14);
     expect(events.at(-1)).toEqual({ type: "error", message: "The planner took too many steps without finishing. Please try again." });
   });
 });

@@ -11,6 +11,11 @@ export const preferencesSchema = z.object({
   mood: z.string().trim().default(""),
   interests: z.array(z.string().trim().min(1)).default([]),
   constraints: z.array(z.string().trim().min(1)).default([]),
+  start_time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Give the start time as HH:MM, e.g. 10:00.")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -41,11 +46,24 @@ export const planSchema = z.object({
         start: clockTime,
         end: clockTime,
         estimated_cost: z.number().min(0).describe("Total spend at this stop for the user, local currency"),
+        cost_breakdown: z
+          .array(
+            z.object({
+              item: z.string().describe("Specific dish, drink, ticket or activity"),
+              amount: z.number().min(0).describe("Estimated cost in local currency"),
+            }),
+          )
+          .default([])
+          .describe("Itemized estimate adding up to estimated_cost (empty only when free)"),
+        must_try: z.array(z.string()).default([]).describe("Specific dishes, drinks, or signature highlights to try here"),
+        famous_for: z.string().optional().describe("What locals and reviews praise most about this place"),
         why: z.string().describe("Why this stop fits the user's mood, interests and constraints"),
       }),
     )
     .min(1),
   travel_cost: z.number().min(0).describe("Estimated total local transport cost"),
+  travel_breakdown: z.string().optional().describe("How travel_cost was estimated, e.g. '2 short auto/metro rides (~3 km total)'"),
+  budget_note: z.string().optional().describe("Short honest note explaining how costs were estimated from local prices"),
   tradeoffs: z.array(z.string()).describe("Honest trade-offs, e.g. slightly over budget but calmer"),
   backup_plan: z.string().describe("What to do if it rains or a place is closed"),
 });

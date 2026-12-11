@@ -17,17 +17,22 @@ curl -N https://saturday-planner-chi.vercel.app/api/plan -H "Content-Type: appli
 Browser ──POST /api/plan──▶ Agent loop (Gemini decides which tool to call next)
    ▲                           │
    │   NDJSON event stream     ├─ find_city      → Nominatim (OpenStreetMap)
-   └───────────────────────────┤  get_weather    → Open-Meteo, coming Saturday
+   └───────────────────────────┤  get_weather    → Open-Meteo, hourly + sunset
      thought / tool_call /     ├─ search_places  → Nominatim with OSM tags, Photon fallback
      tool_result / plan /      ├─ submit_plan    → deterministic checks, rejects bad plans
      clarify / error           └─ ask_user       → 1–2 clarifying questions, ends the run
 ```
 
-- **The model plans, code verifies.** `submit_plan` checks the budget (up to 10% over is allowed but flagged), the time window, overlapping stops, travel time between venues (10 min + 4 min/km) and that every venue came from a search. A failing plan goes back to the model with the exact issues; after two rejections it ships with the issues shown to the user.
+- **The model plans, code verifies.** `submit_plan` checks the budget (up to 10% over is allowed but flagged), itemized `cost_breakdown` sums, the time window, overlapping or duplicate stops, travel time between venues (10 min + 4 min/km), explicit negative OSM tags (`wheelchair=no`, `diet:vegetarian=no`, `diet:vegan=no`), and that every venue came from a search. A failing plan goes back to the model with the exact issues; after three rejections it ships with the issues shown to the user.
+- **Budget proof & local highlights:** every paid stop itemizes its dishes/drinks/tickets in a mini-receipt that adds up to the total (alongside an expandable **"How this budget adds up"** breakdown), and highlights **what to try** (`must_try`) and what locals love (`famous_for`).
 - **Every stop says why it fits you**, quoting your mood, interests and constraints. Trade-offs and a backup plan are part of the plan's schema, so the model can't skip them.
-- **Venue facts are shown, not just claimed:** OSM tags such as `diet:vegetarian=only`, cuisine and opening hours appear next to each stop.
+- **Venue facts are shown, not just claimed:** allowlisted OSM tags such as `diet:vegetarian=only`, cuisine, wheelchair access, and opening hours appear next to each stop.
 - **The live trace** shows each tool call and its result as it happens, then folds away once the plan arrives.
 - **Adjust this plan:** one click for cheaper, more relaxed, indoors only or different places, or type any change. The agent re-plans with your request.
+- **Not for me:** reject any single stop (with an optional reason) and the agent replaces just that one.
+- **Weather-aware:** the hourly forecast and sunset shape the plan. Rain hours get museums, galleries and covered places; a clear sunset gets a view that suits the mood. Each stop shows its own forecast, and outdoor stops in rainy hours are rejected in code.
+- **Interactive tabbed map:** numbered pins; tap one to switch between **Photos & Info** (multi-photo Wikimedia Commons gallery, what it's known for, walk to next stop) and **Menu & Costs** (what to try, itemized cost receipt, OSM venue facts, and menu/Google Maps links). Travel lines show walking time and distance, and the route opens in Google Maps.
+- **Start around:** optionally pick when the day starts.
 
 ### Failure handling
 
@@ -37,7 +42,7 @@ Browser ──POST /api/plan──▶ Agent loop (Gemini decides which tool to c
 | No matching venues, or the place services are down | A fallback plan of general ideas, clearly marked "no verified venue" |
 | Plan breaks budget, time or travel rules | Rejected with reasons; the model revises it |
 | Model overloaded or rate-limited | Automatic retries with backoff |
-| Model error, missing API key, endless loop | One readable error message; the loop stops after 12 steps |
+| Model error, missing API key, endless loop | One readable error message; the loop stops after 14 steps |
 | Invalid input (e.g. time "a while") | 400 with a message saying how to fix it |
 
 ## Run locally
@@ -53,19 +58,23 @@ npm run dev                  # http://localhost:3000
 `GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, chosen for latency; see [DECISIONS.md](DECISIONS.md) 008).
 
 ```bash
-npm test         # 50 tests: planning rules, data adapters, agent loop, API route
+npm test         # 95 tests: planning rules, data adapters, agent loop, API route, eval graders
 npm run lint
 npm run build
+npm run eval     # runs 17 real requests through the agent and grades them (about 12 min on the free quota)
 ```
+
 
 ## Project layout
 
 ```
 src/lib/time.ts, geo.ts, validate-plan.ts   pure planning rules
-src/lib/data/                               Nominatim, Photon, Open-Meteo adapters
+src/lib/data/                               Nominatim, Photon, Open-Meteo, OSRM, Wikidata adapters
+src/lib/weather-advice.ts                   turns the hourly forecast into planning advice
 src/lib/agent/                              agent loop, tools, prompt, Gemini adapter, LlmClient port
 src/lib/plan-handler.ts                     streaming API handler (wired up in src/app/api/plan/route.ts)
-src/components/                             form, live trace, plan timeline, clarify box
+src/components/                             form, live trace, plan timeline, route map, clarify box
+evals/                                      eval cases, graders and the runner behind npm run eval
 ```
 
 The agent depends on a small `LlmClient` interface, not on Gemini, so tests drive it with a scripted fake and another provider needs only one new adapter file.

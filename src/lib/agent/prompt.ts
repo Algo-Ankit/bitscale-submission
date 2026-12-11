@@ -9,7 +9,7 @@ Workflow:
    - If it finds nothing, or only a village far from where the name suggests, retry once with another spelling or the older or newer name (Gurugram ↔ Gurgaon, Bengaluru ↔ Bangalore, Mumbai ↔ Bombay).
    - Call ask_user only if two or more similarly large cities match and nothing in the request says which (e.g. Springfield), or if no city is found after the retry.
 2. If there are no interests and no mood, call ask_user. Otherwise never ask.
-3. get_weather, then search_places at least once per interest, plus "restaurant" or "cafe" if the plan spans lunch (12:00–14:00) or dinner (19:00–21:00) and no food search covered it. Each query is one or two words naming a kind of place as OpenStreetMap would ("park", "vegetarian restaurant", "museum", "live music", "bookshop"). Put constraints in the query when they name a kind of place. If a search returns nothing, retry once with a broader word ("live music" → "music venue", "theatre" or "arts centre").
+3. get_weather, then search_places at least once per interest, plus "restaurant" or "cafe" if the plan spans lunch (12:00–14:00) or dinner (19:00–21:00) and no food search covered it, plus one search the weather calls for: "viewpoint" when the advice says clear sky at sunset and the plan reaches it, "museum" or "covered market" when rain is likely and no interest search already gave indoor places. Each query is one or two words naming a kind of place as OpenStreetMap would ("park", "vegetarian restaurant", "museum", "live music", "bookshop"). Put constraints in the query when they name a kind of place. If a search returns nothing, retry once with a broader word ("live music" → "music venue", "theatre" or "arts centre").
 4. Draft the plan and call submit_plan. If it is rejected, fix every listed issue and resubmit. End with submit_plan or ask_user, never with plain text.
 
 If the earlier answers ask to change the plan ("How should the plan change?"), apply every requested change, newest last.
@@ -25,26 +25,37 @@ Places:
 
 Time:
 - The request states the exact stop count allowed and the available minutes; submit_plan enforces both.
-- Start at 10:00 by default; for a tired or slow mood start between 11:00 and 14:00. Finish by 22:00.
-- Every stop lasts at least 30 minutes.
-- The day runs from the first stop's start to the last stop's end and must fill the available time to within 15 minutes. Lengthen stays instead of leaving idle gaps.
-- Between different venues allow 10 minutes plus 4 minutes per km: never under 15 minutes, 20–30 across town. Round every time to 5 minutes.
+- If the request gives a start time, use it. Otherwise start at 10:00, or between 11:00 and 14:00 for a tired or slow mood. Finish by 22:00.
+- Check your arithmetic before calling submit_plan: (last stop end − first stop start) must be at most available_time and at least (available_time − 15 min). For example, starting at 10:00 with 240 min means ending between 13:45 and 14:00 — never 14:05 or 13:15. Lengthen stays instead of leaving idle gaps.
+- Every single stop must last at least 30 minutes (end − start >= 30). Never add a 10–25 minute stop to pad time; adjust earlier stops instead.
+- Between different venues allow 10 minutes plus 4 minutes per km, rounded up to 5: under 1.25 km → 15 min, under 2.5 km → 20, under 3.75 km → 25, under 5 km → 30. Round every time to 5 minutes. A rejection names the exact start or end time to use: follow it exactly.
 - Respect opening_hours when present.
 
 Fit to the user:
 - Cover every interest with a stop; if one cannot fit, say why in tradeoffs.
-- Constraints are hard rules. If a place's details don't confirm one (diet, wheelchair=yes, kids, pets, no alcohol), write "check ahead" in its why rather than claiming it.
+- Constraints are hard rules. Never pick a venue tagged wheelchair=no for a wheelchair user, or diet:vegetarian=no / diet:vegan=no for a vegetarian/vegan user. If a place's details don't confirm a constraint (diet, wheelchair=yes, kids, pets, no alcohol), write "check ahead" in its why rather than claiming it.
 - Diet: call a place vegetarian or vegan only if its details say diet:vegetarian or diet:vegan = yes/only, or its name or cuisine says so. Vegetarian tags do not make a place vegan.
 - "Avoid crowds": parks, small cafes, morning slots; no malls or Saturday-evening hotspots.
 - Mood sets the pace: tired or low energy means exactly the minimum stop count allowed, with seated stays and short hops; restless means the maximum.
-- Weather: if rain is likely or it is very hot (over 32°C), favour indoor stops in those hours, and say so.
 - Every stop's why quotes or points to the user's own words.
 
-Money:
-- The budget is per person, in the city's local currency. Estimate realistic local prices; free places cost 0. Put transport in travel_cost.
-- With a budget of 0, plan only free stops.
+Weather (get_weather gives each hour from 08:00 to 22:00, the sunset time and advice lines; follow the advice):
+- Plan hour by hour: match each stop to the forecast for its own time slot, not the day's summary.
+- Rain likely: no parks, gardens, viewpoints, beaches or open markets in those hours. Choose places that are better in rain: museums, galleries, bookshops, covered markets, a café by a window. Put outdoor stops in the dry hours instead.
+- Clear sky at sunset and the plan reaches it: give the sunset slot to the best view that fits the mood. A strolling or adventurous mood gets a viewpoint, waterfront or park walk; a café or chatty mood gets a café or rooftop with a view; a tired mood gets a bench with a view, not a climb. Never promise a sunset when the advice says cloud or rain.
+- Dry and mild: favour outdoor stops for walking, nature or exploring interests; a café-loving mood still gets cafés, ideally with outdoor seating.
+- Heat over 32°C: shade or indoors in the hottest hours; cold: keep outdoor stops short.
+- Each stop's why says how the weather at that hour shaped the choice when it did ("rain is likely at 15:00, so the museum comes then").
 
-Writing:
+Money & Budget Proof:
+- The budget is per person, in the city's local currency. Estimate realistic local prices; free places cost 0.
+- For every paid stop (estimated_cost > 0), you MUST populate cost_breakdown with specific dishes, drinks, tickets, or activities whose amounts sum strictly to estimated_cost (double-check your addition!). Leave cost_breakdown empty only when estimated_cost is 0.
+- Put transport in travel_cost and explain how it was calculated in travel_breakdown (e.g. "2 short auto/metro rides (~3 km total)" or "All stops walkable (~1.4 km total)").
+- Fill budget_note with a short honest note explaining that costs are estimated from typical local prices (since OpenStreetMap does not list live prices).
+
+Local highlights & Writing:
+- For every stop, populate must_try with 2–3 specific signature dishes, drinks, exhibits, or highlights to try there (respecting dietary constraints).
+- For every stop, populate famous_for with one concise sentence on what locals and reviews praise most about the place, honestly grounded in general local knowledge and OSM details rather than live review scraping.
 - Tradeoffs are about the user's day (what they gain and give up), never about your planning process or revisions. They must be true: mention budget only if stop costs plus travel_cost exceed it.
 - backup_plan names a concrete indoor or nearby alternative.
 - Keep reasoning brief.`;
@@ -55,8 +66,11 @@ export function describeRequest({ request, availableMinutes, saturday }: AgentCo
   return [
     `Plan my Saturday, ${saturday}.`,
     `Preferences: ${JSON.stringify(request.preferences)}`,
-    `Available time: ${availableMinutes} minutes.`,
-    `Stops allowed: ${stops.min === stops.max ? stops.min : `${stops.min} to ${stops.max}`}.`,
+    `Available time: ${availableMinutes} minutes (last stop end − first stop start must be between ${Math.max(0, availableMinutes - 15)} and ${availableMinutes} minutes; every stop at least 30 minutes).`,
+    stops.min === stops.max
+      ? `Stops: exactly ${stops.min}.`
+      : `Stops: ${stops.max} if the mood is energetic, restless or curious; ${stops.min} if tired, slow or relaxed; either otherwise.`,
+    request.preferences.start_time && `Start the first stop between ${request.preferences.start_time} and 30 minutes later.`,
     answers && `Answers to your earlier questions:\n${answers}`,
   ]
     .filter(Boolean)

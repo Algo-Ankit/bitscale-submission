@@ -18,3 +18,10 @@ export function clockMinutes(hhmm: string): number {
   const [hours, minutes] = hhmm.split(":").map(Number);
   return hours * 60 + minutes;
 }
+
+const MAX_CLOCK_MINUTES = 23 * 60 + 59;
+
+export function formatClock(minutes: number): string {
+  const clamped = Math.min(MAX_CLOCK_MINUTES, Math.max(0, Math.round(minutes)));
+  return `${String(Math.floor(clamped / 60)).padStart(2, "0")}:${String(clamped % 60).padStart(2, "0")}`;
+}

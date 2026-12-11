@@ -12,7 +12,8 @@ export interface AgentDeps {
   today: Date;
 }
 
-const MAX_STEPS = 12;
+const MAX_STEPS = 14;
+const PARALLEL_TOOLS = new Set(["find_city", "get_weather", "search_places"]);
 const NUDGE = "Continue. Finish by calling submit_plan, or ask_user if you truly need more information.";
 
 export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGenerator<AgentEvent> {
@@ -38,15 +39,25 @@ export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGen
     for (const text of reply.thoughts) yield { type: "thought", text };
 
     const results: ToolResult[] = [];
-    for (const call of reply.toolCalls) {
-      yield { type: "tool_call", name: call.name, args: call.args };
-      const outcome = await runTool(call, ctx);
-      yield { type: "tool_result", name: call.name, ok: outcome.ok, summary: outcome.summary };
-      if (outcome.final) {
-        yield outcome.final;
-        return;
+    if (reply.toolCalls.length > 1 && reply.toolCalls.every((call) => PARALLEL_TOOLS.has(call.name))) {
+      const pending = reply.toolCalls.map((call) => ({ call, promise: runTool(call, ctx) }));
+      for (const { call, promise } of pending) {
+        yield { type: "tool_call", name: call.name, args: call.args };
+        const outcome = await promise;
+        yield { type: "tool_result", name: call.name, ok: outcome.ok, summary: outcome.summary };
+        results.push({ call, output: outcome.output });
       }
-      results.push({ call, output: outcome.output });
+    } else {
+      for (const call of reply.toolCalls) {
+        yield { type: "tool_call", name: call.name, args: call.args };
+        const outcome = await runTool(call, ctx);
+        yield { type: "tool_result", name: call.name, ok: outcome.ok, summary: outcome.summary };
+        if (outcome.final) {
+          yield outcome.final;
+          return;
+        }
+        results.push({ call, output: outcome.output });
+      }
     }
     input = results.length > 0 ? results : NUDGE;
   }

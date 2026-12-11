@@ -22,11 +22,24 @@ function plan(stops: Partial<Plan["stops"][number]>[], travel_cost = 100): Plan 
     travel_cost,
     tradeoffs: [],
     backup_plan: "Stay in the cafe.",
-    stops: stops.map((s) => ({ title: "Stop", start: "10:00", end: "11:00", estimated_cost: 0, why: "Fits", ...s })),
+    stops: stops.map((s) => {
+      const estimated_cost = s.estimated_cost ?? 0;
+      const cost_breakdown = s.cost_breakdown ?? (estimated_cost > 0 ? [{ item: "Order", amount: estimated_cost }] : []);
+      return {
+        title: "Stop",
+        start: "10:00",
+        end: "11:00",
+        estimated_cost,
+        cost_breakdown,
+        must_try: [],
+        why: "Fits",
+        ...s,
+      };
+    }),
   };
 }
 
-const rules = { budget: 2000, availableMinutes: 60, places };
+const rules = { budget: 2000, availableMinutes: 60, places, constraints: [] as string[] };
 const fourHours = { ...rules, availableMinutes: 240 };
 
 describe("validatePlan", () => {
@@ -59,20 +72,24 @@ describe("validatePlan", () => {
     ]);
   });
 
-  it("rejects a plan longer than the time the user has", () => {
+  it("rejects a plan longer than the time the user has with exact target end time", () => {
     const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "12:00" }]), rules);
 
     expect(check.issues).toEqual([
-      { severity: "error", message: "Plan spans 120 min but the user only has 60 min." },
+      {
+        severity: "error",
+        message: "Plan spans 120 min (10:00–12:00) but the user only has 60 min. End the last stop by 11:00 (trim 60 min).",
+      },
     ]);
   });
 
-  it("rejects a plan that leaves more than 15 minutes of the user's time unused", () => {
-    const check = validatePlan(plan([{ place_id: cubbonPark.id }]), { ...rules, availableMinutes: 90 });
+  it("rejects a plan that leaves more than 15 minutes of the user's time unused with target end window", () => {
+    const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "12:15" }]), { ...rules, availableMinutes: 180 });
 
-    expect(check.issues).toEqual([
-      { severity: "error", message: "Plan spans 60 min but the user has 90 min. Fill the time: extend stops or add one." },
-    ]);
+    expect(check.issues).toContainEqual({
+      severity: "error",
+      message: "Plan spans 135 min (10:00–12:15) but the user has 180 min. Extend stops so the last stop ends between 12:45 and 13:00 (add at least 30 min).",
+    });
   });
 
   it("rejects too few stops for the time: one stop per 90 minutes at least", () => {
@@ -118,13 +135,27 @@ describe("validatePlan", () => {
   it("rejects a stop that starts before the previous one ends", () => {
     const check = validatePlan(
       plan([
-        { title: "Walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" },
-        { title: "Coffee", place_id: cubbonPark.id, start: "10:30", end: "12:00" },
+        { title: "Walk", start: "10:00", end: "11:00" },
+        { title: "Coffee", start: "10:30", end: "12:00" },
       ]),
       { ...rules, availableMinutes: 120 },
     );
 
     expect(check.issues).toEqual([{ severity: "error", message: '"Coffee" starts before "Walk" ends.' }]);
+  });
+
+  it("rejects reusing the same place_id on more than one stop", () => {
+    const check = validatePlan(
+      plan([
+        { title: "Morning walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" },
+        { title: "Second walk", place_id: cubbonPark.id, start: "11:00", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120 },
+    );
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: '"Second walk" repeats Cubbon Park (osm:way/1). Use each place at most once.' },
+    ]);
   });
 
   it("rejects a stop that ends before it starts", () => {
@@ -155,7 +186,167 @@ describe("validatePlan", () => {
     );
 
     expect(check.issues).toEqual([
-      { severity: "error", message: 'Only 5 min to get from "Walk" to "Coffee" (1.0 km). Allow about 15 min.' },
+      { severity: "error", message: 'Only 5 min to get from "Walk" to "Coffee" (1.0 km). Allow 15 min: start "Coffee" at 11:15 or later.' },
+    ]);
+  });
+
+  it("rounds the travel allowance up to 5 minutes, matching the plan's 5-minute clock", () => {
+    const farCafe: Place = { ...cafeNearby, id: "osm:node/3", lat: cubbonPark.lat + 0.0126, lon: cubbonPark.lon };
+    const check = validatePlan(
+      plan([
+        { title: "Walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" },
+        { title: "Coffee", place_id: farCafe.id, start: "11:15", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120, places: new Map([...places, [farCafe.id, farCafe]]) },
+    );
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: 'Only 15 min to get from "Walk" to "Coffee" (1.4 km). Allow 20 min: start "Coffee" at 11:20 or later.' },
+    ]);
+  });
+
+  it("requires 'check ahead' at venues not tagged accessible when the user needs wheelchair access", () => {
+    const check = validatePlan(plan([{ title: "Tea", place_id: cafeNearby.id, why: "Lovely tea" }]), {
+      ...rules,
+      constraints: ["wheelchair user"],
+    });
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: '"Tea": Matteo is not tagged wheelchair accessible. Say "check ahead" in its why.' },
+    ]);
+  });
+
+  it("requires 'check the menu' at food venues not tagged for the user's diet", () => {
+    const flagged = validatePlan(plan([{ place_id: cafeNearby.id, why: "Check the menu for vegan dishes" }]), {
+      ...rules,
+      constraints: ["vegan"],
+    });
+    const unflagged = validatePlan(plan([{ title: "Lunch", place_id: cafeNearby.id, why: "Tasty" }]), {
+      ...rules,
+      constraints: ["vegan"],
+    });
+
+    expect(flagged.issues).toEqual([]);
+    expect(unflagged.issues).toEqual([
+      { severity: "error", message: '"Lunch": Matteo is not tagged diet:vegan. Say "check the menu" in its why.' },
+    ]);
+  });
+
+  it("starts the day within 30 minutes of the time the user asked for", () => {
+    const late = validatePlan(plan([{ start: "11:00", end: "12:00" }]), { ...rules, startTime: "10:00" });
+    const onTime = validatePlan(plan([{ start: "10:15", end: "11:15" }]), { ...rules, startTime: "10:00" });
+
+    expect(late.issues).toEqual([{ severity: "error", message: "The user wants to start around 10:00. Start the first stop between 10:00 and 10:30." }]);
+    expect(onTime.issues).toEqual([]);
+  });
+
+  it("rejects outdoor stops during hours when rain is likely", () => {
+    const hours = [
+      { time: "10:00", conditions: "rain", temp_c: 20, rain_chance_pct: 70 },
+      { time: "11:00", conditions: "cloudy", temp_c: 20, rain_chance_pct: 20 },
+    ];
+    const wet = validatePlan(plan([{ title: "Walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" }]), { ...rules, weather: hours });
+    const dry = validatePlan(plan([{ title: "Walk", place_id: cubbonPark.id, start: "11:00", end: "12:00" }]), { ...rules, weather: hours });
+    const indoors = validatePlan(plan([{ place_id: cafeNearby.id, start: "10:00", end: "11:00" }]), { ...rules, weather: hours });
+
+    expect(wet.issues).toEqual([
+      { severity: "error", message: '"Walk" at Cubbon Park is outdoors while rain is likely (70% at 10:00). Move it to a dry hour or pick an indoor place.' },
+    ]);
+    expect(dry.issues).toEqual([]);
+    expect(indoors.issues).toEqual([]);
+  });
+
+  it("rejects places explicitly tagged wheelchair=no even when why says check ahead", () => {
+    const inaccessible: Place = { ...cafeNearby, id: "osm:node/9", name: "Stairs Cafe", details: { wheelchair: "no" } };
+    const check = validatePlan(plan([{ title: "Tea", place_id: inaccessible.id, why: "Nice tea, check ahead for access" }]), {
+      ...rules,
+      places: new Map([...places, [inaccessible.id, inaccessible]]),
+      constraints: ["wheelchair user"],
+    });
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: '"Tea": Stairs Cafe is tagged wheelchair=no (not wheelchair accessible). Pick an accessible place instead.' },
+    ]);
+  });
+
+  it("rejects food venues explicitly tagged diet:vegetarian=no or diet:vegan=no even with check the menu", () => {
+    const steakhouse: Place = { ...cafeNearby, id: "osm:node/10", name: "Steak House", category: "restaurant", details: { "diet:vegetarian": "no" } };
+    const dairyCafe: Place = { ...cafeNearby, id: "osm:node/11", name: "Creamery", category: "cafe", details: { "diet:vegetarian": "yes", "diet:vegan": "no" } };
+    const allPlaces = new Map([...places, [steakhouse.id, steakhouse], [dairyCafe.id, dairyCafe]]);
+
+    const vegCheck = validatePlan(plan([{ title: "Lunch", place_id: steakhouse.id, why: "Check the menu" }]), {
+      ...rules,
+      places: allPlaces,
+      constraints: ["vegetarian"],
+    });
+    const veganSteakCheck = validatePlan(plan([{ title: "Lunch", place_id: steakhouse.id, why: "Check the menu" }]), {
+      ...rules,
+      places: allPlaces,
+      constraints: ["vegan"],
+    });
+    const veganDairyCheck = validatePlan(plan([{ title: "Coffee", place_id: dairyCafe.id, why: "Check the menu" }]), {
+      ...rules,
+      places: allPlaces,
+      constraints: ["vegan"],
+    });
+
+    expect(vegCheck.issues).toEqual([
+      { severity: "error", message: '"Lunch": Steak House is tagged diet:vegetarian=no. Pick a vegetarian-friendly place instead.' },
+    ]);
+    expect(veganSteakCheck.issues).toEqual([
+      { severity: "error", message: '"Lunch": Steak House is tagged diet:vegetarian=no. Pick a vegan-friendly place instead.' },
+    ]);
+    expect(veganDairyCheck.issues).toEqual([
+      { severity: "error", message: '"Coffee": Creamery is tagged diet:vegan=no. Pick a vegan-friendly place instead.' },
+    ]);
+  });
+
+  it("requires itemized cost_breakdown summing to estimated_cost for paid stops", () => {
+    const missing = validatePlan(plan([{ title: "Brunch", estimated_cost: 450, cost_breakdown: [] }]), rules);
+    const mismatch = validatePlan(
+      plan([
+        {
+          title: "Brunch",
+          estimated_cost: 450,
+          cost_breakdown: [
+            { item: "Dosa", amount: 200 },
+            { item: "Coffee", amount: 100 },
+          ],
+        },
+      ]),
+      rules,
+    );
+    const exactDecimals = validatePlan(
+      plan([
+        {
+          title: "Cafe",
+          estimated_cost: 7.3,
+          cost_breakdown: [
+            { item: "Espresso", amount: 2.5 },
+            { item: "Croissant", amount: 4.8 },
+          ],
+        },
+      ]),
+      rules,
+    );
+
+    expect(missing.issues).toEqual([
+      {
+        severity: "error",
+        message: '"Brunch" has estimated_cost 450 without a cost_breakdown. Add itemized cost_breakdown entries that sum to 450.',
+      },
+    ]);
+    expect(mismatch.issues).toEqual([
+      { severity: "error", message: '"Brunch" cost_breakdown sums to 300, which doesn\'t match estimated_cost 450.' },
+    ]);
+    expect(exactDecimals.issues).toEqual([]);
+  });
+
+  it("clamps late-night start_time window cleanly instead of emitting past-midnight clocks", () => {
+    const check = validatePlan(plan([{ start: "22:00", end: "23:00" }]), { ...rules, startTime: "23:45" });
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: "The user wants to start around 23:45. Start the first stop between 23:45 and 23:55." },
     ]);
   });
 });

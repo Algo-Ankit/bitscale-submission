@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextSaturday, parseDuration } from "./time";
+import { clockMinutes, formatClock, nextSaturday, parseDuration } from "./time";
 
 describe("parseDuration", () => {
   it.each([
@@ -28,5 +28,19 @@ describe("nextSaturday", () => {
 
   it("rolls over month ends", () => {
     expect(nextSaturday(new Date("2026-12-28T08:00:00Z"))).toBe("2027-01-02");
+  });
+});
+
+describe("formatClock", () => {
+  it("formats minutes within the day as 24h HH:MM", () => {
+    expect(formatClock(clockMinutes("10:15"))).toBe("10:15");
+    expect(formatClock(0)).toBe("00:00");
+    expect(formatClock(23 * 60 + 55)).toBe("23:55");
+  });
+
+  it("clamps negative and past-midnight values to valid 24h clock strings", () => {
+    expect(formatClock(-30)).toBe("00:00");
+    expect(formatClock(24 * 60 + 15)).toBe("23:59");
+    expect(formatClock(24 * 60)).toBe("23:59");
   });
 });

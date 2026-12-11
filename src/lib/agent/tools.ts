@@ -1,10 +1,11 @@
 import { z } from "zod";
 import { findCities } from "../data/cities";
 import { searchPlaces } from "../data/places";
-import { saturdayWeather } from "../data/weather";
+import { saturdayWeather, type Weather } from "../data/weather";
 import { type Place, type PlanRequest, planSchema } from "../domain";
 import { errorMessage } from "../errors";
 import { validatePlan } from "../validate-plan";
+import { weatherAdvice } from "../weather-advice";
 import type { AgentEvent } from "./events";
 import type { ToolCall, ToolSpec } from "./llm";
 
@@ -14,6 +15,7 @@ export interface AgentContext {
   saturday: string;
   places: Map<string, Place>;
   rejections: number;
+  weather?: Weather;
   fetchFn: typeof fetch;
 }
 
@@ -53,7 +55,7 @@ const askUser = defineTool(
   }),
 );
 
-const MAX_REJECTIONS = 2;
+const MAX_REJECTIONS = 3;
 
 const coordinates = { lat: z.number(), lon: z.number() };
 
@@ -75,14 +77,15 @@ const findCity = defineTool(
 
 const getWeather = defineTool(
   "get_weather",
-  "Get the forecast for the coming Saturday at the given coordinates.",
+  "Get the coming Saturday's hourly forecast, sunset time and advice on what the weather suits.",
   z.object(coordinates),
   async ({ lat, lon }, ctx) => {
     const weather = await saturdayWeather({ lat, lon, date: ctx.saturday }, ctx.fetchFn);
+    ctx.weather = weather;
     return {
-      output: weather,
+      output: { ...weather, advice: weatherAdvice(weather) },
       ok: true,
-      summary: `Saturday ${weather.date}: ${weather.conditions}, ${weather.low_c}-${weather.high_c}°C, ${weather.rain_chance_pct}% rain`,
+      summary: `Saturday ${weather.date}: ${weather.conditions}, ${weather.low_c}-${weather.high_c}°C, ${weather.rain_chance_pct}% rain, sunset ${weather.sunset}`,
     };
   },
 );
@@ -100,13 +103,16 @@ const searchPlacesTool = defineTool(
 
 const submitPlan = defineTool(
   "submit_plan",
-  "Submit the finished plan. It is checked for budget, time, travel gaps and real places; fix any issues returned and resubmit.",
+  "Submit the finished plan. It is checked for budget, itemized cost breakdown, time, travel gaps, constraints and real places; fix any issues returned and resubmit.",
   planSchema,
   (plan, ctx) => {
     const check = validatePlan(plan, {
       budget: ctx.request.preferences.budget,
       availableMinutes: ctx.availableMinutes,
       places: ctx.places,
+      constraints: ctx.request.preferences.constraints,
+      startTime: ctx.request.preferences.start_time,
+      weather: ctx.weather?.hours,
     });
     const errors = check.issues.filter((issue) => issue.severity === "error").map((issue) => issue.message);
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {
@@ -123,7 +129,7 @@ const submitPlan = defineTool(
       output: { accepted: true, check },
       ok: true,
       summary: `Plan accepted: ${check.total_cost} total, ${check.total_minutes} min`,
-      final: { type: "plan", plan, check, places },
+      final: { type: "plan", plan, check, places, weather: ctx.weather },
     };
   },
 );

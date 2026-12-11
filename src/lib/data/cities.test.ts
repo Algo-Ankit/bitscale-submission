@@ -71,4 +71,30 @@ describe("findCities", () => {
 
     await expect(findCities("Bangalore", fetchFn)).rejects.toThrow("Geocoder responded 503");
   });
+
+  it("queries Nominatim and Photon in parallel rather than waiting sequentially", async () => {
+    let resolveNominatim!: (response: Response) => void;
+    let photonCalledWhileNominatimPending = false;
+    let nominatimSettled = false;
+
+    const parallelFetch: typeof fetch = async (input) => {
+      const url = String(input);
+      if (url.includes("nominatim.openstreetmap.org")) {
+        return new Promise<Response>((resolve) => {
+          resolveNominatim = (response) => {
+            nominatimSettled = true;
+            resolve(response);
+          };
+        });
+      }
+      photonCalledWhileNominatimPending = !nominatimSettled;
+      resolveNominatim(new Response(JSON.stringify([nominatimBengaluru]), { status: 200 }));
+      return new Response(JSON.stringify({ features: [photonBengaluru] }), { status: 200 });
+    };
+
+    const cities = await findCities("Bangalore", parallelFetch);
+
+    expect(photonCalledWhileNominatimPending).toBe(true);
+    expect(cities).toHaveLength(1);
+  });
 });
