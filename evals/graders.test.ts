@@ -20,7 +20,7 @@ const baseCase: EvalCase = {
   description: "Tired vegetarian foodie",
   preferences: {
     city: "Bangalore",
-    budget: 2000,
+    budget: 2000, people: 1,
     available_time: "4 hours",
     mood: "tired",
     interests: ["food", "walks"],

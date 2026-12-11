@@ -1,11 +1,18 @@
 import { z } from "zod";
 import { parseDuration } from "./time";
 
+export const MAX_PEOPLE = 20;
 const BAD_LOCATION = "Your location must be valid coordinates.";
 
 export const preferencesSchema = z.object({
   city: z.string().trim().min(1, "Tell us which city you're in."),
   budget: z.number().positive("Budget must be more than zero."),
+  people: z
+    .number()
+    .int("Count people in whole numbers.")
+    .min(1, "Plan for at least one person.")
+    .max(MAX_PEOPLE, `Plan for ${MAX_PEOPLE} people or fewer.`)
+    .default(1),
   available_time: z
     .string()
     .trim()
@@ -60,7 +67,7 @@ export const planSchema = z.object({
         title: z.string().describe("What to do, e.g. 'Slow breakfast at Vidyarthi Bhavan'"),
         start: clockTime,
         end: clockTime,
-        estimated_cost: z.number().min(0).describe("Total spend at this stop for the user, local currency"),
+        estimated_cost: z.number().min(0).describe("Spend at this stop per person, local currency"),
         cost_breakdown: z
           .array(
             z.object({
@@ -76,7 +83,7 @@ export const planSchema = z.object({
       }),
     )
     .min(1),
-  travel_cost: z.number().min(0).describe("Estimated total local transport cost"),
+  travel_cost: z.number().min(0).describe("Estimated local transport cost per person"),
   travel_breakdown: z.string().optional().describe("How travel_cost was estimated, e.g. '2 short auto/metro rides (~3 km total)'"),
   budget_note: z.string().optional().describe("Short honest note explaining how costs were estimated from local prices"),
   tradeoffs: z.array(z.string()).describe("Honest trade-offs, e.g. slightly over budget but calmer"),

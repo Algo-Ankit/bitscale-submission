@@ -12,6 +12,7 @@ import { DayArc } from "./day-arc";
 import { PlanView, type StopFeedback } from "./plan-view";
 import { EMPTY_FORM, type FormValues, PreferencesForm, toPreferences } from "./preferences-form";
 import { RefineBar } from "./refine-bar";
+import { ShareBar } from "./share-bar";
 import { Sky, type SkyProps } from "./sky";
 
 type Clarifications = PlanRequest["clarifications"];
@@ -155,6 +156,15 @@ export function Planner() {
               result={outcome}
               budget={request?.preferences.budget ?? 0}
               city={request?.preferences.city}
+              people={request?.preferences.people ?? 1}
+              share={
+                <ShareBar
+                  result={outcome}
+                  budget={request?.preferences.budget ?? 0}
+                  people={request?.preferences.people ?? 1}
+                  city={request?.preferences.city}
+                />
+              }
               onFeedback={(feedback) => answer([{ question: REFINE_QUESTION, answer: replaceRequest(feedback) }])}
             />
             <RefineBar
