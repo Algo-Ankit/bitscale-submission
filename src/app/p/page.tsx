@@ -4,7 +4,8 @@ import { Suspense } from "react";
 import { LogoMark } from "@/components/logo";
 import { PlanView } from "@/components/plan-view";
 import { Sky } from "@/components/sky";
-import { decodeShare, sharedResult } from "@/lib/share";
+import { money } from "@/lib/money";
+import { dayLabel, decodeShare, sharedResult } from "@/lib/share";
 import { clockMinutes } from "@/lib/time";
 
 /** The plan lives in the link, so the page can only render once the link is read. */
@@ -23,19 +24,23 @@ export async function generateMetadata({
   const shared = decodeShare(encoded);
   if (!shared) return { title: "Saturday Planner", robots: { index: false } };
   const title = `${shared.plan.headline} | Saturday Planner`;
+  const cost = money(shared.check.total_cost, shared.country_code);
+  const day = dayLabel(shared.weather?.date) ?? "Saturday";
+  const group = shared.people > 1 ? ` for ${shared.people}, ${cost} each` : `, ${cost}`;
+  const description = `${day}: ${shared.plan.stops.length} stops${group}`.slice(0, 80);
   return {
     title,
-    description: shared.plan.summary,
+    description,
     robots: { index: false },
     openGraph: {
       title: shared.plan.headline,
-      description: shared.plan.summary,
+      description,
       images: [`/p/og?d=${encoded}`],
     },
     twitter: {
       card: "summary_large_image",
       title: shared.plan.headline,
-      description: shared.plan.summary,
+      description,
     },
   };
 }
@@ -90,10 +95,13 @@ async function SharedPlan({ searchParams }: Props) {
         lit={1}
         followStops
       />
-      <p className="mb-4 text-sm text-ink-2">
-        {shared.people > 1
-          ? `A Saturday for ${shared.people} people${shared.city ? ` in ${shared.city}` : ""}, shared with you.`
-          : `A Saturday${shared.city ? ` in ${shared.city}` : ""}, shared with you.`}
+      <p className="mb-1 text-sm font-medium text-ink-2">
+        {`${dayLabel(shared.weather?.date) ?? "A Saturday"}${shared.city ? ` in ${shared.city}` : ""}${
+          shared.people > 1 ? ` for ${shared.people} people` : ""
+        }, shared with you`}
+      </p>
+      <p className="mb-4 text-xs text-muted">
+        Whoever sent this link made the plan. Prices and hours are estimates, so check before you go.
       </p>
       <PlanView
         result={sharedResult(shared)}

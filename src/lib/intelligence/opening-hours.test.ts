@@ -37,4 +37,13 @@ describe("opening hours on a Saturday", () => {
     expect(openStatus("Jan-Mar Sa 10:00-12:00", "Sa", 600, 660)).toBe("unknown");
     expect(hoursOn("PH off; Sa 10:00-12:00", "Sa")).toBeUndefined();
   });
+
+  it("treats a tag it cannot fully read as unknown, never closed", () => {
+    expect(openStatus("Mo-Fr 10:00-18:00, Sa 10:00-14:00", "Sa", 11 * 60, 12 * 60)).toBe("unknown");
+    expect(openStatus("Mo - Su 10:00-22:00", "Sa", 11 * 60, 12 * 60)).toBe("unknown");
+  });
+
+  it("allows spaces around the dash in a time span", () => {
+    expect(openStatus("Mo-Su 10:00 - 22:00", "Sa", 11 * 60, 12 * 60)).toBe("open");
+  });
 });

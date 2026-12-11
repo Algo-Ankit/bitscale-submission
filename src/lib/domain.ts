@@ -2,6 +2,12 @@ import { z } from "zod";
 import { parseDuration } from "./time";
 
 export const MAX_PEOPLE = 20;
+
+/** Group size from what someone typed: a whole number from 1 to MAX_PEOPLE, else 1. */
+export function parsePeople(text: string): number {
+  const count = Math.round(Number(text));
+  return text.trim() && Number.isFinite(count) && count >= 1 ? Math.min(count, MAX_PEOPLE) : 1;
+}
 const BAD_LOCATION = "Your location must be valid coordinates.";
 
 export const preferencesSchema = z.object({

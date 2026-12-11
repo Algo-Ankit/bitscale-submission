@@ -1,29 +1,55 @@
 import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
+import { cache } from "react";
 import { z } from "zod";
 import type { AgentEvent } from "./agent/events";
 import { MAX_PEOPLE, planSchema } from "./domain";
+import { money } from "./money";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 
 /**
  * A shared plan travels inside the link itself, so sharing needs no database and no sign-in.
- * Only what the read-only view needs goes in: the plan, its check, the places it stops at,
- * the forecast and the start point.
+ * Only what the read-only view needs goes in: the plan, its check, the places it stops at
+ * and the forecast. The start point stays out, because it can be the sender's own location.
  */
 const SHARE_VERSION = 1;
 
 /** Links past this length get cut by some chat apps, so the encoder refuses to make one. */
 export const MAX_SHARE_LENGTH = 12_000;
 
+/** A short link can unpack into a huge string, so anything past this is refused before parsing. */
+const MAX_JSON_LENGTH = 50_000;
+
+/** The only place details a shared view reads. Anything else (a website, a menu link) could send viewers somewhere the sender chose. */
+const SHARED_DETAIL_KEYS = new Set([
+  "opening_hours", "cuisine", "wheelchair", "diet:vegetarian", "diet:vegan",
+  "wikidata", "wikimedia_commons", "wikipedia", "image",
+]);
+
+function safeDetails(details: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(details).filter(
+      ([key, value]) =>
+        SHARED_DETAIL_KEYS.has(key) &&
+        value.length <= 300 &&
+        (key !== "image" || /^(File:|https:\/\/(commons|upload)\.wikimedia\.org\/)/i.test(value)),
+    ),
+  );
+}
+
 const placeSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  category: z.string(),
+  id: z.string().max(40),
+  name: z.string().max(160),
+  category: z.string().max(60),
   lat: z.number(),
   lon: z.number(),
   distance_km: z.number(),
-  address: z.string().optional(),
-  details: z.record(z.string(), z.string()).default({}),
+  address: z.string().max(240).optional(),
+  details: z
+    .record(z.string().max(40), z.string())
+    .refine((details) => Object.keys(details).length <= 30)
+    .transform(safeDetails)
+    .default({}),
 });
 
 const weatherSchema = z.object({
@@ -34,7 +60,9 @@ const weatherSchema = z.object({
   rain_chance_pct: z.number(),
   sunrise: z.string(),
   sunset: z.string(),
-  hours: z.array(z.object({ time: z.string(), conditions: z.string(), temp_c: z.number(), rain_chance_pct: z.number() })),
+  hours: z
+    .array(z.object({ time: z.string(), conditions: z.string(), temp_c: z.number(), rain_chance_pct: z.number() }))
+    .max(48),
 });
 
 const sharedPlanSchema = z.object({
@@ -42,16 +70,23 @@ const sharedPlanSchema = z.object({
   city: z.string().max(120).optional(),
   budget: z.number().positive(),
   people: z.number().int().min(1).max(MAX_PEOPLE).default(1),
-  plan: planSchema,
+  plan: planSchema.refine(
+    (plan) => plan.headline.length <= 120 && plan.summary.length <= 400 && plan.stops.length <= 12,
+  ),
   check: z.object({
     total_cost: z.number(),
     total_minutes: z.number(),
-    issues: z.array(z.object({ severity: z.enum(["error", "warning"]), message: z.string() })).default([]),
+    issues: z
+      .array(z.object({ severity: z.enum(["error", "warning"]), message: z.string().max(400) }))
+      .max(20)
+      .default([]),
   }),
-  places: z.record(z.string(), placeSchema).default({}),
+  places: z
+    .record(z.string(), placeSchema)
+    .refine((places) => Object.keys(places).length <= 12)
+    .default({}),
   weather: weatherSchema.optional(),
-  start: z.object({ label: z.string(), lat: z.number(), lon: z.number(), country_code: z.string().optional() }).optional(),
-  country_code: z.string().optional(),
+  country_code: z.string().max(3).optional(),
 });
 
 export type SharedPlan = z.infer<typeof sharedPlanSchema>;
@@ -82,24 +117,26 @@ export function encodeShare({ result, budget, people, city }: ShareInput): strin
     check: result.check,
     places,
     weather: result.weather,
-    start: result.start,
-    country_code: result.country_code,
+    country_code: result.country_code ?? result.start?.country_code,
   };
   const encoded = compressToEncodedURIComponent(JSON.stringify(payload));
   return encoded.length <= MAX_SHARE_LENGTH ? encoded : undefined;
 }
 
-export function decodeShare(encoded: string | undefined | null): SharedPlan | undefined {
+function decode(encoded: string | undefined | null): SharedPlan | undefined {
   if (!encoded || encoded.length > MAX_SHARE_LENGTH) return undefined;
   try {
     const json = decompressFromEncodedURIComponent(encoded);
-    if (!json) return undefined;
+    if (!json || json.length > MAX_JSON_LENGTH) return undefined;
     const parsed = sharedPlanSchema.safeParse(JSON.parse(json));
     return parsed.success ? parsed.data : undefined;
   } catch {
     return undefined;
   }
 }
+
+/** Decodes once per request, so the page and its metadata share the work. */
+export const decodeShare = cache(decode);
 
 export function sharedResult(shared: SharedPlan): PlanEvent {
   return {
@@ -108,11 +145,34 @@ export function sharedResult(shared: SharedPlan): PlanEvent {
     check: shared.check,
     places: shared.places,
     weather: shared.weather,
-    start: shared.start,
     country_code: shared.country_code,
   };
 }
 
-export function whatsappLink(headline: string, url: string): string {
-  return `https://wa.me/?text=${encodeURIComponent(`${headline}\n${url}`)}`;
+/** "Sat 13 Dec" from a forecast date, or undefined when there is none. */
+export function dayLabel(date?: string): string | undefined {
+  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  return new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(`${date}T12:00:00Z`),
+  ).replace(",", "");
+}
+
+interface MessageInput {
+  headline: string;
+  perPerson: number;
+  people: number;
+  countryCode?: string;
+  date?: string;
+}
+
+/** The line people read in the chat before they tap: what, for how many, and what it costs each. */
+export function shareMessage({ headline, perPerson, people, countryCode, date }: MessageInput): string {
+  const day = dayLabel(date) ?? "Saturday";
+  const group = people > 1 ? ` for ${people}` : "";
+  const each = people > 1 ? " each" : "";
+  return `${headline}\n${day} plan${group}: ${money(perPerson, countryCode)}${each}`;
+}
+
+export function whatsappLink(message: string, url: string): string {
+  return `https://wa.me/?text=${encodeURIComponent(`${message}\n${url}`)}`;
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_PEOPLE, type Preferences } from "@/lib/domain";
+import { MAX_PEOPLE, parsePeople, type Preferences } from "@/lib/domain";
 import { moodOf, skyScene } from "@/lib/sky";
 import { clockMinutes } from "@/lib/time";
 import { JsonImport } from "./json-import";
@@ -49,11 +49,6 @@ export function toFormValues(p: Preferences): FormValues {
 function parseOrigin(text: string): Preferences["origin"] {
   const [lat, lon] = text.split(",").map(Number);
   return text && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : undefined;
-}
-
-function parsePeople(text: string): number {
-  const count = Math.round(Number(text));
-  return Number.isFinite(count) && count >= 1 ? Math.min(count, MAX_PEOPLE) : 1;
 }
 
 const COORDINATE_DECIMALS = 4;

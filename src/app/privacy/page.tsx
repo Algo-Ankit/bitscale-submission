@@ -14,7 +14,7 @@ const POINTS: { title: string; body: string }[] = [
   },
   {
     title: "What you type goes to the planner",
-    body: "Your city, start point, budget, group size, mood and interests go to Google Gemini to write the plan, and place names and spots on the map go to OpenStreetMap, Open-Meteo and OSRM for places, weather and routes.",
+    body: "Your city, start point, budget, group size, mood and interests go to Google Gemini to write the plan. Place searches and points on the map go to OpenStreetMap and Photon for places and addresses, Open-Meteo for weather, OSRM, routing.openstreetmap.de and Google Directions for routes, Esri and OpenStreetMap for map tiles, and Wikidata, Wikipedia and Wikimedia Commons for place photos.",
   },
   {
     title: "Your location only if you tap for it",
@@ -22,7 +22,7 @@ const POINTS: { title: string; body: string }[] = [
   },
   {
     title: "A shared plan lives inside its link",
-    body: "Share links carry the plan itself, compressed into the address. Anyone with the link can read the plan, so share it with people you'd tell your plans to.",
+    body: "Share links carry the plan itself, compressed into the address, but never your start point or location. Anyone with the link can read the plan, and their browser loads the same maps, routes and photos from the services above.",
   },
   {
     title: "Wrong-info reports are anonymous",

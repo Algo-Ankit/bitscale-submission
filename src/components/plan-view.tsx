@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useState } from "react";
+import { type CSSProperties, type ReactNode, useEffect, useId, useMemo, useState, useSyncExternalStore } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import { type Leg, type Route, walkingRoute } from "@/lib/data/route";
 import type { Weather } from "@/lib/data/weather";
@@ -8,6 +8,7 @@ import type { Place, Plan, PlanCheck } from "@/lib/domain";
 import { openStatus } from "@/lib/intelligence/opening-hours";
 import type { TrafficLevel } from "@/lib/intelligence/traffic";
 import { type TravelOption, travelOptions } from "@/lib/intelligence/travel-modes";
+import { money } from "@/lib/money";
 import type { ReportReason } from "@/lib/report-handler";
 import { skyScene } from "@/lib/sky";
 import { clockMinutes, formatClock, formatSpan } from "@/lib/time";
@@ -108,6 +109,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
   const delta = budget - check.total_cost;
   const overBudget = budget > 0 && check.total_cost > budget;
   const externalMap = mapStops.length > 0 ? mapsLink(mapStops, city) : undefined;
+  const cash = (amount: number) => money(amount, countryCode);
 
   return (
     <article data-section="Itinerary" className="glass animate-rise overflow-clip">
@@ -128,24 +130,25 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
       <div className="border-y border-ink/10 bg-white/35">
         <dl className="grid grid-cols-1 divide-y divide-ink/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Stat
-            label="Estimated spend"
+            label={people > 1 ? "Spend per person" : "Estimated spend"}
             value={
               <>
-                <CountUp to={check.total_cost} />
-                <span className="text-muted"> / {budget}</span>
+                <CountUp to={check.total_cost} format={cash} />
+                {budget > 0 && <span className="text-muted"> / {cash(budget)}</span>}
               </>
             }
-            detail={
-              people > 1
-                ? `Each, ${check.total_cost * people} for all ${people}`
-                : budget > 0
+            detail={[
+              budget > 0
                 ? overBudget
-                  ? `${Math.abs(delta)} over budget`
+                  ? `${cash(Math.abs(delta))} over budget`
                   : delta === 0
                     ? "Exact budget fit"
-                    : `${delta} under budget`
-                : undefined
-            }
+                    : `${cash(delta)} under budget`
+                : undefined,
+              people > 1 ? `${cash(check.total_cost * people)} for all ${people}` : undefined,
+            ]
+              .filter(Boolean)
+              .join(", ") || undefined}
             detailTone={overBudget ? "alert" : "ok"}
           >
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-ink/10" aria-hidden>
@@ -162,7 +165,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
           />
           <Stat
             label="Getting around"
-            value={plan.travel_cost === 0 ? "Free" : String(plan.travel_cost)}
+            value={plan.travel_cost === 0 ? "Free" : cash(plan.travel_cost)}
             detail={plan.travel_breakdown}
           />
         </dl>
@@ -213,6 +216,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                 forecast={weather && stopForecast(weather, stop.start, stop.end)}
                 light={lightAt(stop.start, weather)}
                 people={people}
+                cash={cash}
                 onFeedback={onFeedback}
               />
             </li>
@@ -266,7 +270,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
         </div>
       </div>
 
-      <BudgetProof plan={plan} check={check} budget={budget} places={places} />
+      <BudgetProof plan={plan} check={check} budget={budget} people={people} places={places} cash={cash} />
     </article>
   );
 }
@@ -275,12 +279,16 @@ function BudgetProof({
   plan,
   check,
   budget,
+  people,
   places,
+  cash,
 }: {
   plan: Plan;
   check: PlanCheck;
   budget: number;
+  people: number;
   places: Record<string, Place>;
+  cash(amount: number): string;
 }) {
   const scale = Math.max(budget, check.total_cost, 1);
   const remaining = Math.max(0, budget - check.total_cost);
@@ -299,7 +307,7 @@ function BudgetProof({
   ].filter((segment) => segment.amount > 0);
 
   return (
-    <details open data-section="Budget" className="group border-t border-ink/10 bg-white/20">
+    <details data-section="Budget" className="group border-t border-ink/10 bg-white/20">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm select-none hover:bg-white/35 sm:px-8">
         <span className="flex items-center gap-2 font-display font-semibold text-ink">
           <span aria-hidden className="size-2 rounded-full bg-ok" />
@@ -308,7 +316,7 @@ function BudgetProof({
         <span className="flex items-center gap-2.5 text-xs text-muted">
           <span className="tabular-nums">
             {plan.stops.length} {plan.stops.length === 1 ? "stop" : "stops"} + travel ={" "}
-            <strong className="font-semibold text-ink">{check.total_cost}</strong>
+            <strong className="font-semibold text-ink">{cash(check.total_cost)}</strong>
           </span>
           <span
             aria-hidden
@@ -325,7 +333,7 @@ function BudgetProof({
             <div
               className="h-2.5 w-full overflow-hidden rounded-full bg-sun/25"
               role="img"
-              aria-label={`Cost split across ${segments.map((s) => `${s.label} ${s.amount}`).join(", ")} out of ${budget}`}
+              aria-label={`Cost split across ${segments.map((s) => `${s.label} ${cash(s.amount)}`).join(", ")} out of ${cash(budget)}`}
             >
               <div className="animate-fill-x flex h-full w-full">
                 {segments.map((segment) => (
@@ -333,7 +341,7 @@ function BudgetProof({
                     key={segment.key}
                     className={`${segment.color} h-full border-r border-white/60 last:border-r-0`}
                     style={{ width: `${(segment.amount / scale) * 100}%` }}
-                    title={`${segment.label}: ${segment.amount}`}
+                    title={`${segment.label}: ${cash(segment.amount)}`}
                   />
                 ))}
               </div>
@@ -342,13 +350,13 @@ function BudgetProof({
               {segments.map((segment) => (
                 <span key={segment.key} className="inline-flex items-center gap-1.5 tabular-nums">
                   <span aria-hidden className={`size-2 rounded-full ${segment.color}`} />
-                  {segment.label}: {segment.amount}
+                  {segment.label}: {cash(segment.amount)}
                 </span>
               ))}
               {remaining > 0 && (
                 <span className="inline-flex items-center gap-1.5 tabular-nums">
                   <span aria-hidden className="size-2 rounded-full bg-sun/60" />
-                  Unspent: {remaining}
+                  Unspent: {cash(remaining)}
                 </span>
               )}
             </div>
@@ -373,14 +381,14 @@ function BudgetProof({
                     <p className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 pl-6 text-xs text-muted">
                       {breakdown.map((entry, idx) => (
                         <span key={`${entry.item}-${idx}`} className="tabular-nums">
-                          {entry.item} ({entry.amount === 0 ? "Free" : entry.amount})
+                          {entry.item} ({entry.amount === 0 ? "Free" : cash(entry.amount)})
                         </span>
                       ))}
                     </p>
                   )}
                 </div>
                 <span className="shrink-0 font-medium tabular-nums text-ink">
-                  {stop.estimated_cost === 0 ? "Free" : stop.estimated_cost}
+                  {stop.estimated_cost === 0 ? "Free" : cash(stop.estimated_cost)}
                 </span>
               </li>
             );
@@ -392,25 +400,33 @@ function BudgetProof({
               {plan.travel_breakdown && <p className="mt-0.5 text-xs text-muted">{plan.travel_breakdown}</p>}
             </div>
             <span className="shrink-0 font-medium tabular-nums text-ink">
-              {plan.travel_cost === 0 ? "Free" : plan.travel_cost}
+              {plan.travel_cost === 0 ? "Free" : cash(plan.travel_cost)}
             </span>
           </li>
         </ul>
 
         <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2 border-t border-ink/15 pt-2.5 text-sm">
-          <span className="font-display font-semibold text-ink">Total estimated vs. budget</span>
+          <span className="font-display font-semibold text-ink">
+            {people > 1 ? "Total per person vs. budget" : "Total estimated vs. budget"}
+          </span>
           <span className="tabular-nums">
             <strong className={`font-display text-base font-bold ${overBudget ? "text-alert" : "text-ok"}`}>
-              {check.total_cost}
+              {cash(check.total_cost)}
             </strong>
-            <span className="text-muted"> / {budget}</span>
+            {budget > 0 && <span className="text-muted"> / {cash(budget)}</span>}
             {budget > 0 && (
               <span className={`ml-2 text-xs font-medium ${overBudget ? "text-alert" : "text-ok"}`}>
-                ({overBudget ? `${check.total_cost - budget} over` : `${remaining} left`})
+                ({overBudget ? `${cash(check.total_cost - budget)} over` : `${cash(remaining)} left`})
               </span>
             )}
           </span>
         </div>
+        {people > 1 && (
+          <div className="flex flex-wrap items-baseline justify-between gap-2 pt-1.5 text-sm">
+            <span className="text-ink-2">For all {people}</span>
+            <strong className="font-semibold tabular-nums text-ink">{cash(check.total_cost * people)}</strong>
+          </div>
+        )}
 
         {plan.budget_note && (
           <p className="mt-3 rounded-lg bg-white/35 px-3 py-2 text-xs leading-relaxed text-muted">
@@ -450,11 +466,15 @@ function prefersReducedMotion(): boolean {
   return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
+const noSubscribe = () => () => undefined;
+
 function CountUp({ to, format = String }: { to: number; format?(value: number): string }) {
-  const [value, setValue] = useState(0);
+  // A shared plan arrives as server HTML with the final number; only a card made in the browser counts up.
+  const madeInBrowser = useSyncExternalStore(noSubscribe, () => true, () => false);
+  const [countUp] = useState(madeInBrowser);
+  const [value, setValue] = useState(countUp ? 0 : to);
   useEffect(() => {
-    // Read motion settings only in the browser: shared plans render on the server too.
-    if (prefersReducedMotion()) {
+    if (!countUp || prefersReducedMotion()) {
       const frame = requestAnimationFrame(() => setValue(to));
       return () => cancelAnimationFrame(frame);
     }
@@ -465,7 +485,7 @@ function CountUp({ to, format = String }: { to: number; format?(value: number): 
       if (t < 1) frame = requestAnimationFrame(step);
     });
     return () => cancelAnimationFrame(frame);
-  }, [to]);
+  }, [to, countUp]);
   return format(value);
 }
 
@@ -503,6 +523,7 @@ interface StopProps {
   forecast?: StopForecast;
   light: string;
   people: number;
+  cash(amount: number): string;
   onFeedback?(feedback: StopFeedback): void;
 }
 
@@ -513,7 +534,7 @@ const FORECAST_STYLE: Record<StopForecast["tone"], string> = {
   sunset: "bg-sun/15 text-sun-deep border-sun/40",
 };
 
-function Stop({ index, stop, place, city, forecast, light, people, onFeedback }: StopProps) {
+function Stop({ index, stop, place, city, forecast, light, people, cash, onFeedback }: StopProps) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const breakdown = stop.cost_breakdown ?? [];
@@ -524,7 +545,8 @@ function Stop({ index, stop, place, city, forecast, light, people, onFeedback }:
   const showAddress = Boolean(address && address.toLowerCase() !== place?.name.trim().toLowerCase());
   const arrives = index * STOP_STAGGER_MS;
   const minutes = clockMinutes(stop.end) - clockMinutes(stop.start);
-  const openThen = openStatus(place?.details.opening_hours, "Sa", clockMinutes(stop.start), clockMinutes(stop.end)) === "open";
+  const hours = openStatus(place?.details.opening_hours, "Sa", clockMinutes(stop.start), clockMinutes(stop.end));
+  const allIn = breakdown.some((entry) => ALL_IN_ITEM.test(entry.item));
 
   return (
     <div className={`group ${PATH_GRID}`} data-sky-time={stop.start}>
@@ -552,7 +574,7 @@ function Stop({ index, stop, place, city, forecast, light, people, onFeedback }:
             </span>
             <span className="shrink-0 text-right tabular-nums">
               <span className="font-display text-lg font-semibold text-ink">
-                {stop.estimated_cost === 0 ? "Free" : `~${stop.estimated_cost}`}
+                {stop.estimated_cost === 0 ? "Free" : `~${cash(stop.estimated_cost)}`}
               </span>
               {stop.estimated_cost > 0 && people > 1 && <span className="ml-1 text-xs text-muted">each</span>}
             </span>
@@ -562,19 +584,19 @@ function Stop({ index, stop, place, city, forecast, light, people, onFeedback }:
           </span>
           <span className="mt-0.5 block text-sm text-muted">
             {place ? place.name : "General idea, no verified venue"}
-            {openThen && (
-              <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-ink-2">
-                <span aria-hidden className="size-1.5 rounded-full bg-sun-deep" />
-                Open then
+            {(hours === "closed" || hours === "partial") && (
+              <span className="ml-2 inline-flex items-center gap-1 text-xs font-medium text-alert">
+                <span aria-hidden className="size-1.5 rounded-full bg-alert" />
+                {hours === "closed" ? "Listed as closed then" : "Open for only part of this"}
               </span>
             )}
           </span>
-          <span className="mt-2.5 line-clamp-2 block text-[0.95rem] leading-relaxed text-ink/90">{stop.why}</span>
+          <span className={`mt-2.5 block text-[0.95rem] leading-relaxed text-ink/90 ${open ? "" : "line-clamp-2"}`}>{stop.why}</span>
           <span className="mt-3 flex items-center gap-1.5 text-xs font-medium text-ink-2">
             <span aria-hidden className="stop-chevron inline-block">
               ⌄
             </span>
-            {open ? "Hide details" : "Details, costs and directions"}
+            {open ? "Hide details" : "Details"}
           </span>
         </button>
 
@@ -607,8 +629,6 @@ function Stop({ index, stop, place, city, forecast, light, people, onFeedback }:
                 </div>
               )}
 
-              <p className="leading-relaxed text-ink/95">{stop.why}</p>
-
               {famousFor && (
                 <p className="leading-relaxed text-ink">
                   <span className="font-semibold">Known for </span>
@@ -631,16 +651,16 @@ function Stop({ index, stop, place, city, forecast, light, people, onFeedback }:
                   {breakdown.map((entry, idx) => (
                     <li key={`${entry.item}-${idx}`} className="flex justify-between gap-3 py-1.5 tabular-nums">
                       <span className="text-ink-2">{entry.item}</span>
-                      <span className="font-semibold text-ink">{entry.amount === 0 ? "Free" : entry.amount}</span>
+                      <span className="font-semibold text-ink">{entry.amount === 0 ? "Free" : cash(entry.amount)}</span>
                     </li>
                   ))}
                   {people > 1 && stop.estimated_cost > 0 && (
                     <li className="flex justify-between gap-3 py-1.5 tabular-nums">
                       <span className="text-ink-2">For all {people}</span>
-                      <span className="font-semibold text-ink">{stop.estimated_cost * people}</span>
+                      <span className="font-semibold text-ink">{cash(stop.estimated_cost * people)}</span>
                     </li>
                   )}
-                  <li className="py-1.5 text-muted">All-in estimate, with taxes and usual charges</li>
+                  {allIn && <li className="py-1.5 text-muted">Includes taxes and service charges</li>}
                 </ul>
               )}
 
@@ -657,6 +677,8 @@ function Stop({ index, stop, place, city, forecast, light, people, onFeedback }:
     </div>
   );
 }
+
+const ALL_IN_ITEM = /tax|gst|vat|service|cover|entry|parking|surge/i;
 
 const VEGETARIAN: Record<string, string> = { only: "Vegetarian only", yes: "Vegetarian options" };
 const VEGAN: Record<string, string> = { only: "Vegan only", yes: "Vegan options" };
@@ -687,7 +709,7 @@ function PlaceFacts({ facts }: { facts: string[] }) {
 }
 
 const WRONG_REASONS: { reason: ReportReason; label: string }[] = [
-  { reason: "closed", label: "Closed then" },
+  { reason: "closed", label: "Was closed" },
   { reason: "gone", label: "Moved or gone" },
   { reason: "price", label: "Price is off" },
 ];
@@ -703,7 +725,7 @@ function WrongInfo({ placeId }: { placeId: string }) {
         onClick={() => setState("open")}
         className="rounded-full px-3 py-1 text-xs font-medium text-muted transition-[background-color,color,transform] hover:bg-white/70 hover:text-ink active:scale-[0.96]"
       >
-        Wrong info?
+        Report wrong info
       </button>
     );
   }
@@ -741,7 +763,7 @@ function NotForMe({ onSubmit }: { onSubmit(reason: string): void }) {
         onClick={() => setOpen(true)}
         className="rounded-full px-3 py-1 text-xs font-medium text-muted transition-[background-color,color,opacity,transform] hover:bg-white/70 hover:text-ink active:scale-[0.96]"
       >
-        Not for me, swap it
+        Swap this stop
       </button>
     );
   }

@@ -2,7 +2,7 @@ import { compressToEncodedURIComponent } from "lz-string";
 import { describe, expect, it } from "vitest";
 import type { AgentEvent } from "./agent/events";
 import type { Place } from "./domain";
-import { decodeShare, encodeShare, MAX_SHARE_LENGTH, sharedResult, whatsappLink } from "./share";
+import { decodeShare, encodeShare, MAX_SHARE_LENGTH, shareMessage, sharedResult, whatsappLink } from "./share";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 
@@ -82,5 +82,42 @@ describe("share links", () => {
     expect(whatsappLink("Slow greens", "https://example.com/p?d=abc")).toBe(
       "https://wa.me/?text=Slow%20greens%0Ahttps%3A%2F%2Fexample.com%2Fp%3Fd%3Dabc",
     );
+  });
+
+  it("says the day, the group and the cost each in the message", () => {
+    expect(shareMessage({ headline: "Slow greens", perPerson: 1200, people: 4, countryCode: "in", date: "2026-12-12" })).toBe(
+      "Slow greens\nSat 12 Dec plan for 4: ₹1,200 each",
+    );
+    expect(shareMessage({ headline: "Slow greens", perPerson: 500, people: 1, countryCode: "in" })).toBe(
+      "Slow greens\nSaturday plan: ₹500",
+    );
+  });
+
+  it("never puts the sender's start point in the link", () => {
+    const withStart: PlanEvent = { ...result, start: { label: "Home", lat: 12.97, lon: 77.59, country_code: "in" } };
+    const shared = decodeShare(encodeShare({ result: withStart, budget: 500, people: 1 }));
+    expect(shared).not.toHaveProperty("start");
+    expect(sharedResult(shared!).start).toBeUndefined();
+    expect(shared!.country_code).toBe("in");
+  });
+
+  it("drops place details a viewer could be misled by", () => {
+    const risky: PlanEvent = {
+      ...result,
+      places: {
+        [park.id]: {
+          ...park,
+          details: { opening_hours: "06:00-18:00", website: "https://evil.example", image: "https://evil.example/a.jpg" },
+        },
+      },
+    };
+    const shared = decodeShare(encodeShare({ result: risky, budget: 500, people: 1 }));
+    expect(shared!.places[park.id].details).toEqual({ opening_hours: "06:00-18:00" });
+  });
+
+  it("refuses a short link that unpacks into something huge", () => {
+    const bomb = compressToEncodedURIComponent(JSON.stringify({ v: 1, pad: "a".repeat(200_000) }));
+    expect(bomb.length).toBeLessThan(MAX_SHARE_LENGTH);
+    expect(decodeShare(bomb)).toBeUndefined();
   });
 });

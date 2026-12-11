@@ -14,7 +14,7 @@ interface Span {
   to: number;
 }
 
-const TIME_SPAN = /^([01]?\d|2[0-4]):([0-5]\d)-([0-4]?\d):([0-5]\d)$/;
+const TIME_SPAN = /^([01]?\d|2[0-4]):([0-5]\d)\s*-\s*([0-4]?\d):([0-5]\d)$/;
 const DAY_PART = /^(Mo|Tu|We|Th|Fr|Sa|Su)(-(Mo|Tu|We|Th|Fr|Sa|Su))?$/;
 const OFF = /^(off|closed)$/i;
 
@@ -61,14 +61,13 @@ export function hoursOn(tag: string, day: Weekday): Span[] | undefined {
     const days = startsWithDay ? daysIn(first) : new Set<Weekday>(DAYS);
     const body = (startsWithDay ? rest : [first, ...rest]).join(" ").trim();
     if (!days) return undefined;
+    // Read every rule, not only the ones for this day: a rule we cannot read may hide
+    // the real hours, so the whole tag counts as unknown rather than "closed".
+    const off = OFF.test(body);
+    const ruleSpans = off ? [] : spansIn(body);
+    if (!ruleSpans) return undefined;
     if (!days.has(day)) continue;
     matched = true;
-    if (OFF.test(body)) {
-      spans = [];
-      continue;
-    }
-    const ruleSpans = spansIn(body);
-    if (!ruleSpans) return undefined;
     spans = ruleSpans;
   }
   return matched ? spans : [];

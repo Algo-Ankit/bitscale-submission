@@ -1,16 +1,32 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
-import { decodeShare } from "@/lib/share";
+import { money } from "@/lib/money";
+import { dayLabel, decodeShare } from "@/lib/share";
+import { clockMinutes } from "@/lib/time";
 
 const SIZE = { width: 1200, height: 630 };
 const MAX_STOPS = 4;
 
+const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
+
+/** "10:00" as "10 AM", "13:30" as "1:30 PM": how people read times in a chat preview. */
+function twelveHour(clock: string): string {
+  const minutes = clockMinutes(clock);
+  const hour = Math.floor(minutes / 60) % 24;
+  const mins = minutes % 60;
+  const suffix = hour < 12 ? "AM" : "PM";
+  const h = hour % 12 === 0 ? 12 : hour % 12;
+  return mins ? `${h}:${String(mins).padStart(2, "0")} ${suffix}` : `${h} ${suffix}`;
+}
+
 export function GET(request: NextRequest) {
   const shared = decodeShare(request.nextUrl.searchParams.get("d"));
-  const headline = shared?.plan.headline ?? "Plan a Saturday that fits how you feel";
+  const headline = cut(shared?.plan.headline ?? "Plan a Saturday that fits how you feel", 70);
   const stops = shared?.plan.stops.slice(0, MAX_STOPS) ?? [];
-  const where = shared?.city ? `Saturday in ${shared.city}` : "Saturday Planner";
-  const group = shared && shared.people > 1 ? `, for ${shared.people}` : "";
+  const day = dayLabel(shared?.weather?.date) ?? "Saturday";
+  const where = shared?.city ? `${day} in ${cut(shared.city, 30)}` : shared ? day : "Saturday Planner";
+  const cost = shared ? money(shared.check.total_cost, shared.country_code) : "";
+  const group = shared ? (shared.people > 1 ? ` · ${shared.people} people · ${cost} each` : ` · ${cost}`) : "";
 
   return new ImageResponse(
     (
@@ -43,15 +59,15 @@ export function GET(request: NextRequest) {
                 background: "rgba(255,255,255,0.6)",
               }}
             >
-              <div style={{ fontSize: 34, fontWeight: 700 }}>{stop.start}</div>
+              <div style={{ fontSize: 34, fontWeight: 700 }}>{twelveHour(stop.start)}</div>
               <div style={{ fontSize: 24, marginTop: 6, color: "#3f3b5c" }}>
-                {stop.title.length > 48 ? `${stop.title.slice(0, 47)}…` : stop.title}
+                {cut(stop.title, 48)}
               </div>
             </div>
           ))}
         </div>
       </div>
     ),
-    SIZE,
+    { ...SIZE, headers: { "Cache-Control": "public, max-age=86400, immutable" } },
   );
 }

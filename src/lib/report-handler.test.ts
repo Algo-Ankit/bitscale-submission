@@ -27,4 +27,15 @@ describe("POST /api/report", () => {
     }
     expect(saved).toEqual([]);
   });
+
+  it("refuses an oversized body before reading it as a report", async () => {
+    const saved: PlaceReport[] = [];
+    const handle = reportHandler((report) => saved.push(report));
+    const padded = new Request("http://test/api/report", {
+      method: "POST",
+      body: JSON.stringify({ place_id: "osm:node/42", reason: "closed" }) + " ".repeat(2000),
+    });
+    expect((await handle(padded)).status).toBe(413);
+    expect(saved).toEqual([]);
+  });
 });
