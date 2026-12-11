@@ -46,6 +46,29 @@ describe("findCities", () => {
     ]);
   });
 
+  it("prefers the most important of several same-named cities (Paris, France over Paris, Tennessee)", async () => {
+    const paris = (label: string, importance: number, lat: string, lon: string) => ({
+      name: "Paris",
+      display_name: label,
+      addresstype: "city",
+      importance,
+      lat,
+      lon,
+    });
+    const { fetchFn } = fakeFetch(
+      [
+        paris("Paris, Henry County, West Tennessee, Tennessee, United States", 0.53, "36.3", "-88.3"),
+        paris("Paris, Ile-de-France, Metropolitan France, France", 0.9, "48.85", "2.35"),
+        paris("Paris, Lamar County, Texas, United States", 0.52, "33.66", "-95.55"),
+      ],
+      noPhotonResults,
+    );
+
+    const cities = await findCities("Paris", fetchFn);
+
+    expect(cities[0].label).toBe("Paris, Ile-de-France, Metropolitan France, France");
+  });
+
   it("lists a place found by both geocoders once", async () => {
     const { fetchFn } = fakeFetch([nominatimBengaluru], { features: [photonBengaluru] });
 
