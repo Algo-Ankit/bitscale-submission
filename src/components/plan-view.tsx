@@ -103,11 +103,14 @@ function Stop({ stop, place }: { stop: Plan["stops"][number]; place?: Place }) {
   );
 }
 
-const FACT_LABELS: Record<string, (value: string) => string> = {
+const WHEELCHAIR: Record<string, string> = { yes: "Wheelchair accessible", limited: "Limited wheelchair access", no: "Not wheelchair accessible" };
+
+const FACT_LABELS: Record<string, (value: string) => string | undefined> = {
   "diet:vegetarian": (v) => (v === "only" ? "Vegetarian only" : "Vegetarian options"),
   "diet:vegan": (v) => (v === "only" ? "Vegan only" : "Vegan options"),
   cuisine: (v) => v.replaceAll(";", ", ").replaceAll("_", " "),
   opening_hours: (v) => `Hours: ${v}`,
+  wheelchair: (v) => WHEELCHAIR[v],
 };
 
 function PlaceFacts({ details }: { details: Record<string, string> }) {

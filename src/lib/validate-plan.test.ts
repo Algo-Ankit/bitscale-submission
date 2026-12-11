@@ -34,7 +34,8 @@ describe("validatePlan", () => {
     const check = validatePlan(
       plan([
         { place_id: cubbonPark.id, start: "10:00", end: "11:00", estimated_cost: 0 },
-        { place_id: cafeNearby.id, start: "11:30", end: "14:00", estimated_cost: 600 },
+        { place_id: cafeNearby.id, start: "11:30", end: "12:30", estimated_cost: 600 },
+        { title: "Home film night", start: "13:00", end: "14:00" },
       ]),
       fourHours,
     );
@@ -59,34 +60,77 @@ describe("validatePlan", () => {
   });
 
   it("rejects a plan longer than the time the user has", () => {
-    const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "15:00" }]), fourHours);
+    const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "12:00" }]), rules);
 
     expect(check.issues).toEqual([
-      { severity: "error", message: "Plan spans 300 min but the user only has 240 min." },
+      { severity: "error", message: "Plan spans 120 min but the user only has 60 min." },
     ]);
   });
 
   it("rejects a plan that leaves more than 15 minutes of the user's time unused", () => {
-    const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "13:30" }]), fourHours);
+    const check = validatePlan(plan([{ place_id: cubbonPark.id }]), { ...rules, availableMinutes: 90 });
 
     expect(check.issues).toEqual([
-      { severity: "error", message: "Plan spans 210 min but the user has 240 min. Fill the time: extend stops or add one." },
+      { severity: "error", message: "Plan spans 60 min but the user has 90 min. Fill the time: extend stops or add one." },
     ]);
   });
 
-  it("rejects stops that end before they start or overlap the previous stop", () => {
+  it("rejects too few stops for the time: one stop per 90 minutes at least", () => {
     const check = validatePlan(
       plan([
-        { title: "Walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" },
-        { title: "Coffee", place_id: cubbonPark.id, start: "10:30", end: "10:15" },
+        { place_id: cubbonPark.id, start: "10:00", end: "12:00" },
+        { place_id: cafeNearby.id, start: "12:30", end: "14:00" },
       ]),
-      { ...rules, availableMinutes: 15 },
+      fourHours,
     );
 
     expect(check.issues).toEqual([
-      { severity: "error", message: '"Coffee" ends before it starts.' },
-      { severity: "error", message: '"Coffee" starts before "Walk" ends.' },
+      { severity: "error", message: "Plan has 2 stops but 240 min needs 3 to 4. Add a stop." },
     ]);
+  });
+
+  it("rejects too many stops for the time: one stop per 60 minutes at most", () => {
+    const check = validatePlan(
+      plan([
+        { title: "Walk", start: "10:00", end: "10:30" },
+        { title: "Coffee", start: "10:30", end: "11:00" },
+      ]),
+      rules,
+    );
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: "Plan has 2 stops but 60 min needs 1. Merge or drop a stop." },
+    ]);
+  });
+
+  it("rejects a stop too short to enjoy (under 30 minutes)", () => {
+    const check = validatePlan(
+      plan([
+        { title: "Walk", start: "10:00", end: "11:35" },
+        { title: "Tea", start: "11:50", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120 },
+    );
+
+    expect(check.issues).toEqual([{ severity: "error", message: '"Tea" lasts only 10 min. Give every stop at least 30 min.' }]);
+  });
+
+  it("rejects a stop that starts before the previous one ends", () => {
+    const check = validatePlan(
+      plan([
+        { title: "Walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" },
+        { title: "Coffee", place_id: cubbonPark.id, start: "10:30", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120 },
+    );
+
+    expect(check.issues).toEqual([{ severity: "error", message: '"Coffee" starts before "Walk" ends.' }]);
+  });
+
+  it("rejects a stop that ends before it starts", () => {
+    const check = validatePlan(plan([{ title: "Coffee", start: "11:00", end: "10:00" }]), rules);
+
+    expect(check.issues).toContainEqual({ severity: "error", message: '"Coffee" ends before it starts.' });
   });
 
   it("rejects places that did not come from search results", () => {

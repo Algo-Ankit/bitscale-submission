@@ -12,6 +12,9 @@ const BUDGET_TOLERANCE = 1.1;
 const TRAVEL_BUFFER_MINUTES = 10;
 const CITY_MINUTES_PER_KM = 4;
 const UNUSED_MINUTES_ALLOWED = 15;
+const MAX_MINUTES_PER_STOP = 90;
+const MIN_MINUTES_PER_STOP = 60;
+const SHORTEST_STOP_MINUTES = 30;
 
 export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
   const { stops } = plan;
@@ -23,6 +26,7 @@ export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
     issues: [
       ...budgetIssues(total_cost, rules.budget),
       ...durationIssues(total_minutes, rules.availableMinutes),
+      ...stopCountIssues(stops.length, rules.availableMinutes),
       ...timelineIssues(stops),
       ...placeIssues(stops, rules.places),
       ...travelIssues(stops, rules.places),
@@ -48,11 +52,29 @@ function durationIssues(minutes: number, available: number): Issue[] {
   return [];
 }
 
+export function stopRange(availableMinutes: number): { min: number; max: number } {
+  return {
+    min: Math.max(1, Math.ceil(availableMinutes / MAX_MINUTES_PER_STOP)),
+    max: Math.max(1, Math.floor(availableMinutes / MIN_MINUTES_PER_STOP)),
+  };
+}
+
+function stopCountIssues(count: number, available: number): Issue[] {
+  const { min, max } = stopRange(available);
+  if (count >= min && count <= max) return [];
+  const needed = min === max ? `${min}` : `${min} to ${max}`;
+  const fix = count < min ? "Add a stop." : "Merge or drop a stop.";
+  return [{ severity: "error", message: `Plan has ${count} stops but ${available} min needs ${needed}. ${fix}` }];
+}
+
 function timelineIssues(stops: Plan["stops"]): Issue[] {
   return stops.flatMap((stop, i) => {
     const issues: Issue[] = [];
-    if (clockMinutes(stop.end) <= clockMinutes(stop.start)) {
+    const length = clockMinutes(stop.end) - clockMinutes(stop.start);
+    if (length <= 0) {
       issues.push({ severity: "error", message: `"${stop.title}" ends before it starts.` });
+    } else if (length < SHORTEST_STOP_MINUTES) {
+      issues.push({ severity: "error", message: `"${stop.title}" lasts only ${length} min. Give every stop at least ${SHORTEST_STOP_MINUTES} min.` });
     }
     const previous = stops[i - 1];
     if (previous && clockMinutes(stop.start) < clockMinutes(previous.end)) {

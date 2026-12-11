@@ -42,7 +42,8 @@ const noNetwork = (async () => {
   throw new Error("no network in this test");
 }) as typeof fetch;
 
-const cityResponse = [{ name: "Bengaluru", display_name: "Bengaluru, Karnataka, India", lat: "12.9768", lon: "77.5901" }];
+const cityResponse = [{ name: "Bengaluru", display_name: "Bengaluru, Karnataka, India", addresstype: "city", lat: "12.9768", lon: "77.5901" }];
+const noPhotonCities = { features: [] };
 const weatherResponse = {
   daily: { weather_code: [0], temperature_2m_max: [29], temperature_2m_min: [16], precipitation_probability_max: [5] },
 };
@@ -74,7 +75,7 @@ const researchCalls: ToolCall[][] = [
 describe("runAgent", () => {
   it("researches with tools and returns the accepted plan with its places", async () => {
     const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }]);
-    const { fetchFn } = fakeFetch(cityResponse, weatherResponse, placesResponse);
+    const { fetchFn } = fakeFetch(cityResponse, noPhotonCities, weatherResponse, placesResponse);
 
     const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
 
@@ -100,7 +101,7 @@ describe("runAgent", () => {
       [{ name: "submit_plan", args: overBudget }],
       [{ name: "submit_plan", args: planAt("W1", 0) }],
     );
-    const { fetchFn } = fakeFetch(cityResponse, weatherResponse, placesResponse);
+    const { fetchFn } = fakeFetch(cityResponse, noPhotonCities, weatherResponse, placesResponse);
 
     const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
 
@@ -122,7 +123,7 @@ describe("runAgent", () => {
   it("ships the plan with its issues after two rejected revisions", async () => {
     const overBudget = { name: "submit_plan", args: planAt("W1", 5000) };
     const { client } = scriptedLlm(...researchCalls, [overBudget], [overBudget], [overBudget]);
-    const { fetchFn } = fakeFetch(cityResponse, weatherResponse, placesResponse);
+    const { fetchFn } = fakeFetch(cityResponse, noPhotonCities, weatherResponse, placesResponse);
 
     const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
 

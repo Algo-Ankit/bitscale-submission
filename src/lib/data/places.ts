@@ -12,7 +12,8 @@ type PlaceSource = (query: string, near: Point, fetchFn: typeof fetch) => Promis
 
 const SEARCH_RADIUS_DEG = 0.06;
 const MAX_RESULTS = 8;
-const DETAIL_KEYS = ["cuisine", "diet:vegetarian", "diet:vegan", "opening_hours", "outdoor_seating", "website"];
+const DETAIL_KEYS = ["cuisine", "diet:vegetarian", "diet:vegan", "opening_hours", "outdoor_seating", "wheelchair", "website"];
+const NOT_FOR_VISITORS = new Set(["school", "college", "university", "kindergarten"]);
 
 export async function searchPlaces(
   { query, near }: { query: string; near: Point },
@@ -21,7 +22,7 @@ export async function searchPlaces(
   let anySourceAnswered = false;
   for (const source of [nominatim, photon]) {
     try {
-      const named = (await source(query, near, fetchFn)).filter((place) => place.name);
+      const named = (await source(query, near, fetchFn)).filter((place) => place.name && !NOT_FOR_VISITORS.has(place.category));
       anySourceAnswered = true;
       if (named.length > 0) return nearestFirst(named, near);
     } catch {

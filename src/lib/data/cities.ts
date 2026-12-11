@@ -1,3 +1,4 @@
+import { distanceKm } from "../geo";
 import { fetchJson, waitForNominatim } from "./http";
 
 export interface City {
@@ -7,20 +8,78 @@ export interface City {
   lon: number;
 }
 
+interface Candidate extends City {
+  size: number;
+}
+
+type CitySource = (query: string, fetchFn: typeof fetch) => Promise<Candidate[]>;
+
+const MAX_CITIES = 3;
+const SAME_PLACE_KM = 15;
+const SIZE: Record<string, number> = { city: 3, town: 2 };
+
+export async function findCities(query: string, fetchFn: typeof fetch = fetch): Promise<City[]> {
+  const candidates: Candidate[] = [];
+  let answered = false;
+  let failure: unknown;
+  for (const source of [nominatim, photon]) {
+    try {
+      candidates.push(...(await source(query, fetchFn)));
+      answered = true;
+    } catch (error) {
+      failure = error;
+    }
+  }
+  if (!answered) throw failure;
+  return distinctPlaces(candidates.sort((a, b) => b.size - a.size))
+    .slice(0, MAX_CITIES)
+    .map(({ name, label, lat, lon }) => ({ name, label, lat, lon }));
+}
+
+function distinctPlaces(candidates: Candidate[]): Candidate[] {
+  return candidates.filter(
+    (candidate, i) => !candidates.slice(0, i).some((earlier) => distanceKm(earlier, candidate) < SAME_PLACE_KM),
+  );
+}
+
+const sizeOf = (kind: string) => SIZE[kind] ?? 1;
+
+const nominatim: CitySource = async (query, fetchFn) => {
+  const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "3", featureType: "settlement", "accept-language": "en" });
+  await waitForNominatim();
+  const results = await fetchJson<NominatimResult[]>(fetchFn, "Geocoder", `https://nominatim.openstreetmap.org/search?${params}`);
+  return results.map((r) => ({
+    name: r.name,
+    label: r.display_name,
+    lat: Number(r.lat),
+    lon: Number(r.lon),
+    size: sizeOf(r.addresstype),
+  }));
+};
+
+const photon: CitySource = async (query, fetchFn) => {
+  const params = new URLSearchParams({ q: query, limit: "3", lang: "en", layer: "city" });
+  const { features } = await fetchJson<PhotonResponse>(fetchFn, "Geocoder", `https://photon.komoot.io/api/?${params}`);
+  return features.map(({ geometry, properties: p }) => ({
+    name: p.name,
+    label: [p.name, p.state, p.country].filter(Boolean).join(", "),
+    lat: geometry.coordinates[1],
+    lon: geometry.coordinates[0],
+    size: sizeOf(p.osm_value),
+  }));
+};
+
 interface NominatimResult {
   name: string;
   display_name: string;
+  addresstype: string;
   lat: string;
   lon: string;
 }
 
-export async function findCities(query: string, fetchFn: typeof fetch = fetch): Promise<City[]> {
-  const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "3", featureType: "settlement", "accept-language": "en" });
-  await waitForNominatim();
-  const results = await fetchJson<NominatimResult[]>(
-    fetchFn,
-    "Geocoder",
-    `https://nominatim.openstreetmap.org/search?${params}`,
-  );
-  return results.map((r) => ({ name: r.name, label: r.display_name, lat: Number(r.lat), lon: Number(r.lon) }));
+interface PhotonResponse {
+  features: {
+    geometry: { coordinates: [number, number] };
+    properties: { name: string; osm_value: string; state?: string; country?: string };
+  }[];
 }

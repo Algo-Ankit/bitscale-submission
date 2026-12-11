@@ -37,9 +37,20 @@ describe("searchPlaces", () => {
       ["N33", "Near Veg Cafe", "cafe"],
       ["N11", "Far Veg Kitchen", "restaurant"],
     ]);
-    expect(places[1].details).toEqual({ "diet:vegetarian": "only", cuisine: "regional" });
+    expect(places[1].details).toEqual({ "diet:vegetarian": "only", cuisine: "regional", wheelchair: "yes" });
     expect(places[0].distance_km).toBeCloseTo(0.36, 1);
     expect(urls[0]).toContain("q=vegetarian+restaurant");
+  });
+
+  it("leaves out places a visitor cannot walk into, such as schools", async () => {
+    const { fetchFn } = fakeFetch([
+      { osm_type: "node", osm_id: 55, name: "Nathaniel School of Music", type: "school", lat: "12.9770", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 66, name: "Blue Note Hall", type: "music_venue", lat: "12.9780", lon: "77.5901", extratags: null },
+    ]);
+
+    const places = await searchPlaces({ query: "music", near: center }, fetchFn);
+
+    expect(places.map((p) => p.name)).toEqual(["Blue Note Hall"]);
   });
 
   it("falls back to Photon when Nominatim is unavailable", async () => {

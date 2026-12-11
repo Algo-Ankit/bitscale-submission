@@ -52,7 +52,7 @@ npm run dev                  # http://localhost:3000
 `GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, chosen for latency; see [DECISIONS.md](DECISIONS.md) 008).
 
 ```bash
-npm test         # 42 tests: planning rules, data adapters, agent loop, API route
+npm test         # 50 tests: planning rules, data adapters, agent loop, API route
 npm run lint
 npm run build
 ```

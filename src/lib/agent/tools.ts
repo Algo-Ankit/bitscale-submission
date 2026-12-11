@@ -59,7 +59,7 @@ const coordinates = { lat: z.number(), lon: z.number() };
 
 const findCity = defineTool(
   "find_city",
-  "Look up a city by name. Returns up to 3 candidates with coordinates.",
+  "Look up a city by name. Returns up to 3 candidates with coordinates, largest places first.",
   z.object({ city: z.string() }),
   async ({ city }, ctx) => {
     const cities = await findCities(city, ctx.fetchFn);
@@ -68,7 +68,7 @@ const findCity = defineTool(
         ? `No city found for "${city}"`
         : cities.length === 1
           ? `Found ${cities[0].label}`
-          : `${cities.length} cities match "${city}": ${cities.map((c) => c.label).join("; ")}`;
+          : `Found ${cities[0].label} (also: ${cities.slice(1).map((c) => c.label).join("; ")})`;
     return { output: { cities }, ok: cities.length > 0, summary };
   },
 );

@@ -2,11 +2,22 @@ import { describe, expect, it } from "vitest";
 import { findCities } from "./cities";
 import { fakeFetch } from "./fake-fetch";
 
+const nominatimBengaluru = {
+  name: "Bengaluru",
+  display_name: "Bengaluru, Karnataka, India",
+  addresstype: "city",
+  lat: "12.9767936",
+  lon: "77.5900820",
+};
+const photonBengaluru = {
+  geometry: { coordinates: [77.590082, 12.9767936] },
+  properties: { name: "Bengaluru", osm_value: "city", state: "Karnataka", country: "India" },
+};
+const noPhotonResults = { features: [] };
+
 describe("findCities", () => {
   it("returns matching cities with coordinates", async () => {
-    const { fetchFn, urls } = fakeFetch([
-      { name: "Bengaluru", display_name: "Bengaluru, Karnataka, India", lat: "12.9767936", lon: "77.5900820" },
-    ]);
+    const { fetchFn, urls } = fakeFetch([nominatimBengaluru], noPhotonResults);
 
     const cities = await findCities("Bangalore", fetchFn);
 
@@ -14,14 +25,49 @@ describe("findCities", () => {
     expect(urls[0]).toContain("q=Bangalore");
   });
 
+  it("ranks a real city above a same-named village (Gurugram, Haryana over a village in Uttarakhand)", async () => {
+    const { fetchFn } = fakeFetch(
+      [{ name: "Gurugram", display_name: "Gurugram, Sitarganj, Uttarakhand, India", addresstype: "village", lat: "28.9", lon: "79.7" }],
+      {
+        features: [
+          {
+            geometry: { coordinates: [77.0299194, 28.4646148] },
+            properties: { name: "Gurugram", osm_value: "city", state: "Haryana", country: "India" },
+          },
+        ],
+      },
+    );
+
+    const cities = await findCities("Gurugram", fetchFn);
+
+    expect(cities.map((city) => city.label)).toEqual([
+      "Gurugram, Haryana, India",
+      "Gurugram, Sitarganj, Uttarakhand, India",
+    ]);
+  });
+
+  it("lists a place found by both geocoders once", async () => {
+    const { fetchFn } = fakeFetch([nominatimBengaluru], { features: [photonBengaluru] });
+
+    expect(await findCities("Bangalore", fetchFn)).toHaveLength(1);
+  });
+
+  it("still finds the city when one geocoder is down", async () => {
+    const { fetchFn } = fakeFetch(503, { features: [photonBengaluru] });
+
+    expect(await findCities("Bangalore", fetchFn)).toEqual([
+      { name: "Bengaluru", label: "Bengaluru, Karnataka, India", lat: 12.9767936, lon: 77.590082 },
+    ]);
+  });
+
   it("returns no cities when nothing matches", async () => {
-    const { fetchFn } = fakeFetch([]);
+    const { fetchFn } = fakeFetch([], noPhotonResults);
 
     expect(await findCities("Atlantis", fetchFn)).toEqual([]);
   });
 
-  it("throws when the geocoder is down", async () => {
-    const { fetchFn } = fakeFetch(503);
+  it("throws when every geocoder is down", async () => {
+    const { fetchFn } = fakeFetch(503, 503);
 
     await expect(findCities("Bangalore", fetchFn)).rejects.toThrow("Geocoder responded 503");
   });
