@@ -67,28 +67,9 @@ npm run eval     # runs 17 real requests through the agent and grades them (abou
 
 ### CI, evals & health check
 
-- **CI (`.github/workflows/ci.yml`):** runs `typecheck`, `lint`, `test`, and `build` on Node 22 for every push and PR to `main`.
+- **CI (`.github/workflows/ci.yml`):** runs production dependency audit (`npm audit --omit=dev --audit-level=high`), `typecheck`, `lint`, `test`, `build`, and a `next start` smoke test (verifying `/` security headers and `/api/health`) on Node 22 for every push and PR to `main`.
 - **Manual evals (`.github/workflows/evals.yml`):** `workflow_dispatch` runner using the `GEMINI_API_KEY` repository secret (with an optional `case_id` input) that uploads `evals/REPORT.md` as an artifact on full-suite runs.
 - **Health check (`GET /api/health`):** returns `{ ok: true, configured: <boolean> }` with `Cache-Control: no-store` to verify server readiness without exposing secrets.
-
-
-## Project layout
-
-```
-src/lib/time.ts, geo.ts, validate-plan.ts   pure planning rules
-src/lib/data/                               Nominatim, Photon, Open-Meteo, OSRM, Wikidata adapters
-src/lib/weather-advice.ts                   turns the hourly forecast into planning advice
-src/lib/agent/                              agent loop, tools, prompt, Gemini adapter, LlmClient port
-src/lib/plan-handler.ts                     streaming API handler (wired up in src/app/api/plan/route.ts)
-src/components/                             form, live trace, plan timeline, route map, clarify box
-evals/                                      eval cases, graders and the runner behind npm run eval
-```
-
-The agent depends on a small `LlmClient` interface, not on Gemini, so tests drive it with a scripted fake and another provider needs only one new adapter file.
-
-## How I used AI tools
-
-I built this with Claude Code as a pair programmer: it proposed the architecture, wrote code test-first at the seams I approved, and probed the real APIs (catching that one geocoder puts "Bangalore" in Pakistan, and that Overpass was down). I made the product calls: provider, model after a latency benchmark, stack, test seams and doc layout. Every decision is logged in [DECISIONS.md](DECISIONS.md).
 
 ## Known limitations
 
