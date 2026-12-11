@@ -6,7 +6,8 @@ import type { PlanRequest } from "@/lib/domain";
 import { readNdjson } from "@/lib/read-ndjson";
 import { AgentTrace } from "./agent-trace";
 import { ClarifyBox } from "./clarify-box";
-import { PlanSkeleton, PlanView, type StopFeedback } from "./plan-view";
+import { DayArc } from "./day-arc";
+import { PlanView, type StopFeedback } from "./plan-view";
 import { EMPTY_FORM, type FormValues, PreferencesForm, toPreferences } from "./preferences-form";
 import { RefineBar } from "./refine-bar";
 
@@ -28,25 +29,6 @@ function httpErrorMessage(status: number): string {
   if (status === 429) return "Too many requests right now (429). Wait a minute and try again.";
   return `Server error (${status}). Please try again.`;
 }
-
-const HOW_IT_WORKS = [
-  {
-    title: "Locates your city & neighborhood",
-    detail: "Resolves real places via OpenStreetMap and asks if the city is ambiguous.",
-  },
-  {
-    title: "Reads Saturday's hour-by-hour weather",
-    detail: "Moves you indoors for rain or heat, and times clear skies around sunset.",
-  },
-  {
-    title: "Curates local stops, dishes & costs",
-    detail: "Surfaces what each spot is known for, what to order, and an itemized cost receipt.",
-  },
-  {
-    title: "Verifies budget, pace & walking routes",
-    detail: "Checks every constraint in code and maps the walking path between stops.",
-  },
-];
 
 export function Planner() {
   const [form, setForm] = useState<FormValues>(EMPTY_FORM);
@@ -102,33 +84,16 @@ export function Planner() {
       </div>
       <div ref={results} className="min-w-0 scroll-mt-20 space-y-5">
         {events.length === 0 && !running && (
-          <section className="rounded-2xl border border-ink/10 bg-paper/90 p-6 shadow-[0_8px_28px_rgb(26_40_54/0.05)] sm:p-8">
-            <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Ready when you are</p>
-            <h2 className="mt-1 font-display text-2xl font-bold tracking-tight">Your Saturday itinerary appears here</h2>
-            <p className="mt-1.5 max-w-xl text-sm leading-relaxed text-ink-soft">
-              Type your own plans on the left or click an example chip to test drive. Every plan uses real venues and
-              takes about 10 seconds.
+          <section className="animate-rise flex flex-col items-center rounded-2xl border border-dashed border-line bg-paper/70 px-6 py-12 text-center [--delay:300ms] sm:py-16">
+            <DayArc progress={0} className="w-44" />
+            <h2 className="mt-5 font-display text-2xl font-bold tracking-tight">Your Saturday rises here</h2>
+            <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
+              Tell me how you feel, or tap an example. Real places, Saturday&apos;s forecast and your budget, in about
+              ten seconds.
             </p>
-            <ol className="mt-6 grid gap-3 sm:grid-cols-2">
-              {HOW_IT_WORKS.map((step, i) => (
-                <li
-                  key={step.title}
-                  className="flex items-start gap-3 rounded-xl border border-ink/8 bg-white/80 p-3.5"
-                >
-                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-amber-wash font-display text-sm font-bold text-ink ring-1 ring-marigold/40">
-                    {i + 1}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-ink">{step.title}</p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-ink-soft">{step.detail}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
           </section>
         )}
         {(events.length > 0 || running) && <AgentTrace events={events} running={running} seconds={seconds} />}
-        {running && <PlanSkeleton />}
         {outcome?.type === "clarify" && (
           <ClarifyBox key={`${runId}-${outcome.questions.join()}`} questions={outcome.questions} onAnswer={answer} />
         )}
@@ -151,7 +116,7 @@ export function Planner() {
         {outcome?.type === "error" && (
           <div
             role="alert"
-            className="animate-fade-up flex items-start gap-3 rounded-2xl border border-brick/25 bg-brick/8 p-5 text-sm text-brick"
+            className="animate-rise flex items-start gap-3 rounded-2xl border border-alert/25 bg-alert/8 p-5 text-sm text-alert"
           >
             <span aria-hidden className="mt-0.5 font-bold">
               !

@@ -268,8 +268,30 @@ To prevent zigzagging routes, repetitive café picks, and unrealistic travel gap
 - **DBSCAN clustering + multi-objective scoring + exact TSP (`src/lib/intelligence/cluster-places.ts`):** `rank_neighborhoods` clusters all discovered venues via DBSCAN (`epsKm = 1.8`, `minPts = 2`, singleton fallback), scores pockets on interest/query coverage, OSM prominence, spatial compactness, constraint alignment, and rain suitability, orders up to 6 stops per pocket via exact shortest Hamiltonian path (TSP) to eliminate backtracking, and extracts rejected venue names from refinement/replacement clarifications (`excludeNames`) so repeat runs surface fresh pockets.
 - **Saturday traffic & multimodal routing (`src/lib/intelligence/traffic.ts`, `src/lib/data/route.ts`):** `walkingRoute` fetches OSRM foot + car legs in parallel (`Leg.driveMinutes` with urban fallback); `estimateRideTraffic` applies Saturday time-of-day multipliers (light `<10:30` / `>=21:30`, moderate `10:30–16:30`, heavy `16:30–21:30`) plus rain penalties (`>=60%`). Both `validatePlan` travel gaps and `PlanView` hop cards use these estimates, and when `GOOGLE_MAPS_API_KEY` is configured on the server, `rank_neighborhoods` automatically enriches top-cluster hops with live `duration_in_traffic` via Google Directions while remaining 100% keyless by default.
 
-## 027 � Most important city wins, and provider errors never reach the user raw
+## 027 — Most important city wins, and provider errors never reach the user raw
 A live run of the "Tiny budget in Paris" preset resolved `find_city("Paris")` to Paris, Tennessee, and a Gemini 503 showed its raw JSON body in the error box.
 - **City ranking:** candidates were sorted by place size alone, so several same-sized "Paris" cities were ordered by whichever geocoder answered first. `findCities` now sorts by size, then by Nominatim's `importance` score (Photon has none and counts as 0, keeping its own order). The preset also says `Paris, France`.
 - **Error mapping:** `run-agent` builds the error event with `plannerFailureMessage` (`src/lib/errors.ts`): status 429 or 503 gives "The planner is busy right now. Try again in a minute."; anything else gives "The AI planner failed. Please try again." The Gemini-specific 429 rewrite in `gemini.ts` is gone, since one place now owns the wording. The evals runner detects the busy message to wait out a rate limit.
 - **No extra retry:** the SDK already retries 429/503 four times with backoff (004), so a second retry loop in the agent would only add latency inside Vercel's 60 s limit.
+## 028 — "Arc of the day" visual language and motion
+Owner asked for a livelier, more animated frontend in the spirit of their Niyam revamp, reviewed through a
+"Steve Jobs" design critique (a subagent brief). Niyam's lesson was one strong metaphor, one accent and
+motion that shows cause and effect, not its travel theme, so this app gets its own idea: the sun's path
+across one Saturday.
+- **One accent.** Tokens are paper, ink and a single sun yellow, with green, red and rain blue used only
+  for status. The old cream, sand and amber washes, the rainbow budget segments, the Tailwind sky blues
+  and the red map pins are gone. Pins are ink and turn sun on hover; the budget bar is ink shades over a
+  sun-tinted "unspent" track.
+- **The day arc** (`components/day-arc.tsx`) is the only illustration: a sun rises in the hero, rests on
+  the horizon in the empty state, and climbs one notch per finished tool call in the live agent trace,
+  which replaces both the spinner and the grey skeleton. The plan header's sky tint follows the first
+  stop's hour (morning, midday, golden hour, evening).
+- **Type.** Bricolage Grotesque and Figtree stay; Geist Mono is added for every time, cost, duration,
+  tool name and small label, so numbers line up.
+- **Motion** is CSS only (no animation library): headline words rise in a stagger, steps and results
+  land, done ticks stamp on, the timeline rail draws down stop by stop with each time chip stamping as
+  it arrives, the budget bars fill, spend and duration count up, map pins drop in and the route draws.
+  Everything uses transform or opacity (the route uses a dash offset), and `prefers-reduced-motion`
+  turns every animation and transition off so elements rest in their final state.
+- The "How it works" brochure cards and the hero pill were removed; the empty state is the arc and one
+  line.

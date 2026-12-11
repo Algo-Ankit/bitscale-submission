@@ -68,7 +68,7 @@ function loadPlacePhotos(place: Place): Promise<string[]> {
 }
 
 const pinSvg = (label: number) =>
-  `<svg class="map-pin" viewBox="0 0 30 40" width="30" height="40" aria-hidden="true">
+  `<svg class="map-pin" style="--delay: ${300 + label * 90}ms" viewBox="0 0 30 40" width="30" height="40" aria-hidden="true">
     <path d="M15 1C7.3 1 1 7.2 1 14.9 1 25.3 15 39 15 39s14-13.7 14-24.1C29 7.2 22.7 1 15 1Z"/>
     <text x="15" y="19.5" text-anchor="middle">${label}</text>
   </svg>`;
@@ -494,7 +494,14 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
 
       if (route.path.length > 1) {
         L.polyline(route.path, { color: "#ffffff", weight: 6.5, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(map);
-        L.polyline(route.path, { color: "#1c2b3a", weight: 3.25, opacity: 0.72, lineCap: "round", lineJoin: "round" }).addTo(map);
+        L.polyline(route.path, {
+          className: "route-line",
+          color: "#1c2430",
+          weight: 3.25,
+          opacity: 0.78,
+          lineCap: "round",
+          lineJoin: "round",
+        }).addTo(map);
       }
 
       stops.forEach((mapStop, i) => {

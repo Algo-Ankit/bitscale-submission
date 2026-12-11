@@ -98,7 +98,7 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
     <label key={field.name} className={field.span ? "col-span-2 block" : "block"}>
       <span className="flex items-baseline justify-between text-sm font-medium text-ink">
         <span>{field.label}</span>
-        {field.required && <span className="text-[11px] font-normal text-ink-soft">Required</span>}
+        {field.required && <span className="text-[11px] font-normal text-muted">Required</span>}
       </span>
       <input
         name={field.name}
@@ -108,28 +108,28 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
         min={field.type === "number" ? 0 : undefined}
         placeholder={field.placeholder}
         onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-[0.94rem] text-ink placeholder:text-ink-soft/45 transition-colors hover:border-ink/28 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-marigold/50 disabled:bg-haze/50"
+        className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-[0.94rem] text-ink placeholder:text-muted/45 transition-colors hover:border-ink/28 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50 disabled:bg-paper-2/50"
       />
-      {field.hint && <span className="mt-1 block text-xs text-ink-soft">{field.hint}</span>}
+      {field.hint && <span className="mt-1 block text-xs text-muted">{field.hint}</span>}
     </label>
   );
 
   return (
     <form
-      className="rounded-2xl border border-ink/10 bg-paper p-5 shadow-[0_10px_34px_rgb(26_40_54/0.06)] sm:p-6"
+      className="rounded-2xl border border-ink/10 bg-paper p-5 shadow-[0_10px_34px_rgb(28_36_48/0.06)] sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Start from an example</p>
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted">Start from an example</p>
         {hasText && (
           <button
             type="button"
             disabled={disabled}
             onClick={() => onChange(EMPTY_FORM)}
-            className="text-xs font-medium text-ink-soft underline decoration-ink/25 underline-offset-2 transition-colors hover:text-ink disabled:opacity-40"
+            className="text-xs font-medium text-muted underline decoration-ink/25 underline-offset-2 transition-colors hover:text-ink disabled:opacity-40"
           >
             Clear form
           </button>
@@ -146,10 +146,10 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
               disabled={disabled}
               aria-pressed={active}
               onClick={() => onChange(presetValues)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition-[color,background-color,border-color,transform] active:scale-[0.97] disabled:opacity-50 ${
                 active
-                  ? "border-marigold bg-amber-wash text-ink shadow-2xs"
-                  : "border-ink/10 bg-haze/80 text-ink-soft hover:border-marigold/60 hover:bg-amber-wash/70 hover:text-ink"
+                  ? "border-sun bg-paper-2 text-ink shadow-2xs"
+                  : "border-ink/10 bg-paper-2/80 text-muted hover:border-sun/60 hover:bg-paper-2/70 hover:text-ink"
               }`}
             >
               {preset.label}
@@ -171,14 +171,14 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
       <button
         type="submit"
         disabled={disabled}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 font-display text-base font-semibold text-white shadow-[0_6px_18px_rgb(26_40_54/0.2)] transition-all hover:bg-ink/90 active:scale-[0.99] disabled:opacity-60"
+        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 font-display text-base font-semibold text-white shadow-[0_6px_18px_rgb(28_36_48/0.2)] transition-all hover:bg-ink/90 active:scale-[0.97] disabled:opacity-60"
       >
         {disabled ? (
           <>
-            <span
-              aria-hidden
-              className="size-4 rounded-full border-2 border-marigold border-t-transparent motion-safe:animate-spin"
-            />
+            <span aria-hidden className="relative grid size-4 place-items-center">
+              <span className="animate-ripple absolute inset-0 rounded-full bg-sun/60" />
+              <span className="size-3 rounded-full bg-sun" />
+            </span>
             Planning your Saturday…
           </>
         ) : (

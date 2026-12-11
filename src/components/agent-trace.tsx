@@ -1,4 +1,5 @@
 import type { AgentEvent } from "@/lib/agent/events";
+import { DayArc } from "./day-arc";
 
 const STEP_LABELS: Record<string, (args: Record<string, unknown>) => string> = {
   find_city: (args) => `Find ${args.city}`,
@@ -33,6 +34,12 @@ function toSteps(events: AgentEvent[]): Step[] {
   return steps;
 }
 
+function dayProgress(steps: Step[], running: boolean, events: AgentEvent[]): number {
+  if (!running && events.at(-1)?.type === "plan") return 1;
+  const finished = steps.filter((step) => step.result).length;
+  return 1 - 0.8 ** finished;
+}
+
 export function AgentTrace({ events, running, seconds }: { events: AgentEvent[]; running: boolean; seconds?: number }) {
   const steps = toSteps(events);
   const title = running ? "Planning your day" : "How I planned this";
@@ -44,50 +51,42 @@ export function AgentTrace({ events, running, seconds }: { events: AgentEvent[];
     <details
       key={running ? "live" : "done"}
       open={running}
-      className="group overflow-hidden rounded-2xl border border-ink/10 bg-paper/90 shadow-xs transition-colors hover:border-ink/15"
+      className="animate-rise group overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_8px_28px_rgb(28_36_48/0.05)] transition-colors hover:border-ink/15"
     >
-      <summary className="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 select-none">
-        <span
-          aria-hidden
-          className={`size-2.5 shrink-0 rounded-full ${
-            running ? "bg-marigold shadow-[0_0_0_4px_rgb(240_176_44/0.25)] motion-safe:animate-pulse" : "bg-park"
-          }`}
-        />
-        <span className="font-display text-[0.95rem] font-semibold tracking-tight">{title}</span>
+      <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-3.5 select-none">
+        <DayArc progress={dayProgress(steps, running, events)} live={running} className="w-20 shrink-0" />
+        <span className="font-display text-[1.05rem] font-semibold tracking-tight">{title}</span>
         {meta && (
-          <span className="rounded-full bg-haze px-2.5 py-0.5 text-xs font-medium tabular-nums text-ink-soft">
-            {meta}
-          </span>
+          <span className="rounded-full bg-paper-2 px-2.5 py-0.5 font-mono text-xs tabular-nums text-muted">{meta}</span>
         )}
         <span
           aria-hidden
-          className="ml-auto text-lg leading-none text-ink-soft transition-transform duration-200 group-open:rotate-90"
+          className="ml-auto text-lg leading-none text-muted transition-transform duration-200 group-open:rotate-90"
         >
           ›
         </span>
       </summary>
-      <ol className="space-y-3 border-t border-ink/8 bg-white/60 px-5 py-4" aria-live="polite">
-        {steps.length === 0 && running && (
-          <li className="text-sm text-ink-soft">Connecting to the planner…</li>
-        )}
+      <ol className="space-y-3 border-t border-line bg-white/50 px-5 py-4" aria-live="polite">
+        {steps.length === 0 && running && <li className="animate-rise text-sm text-muted">Waking the planner…</li>}
         {steps.map((step, i) => (
-          <li key={i} className="grid grid-cols-[1.25rem_1fr] gap-x-3 text-sm">
+          <li key={i} className="animate-rise grid grid-cols-[1.25rem_1fr] gap-x-3 text-sm [--rise:6px]">
             <StatusIcon result={step.result} />
             <div className="min-w-0">
               <p className="flex flex-wrap items-baseline gap-1.5 font-medium text-ink">
                 <span>{step.label}</span>
-                <code className="rounded bg-haze px-1.5 py-0.5 text-[11px] font-normal text-ink-soft">{step.tool}</code>
+                <code className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted">
+                  {step.tool}
+                </code>
               </p>
               {step.result && (
-                <p className={`mt-0.5 text-xs leading-relaxed ${step.result.ok ? "text-ink-soft" : "text-brick"}`}>
+                <p
+                  className={`animate-rise mt-0.5 text-xs leading-relaxed [--rise:4px] ${step.result.ok ? "text-muted" : "text-alert"}`}
+                >
                   {step.result.summary}
                 </p>
               )}
               {step.thoughts.map((thought) => (
-                <p
-                  key={thought}
-                  className="mt-1.5 line-clamp-2 border-l-2 border-marigold/50 pl-2.5 text-xs italic text-ink-soft"
-                >
+                <p key={thought} className="mt-1.5 line-clamp-2 border-l-2 border-sun/60 pl-2.5 text-xs italic text-muted">
                   {thought}
                 </p>
               ))}
@@ -102,18 +101,18 @@ export function AgentTrace({ events, running, seconds }: { events: AgentEvent[];
 function StatusIcon({ result }: { result?: Step["result"] }) {
   if (!result) {
     return (
-      <span
-        aria-label="Running"
-        className="mt-1 size-3.5 rounded-full border-2 border-marigold border-t-transparent motion-safe:animate-spin"
-      />
+      <span aria-label="Running" className="relative mt-1 grid size-3.5 place-items-center">
+        <span className="animate-ripple absolute inset-0 rounded-full bg-sun/50" />
+        <span className="size-2.5 rounded-full bg-sun" />
+      </span>
     );
   }
   return result.ok ? (
-    <span aria-label="Done" className="font-semibold text-park">
+    <span aria-label="Done" className="animate-stamp font-semibold text-ok">
       ✓
     </span>
   ) : (
-    <span aria-label="Problem" className="font-semibold text-brick">
+    <span aria-label="Problem" className="animate-stamp font-semibold text-alert">
       ✕
     </span>
   );

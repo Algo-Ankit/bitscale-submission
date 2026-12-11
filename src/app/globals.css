@@ -1,51 +1,125 @@
 @import "tailwindcss";
 
 @theme {
-  --color-haze: #f3f0e8;
-  --color-paper: #fcfbf8;
-  --color-sand: #e9e3d5;
-  --color-amber-wash: #fdf6e4;
-  --color-ink: #1a2836;
-  --color-ink-soft: #536270;
-  --color-marigold: #f0b02c;
-  --color-park: #276e4e;
-  --color-brick: #b8432f;
+  --color-paper: #fbf8f1;
+  --color-paper-2: #f3eee3;
+  --color-line: #e6dfd0;
+  --color-ink: #1c2430;
+  --color-ink-2: #3d4654;
+  --color-muted: #5f6876;
+  --color-sun: #f0b02c;
+  --color-sun-deep: #8a5a00;
+  --color-ok: #2f6b4f;
+  --color-alert: #b23a2a;
+  --color-rain: #2d5f86;
   --font-display: var(--font-display);
   --font-sans: var(--font-body);
+  --font-mono: var(--font-mono);
+}
+
+:root {
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-io: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 140ms;
+  --dur-base: 240ms;
+  --dur-slow: 520ms;
 }
 
 body {
-  background-color: var(--color-haze);
-  background-image:
-    radial-gradient(ellipse 80% 50% at 10% -10%, rgb(240 176 44 / 0.14), transparent 60%),
-    radial-gradient(ellipse 60% 45% at 95% 0%, rgb(39 110 78 / 0.08), transparent 55%);
-  background-attachment: fixed;
+  background-color: var(--color-paper);
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
 
 :focus-visible {
-  outline: 2.5px solid var(--color-marigold);
+  outline: 2.5px solid var(--color-sun);
   outline-offset: 2px;
 }
 
-@keyframes fade-up {
+.sky-band {
+  background: linear-gradient(180deg, var(--sky, var(--color-paper-2)) 0%, transparent 100%);
+}
+
+@keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
+    transform: translateY(var(--rise, 8px));
   }
 }
 
-.animate-fade-up {
-  animation: fade-up 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+@keyframes stamp {
+  from {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+
+@keyframes draw-down {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@keyframes fill-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes ripple {
+  from {
+    opacity: 0.55;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
+@keyframes sun-rise {
+  from {
+    transform: rotate(-150deg);
+  }
+}
+
+.animate-rise {
+  animation: rise var(--dur-slow) var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.animate-stamp {
+  animation: stamp 180ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.animate-draw-down {
+  transform-origin: top;
+  animation: draw-down var(--dur-slow) var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
+}
+
+.animate-fill-x {
+  transform-origin: left;
+  animation: fill-x 760ms var(--ease-out) both;
+  animation-delay: var(--delay, 200ms);
+}
+
+.animate-ripple {
+  animation: ripple 1.4s var(--ease-out) infinite;
+}
+
+.animate-sun-rise {
+  animation: sun-rise 1400ms var(--ease-io) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-fade-up {
-    animation: none;
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0s !important;
   }
 }

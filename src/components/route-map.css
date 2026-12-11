@@ -3,10 +3,10 @@
 }
 
 .leaflet-control-zoom.leaflet-bar {
-  border: 1px solid rgb(28 43 58 / 0.14);
+  border: 1px solid rgb(28 36 48 / 0.14);
   border-radius: 10px;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgb(28 43 58 / 0.12);
+  box-shadow: 0 4px 12px rgb(28 36 48 / 0.12);
 }
 
 .leaflet-control-zoom.leaflet-bar a {
@@ -15,43 +15,79 @@
   line-height: 28px;
   color: var(--color-ink);
   background: rgb(255 255 255 / 0.94);
-  border-bottom-color: rgb(28 43 58 / 0.1);
+  border-bottom-color: rgb(28 36 48 / 0.1);
 }
 
 .leaflet-control-zoom.leaflet-bar a:hover {
-  background: var(--color-haze);
+  background: var(--color-paper-2);
   color: var(--color-ink);
 }
 
 .leaflet-control-attribution {
   background: rgb(255 255 255 / 0.78);
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
   font-size: 10px;
   backdrop-filter: blur(4px);
 }
 
 .map-pin {
   display: block;
-  filter: drop-shadow(0 3px 5px rgb(28 43 58 / 0.34));
+  filter: drop-shadow(0 3px 5px rgb(28 36 48 / 0.34));
   cursor: pointer;
   transform-origin: 50% 100%;
   transition: transform 140ms ease, filter 140ms ease;
+  animation: pin-drop 460ms var(--ease-out) backwards;
+  animation-delay: var(--delay, 0ms);
+}
+
+@keyframes pin-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-14px) scale(0.9);
+  }
+}
+
+.route-line {
+  animation: route-draw 1100ms var(--ease-io) both;
+}
+
+@keyframes route-draw {
+  from {
+    stroke-dasharray: 4000;
+    stroke-dashoffset: 4000;
+  }
+  99% {
+    stroke-dasharray: 4000;
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dasharray: none;
+  }
 }
 
 .map-pin:hover {
   transform: scale(1.09);
-  filter: drop-shadow(0 5px 8px rgb(28 43 58 / 0.4));
+  filter: drop-shadow(0 5px 8px rgb(28 36 48 / 0.4));
 }
 
 .map-pin path {
-  fill: var(--color-brick);
+  fill: var(--color-ink);
+  transition: fill 140ms ease;
   stroke: #ffffff;
   stroke-width: 1.9;
 }
 
+.map-pin:hover path {
+  fill: var(--color-sun);
+}
+
+.map-pin:hover text {
+  fill: var(--color-ink);
+}
+
 .map-pin text {
-  fill: #ffffff;
-  font-family: var(--font-display);
+  fill: var(--color-paper);
+  font-family: var(--font-mono);
   font-size: 13px;
   font-weight: 700;
 }
@@ -61,10 +97,10 @@
   border-radius: 14px;
   background: #ffffff;
   color: var(--color-ink);
-  border: 1px solid rgb(28 43 58 / 0.1);
+  border: 1px solid rgb(28 36 48 / 0.1);
   box-shadow:
-    0 14px 30px rgb(28 43 58 / 0.16),
-    0 2px 6px rgb(28 43 58 / 0.08);
+    0 14px 30px rgb(28 36 48 / 0.16),
+    0 2px 6px rgb(28 36 48 / 0.08);
   overflow: hidden;
 }
 
@@ -77,7 +113,7 @@
 
 .route-map-popup .leaflet-popup-tip {
   background: #ffffff;
-  box-shadow: 0 4px 10px rgb(28 43 58 / 0.14);
+  box-shadow: 0 4px 10px rgb(28 36 48 / 0.14);
 }
 
 .leaflet-container .route-map-popup a.leaflet-popup-close-button {
@@ -87,7 +123,7 @@
   height: 24px;
   padding: 0;
   border-radius: 9999px;
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
   font-size: 18px;
   font-weight: 500;
   line-height: 22px;
@@ -96,7 +132,7 @@
 }
 
 .leaflet-container .route-map-popup a.leaflet-popup-close-button:hover {
-  background: rgb(28 43 58 / 0.08);
+  background: rgb(28 36 48 / 0.08);
   color: var(--color-ink);
 }
 
@@ -115,8 +151,8 @@
   align-items: flex-end;
   gap: 4px;
   padding: 6px 34px 0 10px;
-  background: color-mix(in srgb, var(--color-haze) 58%, #ffffff);
-  border-bottom: 1px solid rgb(28 43 58 / 0.09);
+  background: color-mix(in srgb, var(--color-paper-2) 58%, #ffffff);
+  border-bottom: 1px solid rgb(28 36 48 / 0.09);
 }
 
 .pin-tab {
@@ -130,7 +166,7 @@
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
   cursor: pointer;
   white-space: nowrap;
   transition: color 140ms ease, background-color 140ms ease, border-color 140ms ease;
@@ -138,17 +174,17 @@
 
 .pin-tab:hover {
   color: var(--color-ink);
-  background: rgb(28 43 58 / 0.045);
+  background: rgb(28 36 48 / 0.045);
 }
 
 .pin-tab[aria-selected="true"] {
   color: var(--color-ink);
   background: #ffffff;
-  border-bottom-color: var(--color-marigold);
+  border-bottom-color: var(--color-sun);
 }
 
 .pin-tab:focus-visible {
-  outline: 2px solid var(--color-marigold);
+  outline: 2px solid var(--color-sun);
   outline-offset: -2px;
 }
 
@@ -158,7 +194,7 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-  scrollbar-color: rgb(28 43 58 / 0.2) transparent;
+  scrollbar-color: rgb(28 36 48 / 0.2) transparent;
 }
 
 .pin-panel[hidden],
@@ -178,7 +214,7 @@
   margin-bottom: 8px;
   border-radius: 9px;
   overflow: hidden;
-  background: var(--color-haze);
+  background: var(--color-paper-2);
 }
 
 .pin-photo-fallback {
@@ -189,8 +225,8 @@
   margin-bottom: 8px;
   padding: 6px 9px;
   border-radius: 9px;
-  border: 1px solid rgb(28 43 58 / 0.09);
-  background: color-mix(in srgb, var(--color-haze) 58%, #ffffff);
+  border: 1px solid rgb(28 36 48 / 0.09);
+  background: color-mix(in srgb, var(--color-paper-2) 58%, #ffffff);
 }
 
 .pin-category-badge {
@@ -198,8 +234,8 @@
   align-items: center;
   padding: 2px 7px;
   border-radius: 9999px;
-  background: rgb(28 43 58 / 0.07);
-  color: var(--color-ink-soft);
+  background: rgb(28 36 48 / 0.07);
+  color: var(--color-muted);
   font-size: 11px;
   font-weight: 600;
   text-transform: capitalize;
@@ -211,7 +247,7 @@
   font-size: 11.5px;
   font-weight: 600;
   text-decoration: underline;
-  text-decoration-color: var(--color-marigold);
+  text-decoration-color: var(--color-sun);
   text-decoration-thickness: 1.5px;
   text-underline-offset: 2px;
   white-space: nowrap;
@@ -219,7 +255,7 @@
 }
 
 .route-map-popup a.pin-photos-link:hover {
-  color: var(--color-brick);
+  color: var(--color-alert);
 }
 
 .pin-gallery-shimmer {
@@ -227,9 +263,9 @@
   inset: 0;
   background: linear-gradient(
     110deg,
-    var(--color-haze) 25%,
-    color-mix(in srgb, var(--color-haze) 45%, #ffffff) 45%,
-    var(--color-haze) 65%
+    var(--color-paper-2) 25%,
+    color-mix(in srgb, var(--color-paper-2) 45%, #ffffff) 45%,
+    var(--color-paper-2) 65%
   );
   background-size: 220% 100%;
   animation: pin-shimmer 1.3s ease-in-out infinite;
@@ -269,7 +305,7 @@
   padding: 0;
   border: 1px solid rgb(255 255 255 / 0.28);
   border-radius: 9999px;
-  background: rgb(28 43 58 / 0.68);
+  background: rgb(28 36 48 / 0.68);
   color: #ffffff;
   font-size: 16px;
   line-height: 1;
@@ -282,7 +318,7 @@
 }
 
 .pin-gallery-nav:hover {
-  background: rgb(28 43 58 / 0.9);
+  background: rgb(28 36 48 / 0.9);
 }
 
 .pin-gallery-nav--prev {
@@ -299,7 +335,7 @@
   bottom: 7px;
   padding: 2px 7px;
   border-radius: 9999px;
-  background: rgb(28 43 58 / 0.72);
+  background: rgb(28 36 48 / 0.72);
   color: #ffffff;
   font-size: 11px;
   font-weight: 600;
@@ -334,15 +370,15 @@
   margin-top: 2px;
   font-size: 11.5px;
   line-height: 1.35;
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
 }
 
 .route-map-popup .pin-card .pin-famous {
   margin-top: 7px;
   padding: 6px 8px;
   border-radius: 8px;
-  border-left: 2.5px solid var(--color-marigold);
-  background: color-mix(in srgb, var(--color-haze) 62%, #ffffff);
+  border-left: 2.5px solid var(--color-sun);
+  background: color-mix(in srgb, var(--color-paper-2) 62%, #ffffff);
   font-size: 11.5px;
   line-height: 1.38;
   color: var(--color-ink);
@@ -356,10 +392,10 @@
 .route-map-popup .pin-card .pin-card-walk {
   margin-top: 7px;
   padding-top: 6px;
-  border-top: 1px dashed rgb(28 43 58 / 0.12);
+  border-top: 1px dashed rgb(28 36 48 / 0.12);
   font-size: 11.5px;
   font-weight: 600;
-  color: var(--color-park);
+  color: var(--color-ok);
 }
 
 .pin-section + .pin-section {
@@ -372,7 +408,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.06em;
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
 }
 
 .pin-chips {
@@ -396,8 +432,8 @@
 
 .pin-receipt {
   border-radius: 9px;
-  border: 1px solid rgb(28 43 58 / 0.08);
-  background: color-mix(in srgb, var(--color-haze) 52%, #ffffff);
+  border: 1px solid rgb(28 36 48 / 0.08);
+  background: color-mix(in srgb, var(--color-paper-2) 52%, #ffffff);
   padding: 7px 9px;
   font-size: 11.5px;
 }
@@ -426,7 +462,7 @@
 
 .pin-receipt-amount {
   font-variant-numeric: tabular-nums;
-  color: var(--color-ink-soft);
+  color: var(--color-muted);
   white-space: nowrap;
   flex-shrink: 0;
 }
@@ -438,7 +474,7 @@
   gap: 10px;
   margin-top: 5px;
   padding-top: 5px;
-  border-top: 1px dashed rgb(28 43 58 / 0.18);
+  border-top: 1px dashed rgb(28 36 48 / 0.18);
   font-weight: 700;
   color: var(--color-ink);
 }
@@ -466,7 +502,7 @@
   padding: 2px 7px;
   border-radius: 9999px;
   background: rgb(46 122 87 / 0.11);
-  color: var(--color-park);
+  color: var(--color-ok);
   font-size: 11px;
   font-weight: 500;
   line-height: 1.35;
@@ -478,7 +514,7 @@
   gap: 5px;
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid rgb(28 43 58 / 0.08);
+  border-top: 1px solid rgb(28 36 48 / 0.08);
 }
 
 .route-map-popup a.pin-link {
@@ -488,7 +524,7 @@
   gap: 8px;
   padding: 5.5px 9px;
   border-radius: 8px;
-  border: 1px solid rgb(28 43 58 / 0.13);
+  border: 1px solid rgb(28 36 48 / 0.13);
   background: #ffffff;
   color: var(--color-ink);
   font-size: 11.5px;
@@ -498,6 +534,6 @@
 }
 
 .route-map-popup a.pin-link:hover {
-  border-color: var(--color-marigold);
+  border-color: var(--color-sun);
   background: rgb(242 182 50 / 0.14);
 }
