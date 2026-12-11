@@ -359,42 +359,12 @@ body {
     background-color 320ms var(--ease-out);
 }
 
-.stop-card:hover,
-.stop-card[data-open] {
+.stop-card:hover {
+  transform: translateY(-2px);
   background: rgb(255 255 255 / 0.55);
   box-shadow:
     inset 0 0 0 1px rgb(255 255 255 / 0.9),
     0 18px 40px -20px rgb(60 40 110 / 0.45);
-}
-
-/* Details open by animating the row from 0fr to 1fr, so height follows content. */
-.stop-more {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition:
-    grid-template-rows var(--dur-base) var(--ease-out),
-    opacity var(--dur-base) var(--ease-out);
-}
-
-.stop-card[data-open] .stop-more {
-  grid-template-rows: 1fr;
-  opacity: 1;
-}
-
-.stop-chevron {
-  transition: rotate var(--dur-base) var(--ease-out);
-}
-
-.stop-card[data-open] .stop-chevron {
-  rotate: 180deg;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .stop-more,
-  .stop-chevron {
-    transition: none;
-  }
 }
 
 .trail {

@@ -194,25 +194,6 @@ describe("validatePlan", () => {
     ]);
   });
 
-  it("rejects a stop at a place that is closed or only partly open at that hour", () => {
-    const bar: Place = { ...cafeNearby, id: "osm:node/3", details: { opening_hours: "Mo-Fr 10:00-22:00; Sa 18:00-23:00" } };
-    const withBar = { ...rules, places: new Map([...places, [bar.id, bar]]) };
-
-    expect(validatePlan(plan([{ title: "Drinks", place_id: bar.id, start: "11:00", end: "12:00" }]), withBar).issues).toContainEqual({
-      severity: "error",
-      message: '"Drinks" (Matteo) is closed on Saturday 11:00-12:00 (hours: Mo-Fr 10:00-22:00; Sa 18:00-23:00). Move it to an open slot or pick another place.',
-    });
-    expect(validatePlan(plan([{ title: "Drinks", place_id: bar.id, start: "17:30", end: "18:30" }]), withBar).issues).toContainEqual({
-      severity: "error",
-      message: '"Drinks" (Matteo) is only open for part of 17:30-18:30 on Saturday (hours: Mo-Fr 10:00-22:00; Sa 18:00-23:00). Fit the stop inside its hours.',
-    });
-    expect(
-      validatePlan(plan([{ title: "Drinks", place_id: bar.id, start: "19:00", end: "20:00" }]), withBar).issues.some((issue) =>
-        issue.message.includes("open"),
-      ),
-    ).toBe(false);
-  });
-
   it("allows a generic stop without a place when no venue was found", () => {
     expect(validatePlan(plan([{ title: "Home movie night" }]), rules).issues).toEqual([]);
   });

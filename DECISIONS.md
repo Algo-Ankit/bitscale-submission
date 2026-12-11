@@ -397,27 +397,3 @@ sits inside Leisure Valley Park, with a different park 10–15 km away.
   never returned Leisure Valley Park at all; `search_places` now searches the closest 2 km first
   and widens only when fewer than 3 venues come back. Verified live: Sector 29, "stroll, cafe",
   2 hours → Leisure Valley Park then Roots (3-minute walk), including the walk from Sector 29.
-
-## 035 — Calm cards, group size, share links and honest hours (stage 1 of the paid product)
-
-Research (Dec 11) showed people drop planners that show too much at once, plan in groups, and
-share plans on WhatsApp. Stage 1 makes the plan easy to read, right for a group and easy to send.
-
-- **Two levels, never three:** each stop card shows time, cost, title, place and a two-line why.
-  Everything else (address, facts, full why, must-try, itemized cost, feedback) opens under it.
-  The open animates `grid-template-rows` in 240 ms and is off under reduced motion.
-- **People count:** preferences take `people` (1 to 20, default 1). Every cost stays per person;
-  the prompt splits a shared ride (an auto seats 3, a cab 4) and asks for places that seat the
-  group. The card says "each", and the spend shows the total for everyone.
-- **Share without a database:** `/p?d=` carries the plan itself, lz-string compressed and
-  zod-validated on the way in, keeping only the places the plan uses. A four-stop plan is about
-  2.3 KB. `/p/og` draws the WhatsApp preview. The page is `noindex`, since it is someone's plan.
-- **Open at your hour:** `openStatus` reads the common shapes of OSM `opening_hours` for Saturday
-  and says open, partly open, closed or unknown. Closed or partly open stops fail validation so the
-  agent fixes them; a confirmed open shows "Open then". Anything the reader can't fully parse
-  (months, holidays, sunset) is "unknown", so we never claim hours we didn't read.
-- **All-in prices:** the prompt asks for GST, service charge, cover and parking as their own cost
-  lines, and the card says the estimate is all-in.
-- **Wrong-info reports keep nothing personal:** `POST /api/report` accepts only an OSM id and one
-  of three reasons, rejects any extra field, and logs one line. A `/privacy` page says in plain
-  words what goes where.

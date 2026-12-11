@@ -24,7 +24,7 @@ function scriptedLlm(...replies: (ToolCall[] | Error)[]) {
 const request: PlanRequest = {
   preferences: {
     city: "Bangalore",
-    budget: 2000, people: 1,
+    budget: 2000,
     available_time: "90 minutes",
     mood: "tired but wants to do something fun",
     interests: ["food", "walks"],

@@ -3,7 +3,6 @@ import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
 import { estimateRideTraffic } from "./intelligence/traffic";
-import { openStatus } from "./intelligence/opening-hours";
 import { clockMinutes, formatClock } from "./time";
 import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
 
@@ -234,25 +233,6 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
       return [{ severity: "error", message: `"${stop.title}" repeats ${name} (${stop.place_id}). Use each place at most once.` }];
     }
     seen.add(stop.place_id);
-    const place = places.get(stop.place_id);
-    const hours = place?.details.opening_hours;
-    const status = openStatus(hours, "Sa", clockMinutes(stop.start), clockMinutes(stop.end));
-    if (status === "closed") {
-      return [
-        {
-          severity: "error",
-          message: `"${stop.title}" (${place?.name}) is closed on Saturday ${stop.start}-${stop.end} (hours: ${hours}). Move it to an open slot or pick another place.`,
-        },
-      ];
-    }
-    if (status === "partial") {
-      return [
-        {
-          severity: "error",
-          message: `"${stop.title}" (${place?.name}) is only open for part of ${stop.start}-${stop.end} on Saturday (hours: ${hours}). Fit the stop inside its hours.`,
-        },
-      ];
-    }
     return [];
   });
 }
