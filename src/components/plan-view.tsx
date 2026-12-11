@@ -82,7 +82,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
   const externalMap = mapStops.length > 0 ? mapsLink(mapStops, city) : undefined;
 
   return (
-    <article className="glass animate-rise overflow-hidden">
+    <article data-section="Itinerary" className="glass animate-rise overflow-hidden">
       <header
         className="sky-band p-6 sm:p-8"
         style={{ "--sky": skyFor(plan.stops[0]?.start) } as CSSProperties}
@@ -135,8 +135,6 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
             detail={plan.travel_breakdown}
           />
         </dl>
-
-        <BudgetProof plan={plan} check={check} budget={budget} places={places} />
       </div>
 
       <div className="p-6 sm:p-8">
@@ -182,7 +180,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
         </ol>
 
         {mapStops.length > 0 && externalMap && (
-          <section className="mt-8 border-t border-ink/8 pt-7">
+          <section data-section="Map" className="mt-8 border-t border-ink/8 pt-7">
             <div className="mb-3.5 flex flex-wrap items-baseline justify-between gap-2">
               <div>
                 <h3 className="font-display text-lg font-semibold tracking-tight">Your stops on the map</h3>
@@ -226,6 +224,8 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
           </section>
         </div>
       </div>
+
+      <BudgetProof plan={plan} check={check} budget={budget} places={places} />
     </article>
   );
 }
@@ -258,7 +258,7 @@ function BudgetProof({
   ].filter((segment) => segment.amount > 0);
 
   return (
-    <details open className="group border-t border-ink/10 bg-white/20">
+    <details open data-section="Budget" className="group border-t border-ink/10 bg-white/20">
       <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm select-none hover:bg-white/35 sm:px-8">
         <span className="flex items-center gap-2 font-display font-semibold text-ink">
           <span aria-hidden className="size-2 rounded-full bg-ok" />

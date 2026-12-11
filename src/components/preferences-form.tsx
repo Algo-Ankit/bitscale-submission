@@ -117,6 +117,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
 
   return (
     <form
+      data-section="Plan"
       className="glass p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();

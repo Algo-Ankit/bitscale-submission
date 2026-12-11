@@ -316,3 +316,15 @@ background to sit glass tiles on. Three logo concepts were shown on a preview pa
 - Every card is frosted glass (`.glass`: 28px squircle corners, backdrop blur and saturation, white
   edge highlight, soft lavender shadow); the header is a floating `.glass-pill`, as is the footer.
 - Ink shifts to a deep violet (`#1d1a33`) to sit with the logo and background.
+
+## 030 — Floating section tabs
+Once a plan exists the floating nav pill gains Plan / Itinerary / Map / Budget tabs with a white
+selector that springs between them.
+- Sections opt in with a `data-section` label; `SectionTabs` reads them from the page, so the tabs
+  appear only when there are at least two and follow whatever the planner renders. The rule for which
+  tab is active (last section past a line 35% down the screen, the last one at the bottom of the page)
+  is `lib/sections.ts`, tested.
+- The budget breakdown moved to the end of the itinerary card so the tab order matches page order;
+  the spend summary still sits under the headline.
+- On phones the wordmark and project links give way to the tabs, and the strip keeps the active tab
+  centred.

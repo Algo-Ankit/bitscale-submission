@@ -3,6 +3,7 @@ import type { CSSProperties } from "react";
 import { LogoMark } from "@/components/logo";
 import { Planner } from "@/components/planner";
 import { RiseWords } from "@/components/rise-words";
+import { SectionTabs } from "@/components/section-tabs";
 
 const REPO = "https://github.com/Algo-Ankit/bitscale-submission";
 const HEADLINE = "Plan a Saturday that fits how you actually feel.";
@@ -11,14 +12,17 @@ export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-4 z-20 px-4">
-        <div className="glass-pill animate-rise mx-auto flex w-full max-w-2xl items-center justify-between gap-3 py-1.5 pr-1.5 pl-2.5">
-          <Link href="/" className="flex items-center gap-2 rounded-full pr-2">
+        <div className="glass-pill animate-rise group/pill mx-auto flex w-full max-w-2xl items-center justify-between gap-3 py-1.5 pr-1.5 pl-2.5">
+          <Link href="/" className="flex shrink-0 items-center gap-2 rounded-full pr-2">
             <LogoMark animated className="size-8 drop-shadow-[0_4px_10px_rgb(60_40_110/0.25)]" />
-            <span className="font-display text-[1.05rem] font-bold tracking-tight">saturday</span>
+            <span className="font-display text-[1.05rem] font-bold tracking-tight max-sm:group-has-data-tabs/pill:hidden">
+              saturday
+            </span>
           </Link>
-          <nav aria-label="Project links" className="flex items-center gap-1 text-sm font-medium text-ink-2">
+          <SectionTabs />
+          <nav aria-label="Project links" className="hidden shrink-0 items-center sm:flex gap-1 text-sm font-medium text-ink-2">
             <a
-              className="rounded-full px-3.5 py-2 transition-[background-color,color,transform] hover:bg-white/70 hover:text-ink active:scale-[0.96]"
+              className="hidden rounded-full px-3.5 py-2 md:inline transition-[background-color,color,transform] hover:bg-white/70 hover:text-ink active:scale-[0.96]"
               href={`${REPO}#how-it-works`}
             >
               How it works
