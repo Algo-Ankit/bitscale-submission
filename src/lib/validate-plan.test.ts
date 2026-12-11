@@ -26,19 +26,20 @@ function plan(stops: Partial<Plan["stops"][number]>[], travel_cost = 100): Plan 
   };
 }
 
-const rules = { budget: 2000, availableMinutes: 240, places };
+const rules = { budget: 2000, availableMinutes: 60, places };
+const fourHours = { ...rules, availableMinutes: 240 };
 
 describe("validatePlan", () => {
   it("accepts a feasible plan and reports totals", () => {
     const check = validatePlan(
       plan([
         { place_id: cubbonPark.id, start: "10:00", end: "11:00", estimated_cost: 0 },
-        { place_id: cafeNearby.id, start: "11:30", end: "12:30", estimated_cost: 600 },
+        { place_id: cafeNearby.id, start: "11:30", end: "14:00", estimated_cost: 600 },
       ]),
-      rules,
+      fourHours,
     );
 
-    expect(check).toEqual({ total_cost: 700, total_minutes: 150, issues: [] });
+    expect(check).toEqual({ total_cost: 700, total_minutes: 240, issues: [] });
   });
 
   it("warns when slightly over budget so the trade-off gets explained", () => {
@@ -58,10 +59,18 @@ describe("validatePlan", () => {
   });
 
   it("rejects a plan longer than the time the user has", () => {
-    const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "15:00" }]), rules);
+    const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "15:00" }]), fourHours);
 
     expect(check.issues).toEqual([
       { severity: "error", message: "Plan spans 300 min but the user only has 240 min." },
+    ]);
+  });
+
+  it("rejects a plan that leaves more than 15 minutes of the user's time unused", () => {
+    const check = validatePlan(plan([{ place_id: cubbonPark.id, start: "10:00", end: "13:30" }]), fourHours);
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: "Plan spans 210 min but the user has 240 min. Fill the time: extend stops or add one." },
     ]);
   });
 
@@ -71,7 +80,7 @@ describe("validatePlan", () => {
         { title: "Walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" },
         { title: "Coffee", place_id: cubbonPark.id, start: "10:30", end: "10:15" },
       ]),
-      rules,
+      { ...rules, availableMinutes: 15 },
     );
 
     expect(check.issues).toEqual([
@@ -98,7 +107,7 @@ describe("validatePlan", () => {
         { title: "Walk", place_id: cubbonPark.id, start: "10:00", end: "11:00" },
         { title: "Coffee", place_id: cafeNearby.id, start: "11:05", end: "12:00" },
       ]),
-      rules,
+      { ...rules, availableMinutes: 120 },
     );
 
     expect(check.issues).toEqual([

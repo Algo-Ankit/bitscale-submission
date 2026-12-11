@@ -52,7 +52,7 @@ npm run dev                  # http://localhost:3000
 `GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, chosen for latency; see [DECISIONS.md](DECISIONS.md) 008).
 
 ```bash
-npm test         # 41 tests: planning rules, data adapters, agent loop, API route
+npm test         # 42 tests: planning rules, data adapters, agent loop, API route
 npm run lint
 npm run build
 ```
@@ -78,3 +78,4 @@ I built this with Claude Code as a pair programmer: it proposed the architecture
 - OpenStreetMap has no prices or crowd data, so costs and crowding are the model's estimates. Venue tags are often sparse; untagged places carry a "check the menu" note.
 - The fastest model is less consistent than larger ones: one run may plan 2 stops, the next 3. The rules above keep each plan feasible and honest.
 - Nominatim allows 1 request per second, which adds about a second per extra search.
+- The free Gemini key allows about 2 plans per minute (15 requests); beyond that the app asks you to wait a minute.

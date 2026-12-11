@@ -101,3 +101,16 @@ Changes driven by observed output, not guesses:
 - The city lookup uses Nominatim `featureType=settlement` instead of `city`: a live test with
   Longyearbyen (a town) returned "no city found". `settlement` still resolves Bengaluru and the three
   Springfields correctly.
+
+## 011 — "Use the full time" is enforced in code, not just asked for
+Owner's request: plans must be consistent and always use the full available time.
+- `validatePlan` now rejects a plan that leaves more than 15 minutes unused (the slack allows
+  for times rounded to 5 minutes). The model gets the exact shortfall back and revises.
+- The prompt sets a stop count (one stop per 60–90 min: 4 hours → 3 stops), with tired moods at
+  the lower end, so plans have a predictable shape.
+- Travel guidance is now concrete ("never less than 15 minutes between venues"): most
+  revisions were the model leaving only 10 minutes.
+- Measured on 6 spaced runs (Bangalore and Paris): every plan filled the time exactly
+  (240/240, 300/300) with no remaining issues; Bangalore revisions went from 1 per run to 0.
+- The free Gemini key allows 15 requests per minute and a plan uses about 7, so rapid repeat
+  runs can hit the limit. That error is now a plain message ("wait a minute") instead of raw JSON.

@@ -24,7 +24,7 @@ const request: PlanRequest = {
   preferences: {
     city: "Bangalore",
     budget: 2000,
-    available_time: "4 hours",
+    available_time: "90 minutes",
     mood: "tired but wants to do something fun",
     interests: ["food", "walks"],
     constraints: ["vegetarian"],

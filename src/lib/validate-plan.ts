@@ -11,6 +11,7 @@ interface Rules {
 const BUDGET_TOLERANCE = 1.1;
 const TRAVEL_BUFFER_MINUTES = 10;
 const CITY_MINUTES_PER_KM = 4;
+const UNUSED_MINUTES_ALLOWED = 15;
 
 export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
   const { stops } = plan;
@@ -38,8 +39,13 @@ function budgetIssues(cost: number, budget: number): Issue[] {
 }
 
 function durationIssues(minutes: number, available: number): Issue[] {
-  if (minutes <= available) return [];
-  return [{ severity: "error", message: `Plan spans ${minutes} min but the user only has ${available} min.` }];
+  if (minutes > available) {
+    return [{ severity: "error", message: `Plan spans ${minutes} min but the user only has ${available} min.` }];
+  }
+  if (minutes < available - UNUSED_MINUTES_ALLOWED) {
+    return [{ severity: "error", message: `Plan spans ${minutes} min but the user has ${available} min. Fill the time: extend stops or add one.` }];
+  }
+  return [];
 }
 
 function timelineIssues(stops: Plan["stops"]): Issue[] {
