@@ -143,3 +143,20 @@ Owner asked for a prompt "without any holes". Gaps found and closed, each checke
 - Heat (over 32°C) as well as rain favours indoor stops; a budget of 0 means free stops only.
 - Schools, colleges, universities and kindergartens are filtered out of search results in code:
   the prompt alone kept letting "Nathaniel School of Music" through as a music stop.
+
+## 015 — UI polish and "Adjust this plan"
+Owner asked for a more polished, professional UI and for improvements.
+- The plan is the hero: compact brand bar and a smaller headline put results above the fold; the
+  marigold time chips stay the one bold element; spend shows as a bar against the budget.
+- The trace pairs each tool call with its result and collapses to "How I planned this · 8 steps
+  · 14 s" once the plan arrives (still one click away, as the brief requires a visible trace).
+  A placeholder outline shows while the agent works. On phones the page scrolls to the results.
+- "Adjust this plan" (Cheaper, More relaxed, Indoors only, Different places, or free text)
+  re-runs the agent with the request added as an answer, reusing the stateless clarification
+  path (006) instead of adding server state. Requests carry the context the agent needs ("the last
+  plan cost 750; aim for about 450", "use different places from: …"). Up to 6 answers are kept.
+  Verified live: "Cheaper" took a Bangalore plan from 750 to 450 with the same full 4 hours.
+- Footer credits OpenStreetMap and Open-Meteo, which their licences require.
+- Trade-offs must describe the user's day, not the agent's revisions; negative OSM facts
+  ("not wheelchair accessible") are no longer shown as green perks; music and language schools
+  join the search filter after a "music school" slipped through.

@@ -68,7 +68,7 @@ const findCity = defineTool(
         ? `No city found for "${city}"`
         : cities.length === 1
           ? `Found ${cities[0].label}`
-          : `Found ${cities[0].label} (also: ${cities.slice(1).map((c) => c.label).join("; ")})`;
+          : `Found ${cities[0].label} (${cities.length - 1} other match${cities.length > 2 ? "es" : ""})`;
     return { output: { cities }, ok: cities.length > 0, summary };
   },
 );

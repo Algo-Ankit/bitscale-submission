@@ -1,27 +1,44 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
 import { readNdjson } from "@/lib/read-ndjson";
 import { AgentTrace } from "./agent-trace";
 import { ClarifyBox } from "./clarify-box";
-import { PlanView } from "./plan-view";
+import { PlanSkeleton, PlanView } from "./plan-view";
 import { type FormValues, PreferencesForm, toFormValues, toPreferences } from "./preferences-form";
 import { PRESETS } from "./presets";
+import { RefineBar } from "./refine-bar";
 
 type Clarifications = PlanRequest["clarifications"];
+
+const MAX_ANSWERS = 6;
+const REFINE_QUESTION = "How should the plan change?";
+
+const HOW_IT_WORKS = [
+  "Finds your city on OpenStreetMap",
+  "Checks the forecast for this Saturday",
+  "Searches real places for each interest",
+  "Checks the plan against your budget, time and travel, and revises it until it fits",
+];
 
 export function Planner() {
   const [form, setForm] = useState<FormValues>(() => toFormValues(PRESETS[0].preferences));
   const [events, setEvents] = useState<AgentEvent[]>([]);
   const [running, setRunning] = useState(false);
   const [clarifications, setClarifications] = useState<Clarifications>([]);
+  const [seconds, setSeconds] = useState<number>();
+  const startedAt = useRef(0);
+  const results = useRef<HTMLDivElement>(null);
 
   async function plan(answers: Clarifications) {
     setRunning(true);
     setEvents([]);
+    setSeconds(undefined);
     setClarifications(answers);
+    startedAt.current = Date.now();
+    if (window.matchMedia("(max-width: 1023px)").matches) results.current?.scrollIntoView({ behavior: "smooth" });
     try {
       const response = await fetch("/api/plan", {
         method: "POST",
@@ -41,30 +58,48 @@ export function Planner() {
       ]);
     } finally {
       setRunning(false);
+      setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
     }
   }
 
   const outcome = events.at(-1);
+  const answer = (more: Clarifications) => plan([...clarifications, ...more].slice(-MAX_ANSWERS));
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[22rem_1fr] lg:items-start">
+    <div className="grid gap-6 lg:grid-cols-[23rem_1fr] lg:items-start">
       <div className="lg:sticky lg:top-6">
         <PreferencesForm values={form} disabled={running} onChange={setForm} onSubmit={() => plan([])} />
       </div>
-      <div className="space-y-6">
+      <div ref={results} className="scroll-mt-4 space-y-4">
         {events.length === 0 && !running && (
-          <p className="rounded-3xl border-2 border-dashed border-ink/15 p-8 text-lg text-ink-soft">
-            Your plan appears here. The agent looks up your city, checks Saturday&apos;s weather, searches real places on
-            OpenStreetMap and checks the plan against your budget and time before showing it.
-          </p>
+          <section className="rounded-2xl border-2 border-dashed border-ink/15 p-8">
+            <h2 className="font-display text-xl font-semibold">Your plan appears here</h2>
+            <p className="mt-1 text-ink-soft">Pick an example or fill in the form. Every plan takes about 10 seconds:</p>
+            <ol className="mt-5 space-y-3">
+              {HOW_IT_WORKS.map((step, i) => (
+                <li key={step} className="flex items-center gap-3">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-full bg-marigold/30 font-display text-sm font-bold">
+                    {i + 1}
+                  </span>
+                  {step}
+                </li>
+              ))}
+            </ol>
+          </section>
         )}
-        {(events.length > 0 || running) && <AgentTrace events={events} running={running} />}
+        {(events.length > 0 || running) && <AgentTrace events={events} running={running} seconds={seconds} />}
+        {running && <PlanSkeleton />}
         {outcome?.type === "clarify" && (
-          <ClarifyBox key={outcome.questions.join()} questions={outcome.questions} onAnswer={(a) => plan([...clarifications, ...a])} />
+          <ClarifyBox key={outcome.questions.join()} questions={outcome.questions} onAnswer={answer} />
         )}
-        {outcome?.type === "plan" && <PlanView result={outcome} budget={Number(form.budget)} />}
+        {outcome?.type === "plan" && (
+          <>
+            <PlanView result={outcome} budget={Number(form.budget)} />
+            <RefineBar result={outcome} onRefine={(request) => answer([{ question: REFINE_QUESTION, answer: request }])} />
+          </>
+        )}
         {outcome?.type === "error" && (
-          <p role="alert" className="rounded-3xl bg-brick/10 p-6 text-brick">
+          <p role="alert" className="rounded-2xl border border-brick/20 bg-brick/10 p-5 text-brick">
             {outcome.message}
           </p>
         )}

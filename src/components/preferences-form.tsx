@@ -22,13 +22,25 @@ export function toPreferences(v: FormValues): Preferences {
   return { ...v, budget: Number(v.budget), interests: list(v.interests), constraints: list(v.constraints) };
 }
 
-const FIELDS: { name: keyof FormValues; label: string; hint?: string; type?: string }[] = [
-  { name: "city", label: "City" },
-  { name: "budget", label: "Budget", hint: "Per person, in local currency", type: "number" },
-  { name: "available_time", label: "Time you have", hint: "e.g. 4 hours" },
-  { name: "mood", label: "Mood", hint: "e.g. tired but wants to do something fun" },
-  { name: "interests", label: "Interests", hint: "Comma separated" },
-  { name: "constraints", label: "Constraints", hint: "Comma separated, e.g. vegetarian" },
+interface Field {
+  name: keyof FormValues;
+  label: string;
+  placeholder: string;
+  hint?: string;
+  required?: boolean;
+  type?: string;
+}
+
+const WHERE_AND_WHEN: Field[] = [
+  { name: "city", label: "City", placeholder: "Bangalore", required: true },
+  { name: "available_time", label: "Time you have", placeholder: "4 hours", required: true },
+  { name: "budget", label: "Budget", placeholder: "2000", hint: "Per person, local currency", required: true, type: "number" },
+];
+
+const ABOUT_YOU: Field[] = [
+  { name: "mood", label: "Mood", placeholder: "Tired but wants to do something fun" },
+  { name: "interests", label: "Interests", placeholder: "food, music, walks", hint: "Separate with commas" },
+  { name: "constraints", label: "Constraints", placeholder: "vegetarian, avoid crowds", hint: "Separate with commas" },
 ];
 
 interface Props {
@@ -39,15 +51,32 @@ interface Props {
 }
 
 export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props) {
+  const input = (field: Field) => (
+    <label key={field.name} className={field.name === "city" ? "col-span-2 block" : "block"}>
+      <span className="text-sm font-medium">{field.label}</span>
+      <input
+        name={field.name}
+        type={field.type ?? "text"}
+        value={values[field.name]}
+        required={field.required}
+        min={field.type === "number" ? 0 : undefined}
+        placeholder={field.placeholder}
+        onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
+        className="mt-1 w-full rounded-lg border border-ink/15 bg-white px-3 py-2 placeholder:text-ink-soft/60 hover:border-ink/30"
+      />
+      {field.hint && <span className="mt-1 block text-xs text-ink-soft">{field.hint}</span>}
+    </label>
+  );
+
   return (
     <form
-      className="rounded-3xl bg-white p-6 shadow-[0_1px_0_#c9d5e0]"
+      className="rounded-2xl border border-ink/10 bg-white p-5 shadow-sm"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
-      <p className="text-sm text-ink-soft">Try one</p>
+      <p className="text-sm text-ink-soft">Start from an example</p>
       <div className="mt-2 flex flex-wrap gap-2">
         {PRESETS.map((preset) => (
           <button
@@ -55,39 +84,31 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
             type="button"
             disabled={disabled}
             onClick={() => onChange(toFormValues(preset.preferences))}
-            className="rounded-full border border-ink/15 px-3 py-1 text-sm hover:border-ink/40 disabled:opacity-50"
+            className="rounded-full bg-haze px-3 py-1 text-sm hover:bg-marigold/30 disabled:opacity-50"
           >
             {preset.label}
           </button>
         ))}
       </div>
-      <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
 
-      <div className="mt-6 space-y-4">
-        {FIELDS.map((field) => (
-          <label key={field.name} className="block">
-            <span className="font-medium">{field.label}</span>
-            <input
-              name={field.name}
-              type={field.type ?? "text"}
-              value={values[field.name]}
-              required={field.name !== "mood" && field.name !== "interests" && field.name !== "constraints"}
-              min={field.type === "number" ? 1 : undefined}
-              placeholder={field.hint}
-              onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-              className="mt-1 w-full rounded-xl border border-ink/15 bg-haze/50 px-3 py-2 placeholder:text-ink-soft/70"
-            />
-          </label>
-        ))}
-      </div>
+      <fieldset disabled={disabled} className="mt-5">
+        <legend className="font-display font-semibold">Where and when</legend>
+        <div className="mt-2 grid grid-cols-2 gap-3">{WHERE_AND_WHEN.map(input)}</div>
+      </fieldset>
+
+      <fieldset disabled={disabled} className="mt-5 space-y-3">
+        <legend className="font-display font-semibold">About you</legend>
+        <div className="mt-2 space-y-3">{ABOUT_YOU.map(input)}</div>
+      </fieldset>
 
       <button
         type="submit"
         disabled={disabled}
-        className="mt-6 w-full rounded-full bg-ink px-5 py-3 font-display text-lg font-semibold text-white disabled:opacity-60"
+        className="mt-6 w-full rounded-full bg-ink px-5 py-3 font-display text-lg font-semibold text-white hover:bg-ink/90 disabled:opacity-60"
       >
-        {disabled ? "Planning…" : "Plan my Saturday"}
+        {disabled ? "Planning your Saturday…" : "Plan my Saturday"}
       </button>
+      <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
     </form>
   );
 }

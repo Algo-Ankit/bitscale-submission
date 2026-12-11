@@ -26,7 +26,8 @@ Browser ──POST /api/plan──▶ Agent loop (Gemini decides which tool to c
 - **The model plans, code verifies.** `submit_plan` checks the budget (up to 10% over is allowed but flagged), the time window, overlapping stops, travel time between venues (10 min + 4 min/km) and that every venue came from a search. A failing plan goes back to the model with the exact issues; after two rejections it ships with the issues shown to the user.
 - **Every stop says why it fits you**, quoting your mood, interests and constraints. Trade-offs and a backup plan are part of the plan's schema, so the model can't skip them.
 - **Venue facts are shown, not just claimed:** OSM tags such as `diet:vegetarian=only`, cuisine and opening hours appear next to each stop.
-- **The live trace** shows each tool call and its result as it happens.
+- **The live trace** shows each tool call and its result as it happens, then folds away once the plan arrives.
+- **Adjust this plan:** one click for cheaper, more relaxed, indoors only or different places, or type any change. The agent re-plans with your request.
 
 ### Failure handling
 

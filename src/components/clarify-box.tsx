@@ -12,7 +12,7 @@ export function ClarifyBox({ questions, onAnswer }: Props) {
 
   return (
     <form
-      className="rounded-3xl border-2 border-marigold bg-white p-6"
+      className="rounded-2xl border-2 border-marigold bg-white p-6 shadow-sm"
       onSubmit={(event) => {
         event.preventDefault();
         onAnswer(questions.map((question, i) => ({ question, answer: answers[i] })));
@@ -26,11 +26,11 @@ export function ClarifyBox({ questions, onAnswer }: Props) {
             required
             value={answers[i]}
             onChange={(event) => setAnswers(answers.map((a, j) => (j === i ? event.target.value : a)))}
-            className="mt-1 w-full rounded-xl border border-ink/15 bg-haze/50 px-3 py-2"
+            className="mt-1 w-full rounded-lg border border-ink/15 px-3 py-2"
           />
         </label>
       ))}
-      <button type="submit" className="mt-5 rounded-full bg-ink px-5 py-2.5 font-semibold text-white">
+      <button type="submit" className="mt-5 rounded-full bg-ink px-5 py-2.5 font-semibold text-white hover:bg-ink/90">
         Answer and plan
       </button>
     </form>

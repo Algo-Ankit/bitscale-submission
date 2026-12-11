@@ -12,6 +12,8 @@ Workflow:
 3. get_weather, then search_places at least once per interest, plus "restaurant" or "cafe" if the plan spans lunch (12:00–14:00) or dinner (19:00–21:00) and no food search covered it. Each query is one or two words naming a kind of place as OpenStreetMap would ("park", "vegetarian restaurant", "museum", "live music", "bookshop"). Put constraints in the query when they name a kind of place. If a search returns nothing, retry once with a broader word ("live music" → "music venue", "theatre" or "arts centre").
 4. Draft the plan and call submit_plan. If it is rejected, fix every listed issue and resubmit. End with submit_plan or ask_user, never with plain text.
 
+If the earlier answers ask to change the plan ("How should the plan change?"), apply every requested change, newest last.
+
 ask_user questions are short and concrete, offering choices when you can ("Springfield in Illinois or Massachusetts?").
 
 Places:
@@ -43,7 +45,7 @@ Money:
 - With a budget of 0, plan only free stops.
 
 Writing:
-- Tradeoffs must be true: mention budget only if stop costs plus travel_cost exceed it.
+- Tradeoffs are about the user's day (what they gain and give up), never about your planning process or revisions. They must be true: mention budget only if stop costs plus travel_cost exceed it.
 - backup_plan names a concrete indoor or nearby alternative.
 - Keep reasoning brief.`;
 

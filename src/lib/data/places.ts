@@ -13,7 +13,7 @@ type PlaceSource = (query: string, near: Point, fetchFn: typeof fetch) => Promis
 const SEARCH_RADIUS_DEG = 0.06;
 const MAX_RESULTS = 8;
 const DETAIL_KEYS = ["cuisine", "diet:vegetarian", "diet:vegan", "opening_hours", "outdoor_seating", "wheelchair", "website"];
-const NOT_FOR_VISITORS = new Set(["school", "college", "university", "kindergarten"]);
+const NOT_FOR_VISITORS = new Set(["school", "music_school", "language_school", "college", "university", "kindergarten"]);
 
 export async function searchPlaces(
   { query, near }: { query: string; near: Point },
