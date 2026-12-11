@@ -9,6 +9,7 @@ interface Rules {
   availableMinutes: number;
   places: ReadonlyMap<string, Place>;
   constraints: string[];
+  mood?: string;
   startTime?: string;
   weather?: HourForecast[];
 }
@@ -23,6 +24,9 @@ const SHORTEST_STOP_MINUTES = 30;
 const CLOCK_STEP_MINUTES = 5;
 const START_WINDOW_MINUTES = 30;
 const LAST_CLOCK_SLOT = 23 * 60 + 55;
+const LOW_ENERGY_MOOD = /\b(tired|slow|relaxed|low energy|chill|exhausted)\b/i;
+const HIGH_ENERGY_MOOD = /\b(energetic|restless|curious|adventurous)\b/i;
+const PACE_OVERRIDE = /\b(relax\w*|slower|fewer|more stops|faster|packed|energetic|restless)\b/i;
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const CONFIRMED = new Set(["yes", "only"]);
 const OUTDOOR_CATEGORIES = new Set([
@@ -50,7 +54,7 @@ export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
       ...costBreakdownIssues(stops),
       ...durationIssues(stops, total_minutes, rules.availableMinutes),
       ...startIssues(stops[0].start, rules.startTime),
-      ...stopCountIssues(stops.length, rules.availableMinutes),
+      ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
       ...placeIssues(stops, rules.places),
       ...travelIssues(stops, rules.places),
@@ -121,19 +125,27 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
   return [];
 }
 
-export function stopRange(availableMinutes: number): { min: number; max: number } {
-  return {
-    min: Math.max(1, Math.ceil(availableMinutes / MAX_MINUTES_PER_STOP)),
-    max: Math.max(1, Math.floor(availableMinutes / MIN_MINUTES_PER_STOP)),
-  };
+export function moodForStopCount(mood: string, clarifications: { answer: string }[] = []): string {
+  return clarifications.some((c) => PACE_OVERRIDE.test(c.answer)) ? "" : mood;
 }
 
-function stopCountIssues(count: number, available: number): Issue[] {
-  const { min, max } = stopRange(available);
+export function stopRange(availableMinutes: number, mood = ""): { min: number; max: number } {
+  const min = Math.max(1, Math.ceil(availableMinutes / MAX_MINUTES_PER_STOP));
+  const max = Math.max(1, Math.floor(availableMinutes / MIN_MINUTES_PER_STOP));
+  if (min === max || !mood) return { min, max };
+  if (LOW_ENERGY_MOOD.test(mood)) return { min, max: min };
+  if (HIGH_ENERGY_MOOD.test(mood)) return { min: max, max };
+  return { min, max };
+}
+
+function stopCountIssues(count: number, available: number, mood?: string): Issue[] {
+  const base = stopRange(available);
+  const { min, max } = stopRange(available, mood);
   if (count >= min && count <= max) return [];
   const needed = min === max ? `${min}` : `${min} to ${max}`;
+  const reason = min === max && base.min !== base.max ? " for this mood" : "";
   const fix = count < min ? "Add a stop." : "Merge or drop a stop.";
-  return [{ severity: "error", message: `Plan has ${count} stops but ${available} min needs ${needed}. ${fix}` }];
+  return [{ severity: "error", message: `Plan has ${count} stops but ${available} min${reason} needs ${needed}. ${fix}` }];
 }
 
 function startIssues(firstStart: string, wanted?: string): Issue[] {
@@ -157,7 +169,11 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
     if (length <= 0) {
       issues.push({ severity: "error", message: `"${stop.title}" ends before it starts.` });
     } else if (length < SHORTEST_STOP_MINUTES) {
-      issues.push({ severity: "error", message: `"${stop.title}" lasts only ${length} min. Give every stop at least ${SHORTEST_STOP_MINUTES} min.` });
+      const deficit = SHORTEST_STOP_MINUTES - length;
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" lasts only ${length} min (${stop.start}–${stop.end}). Give every stop at least ${SHORTEST_STOP_MINUTES} min — shorten earlier stops by at least ${deficit} min and shift later stops earlier so the plan still finishes on time.`,
+      });
     }
     const previous = stops[i - 1];
     if (previous && clockMinutes(stop.start) < clockMinutes(previous.end)) {

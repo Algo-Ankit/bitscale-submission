@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Place, Plan } from "./domain";
-import { validatePlan } from "./validate-plan";
+import { moodForStopCount, stopRange, validatePlan } from "./validate-plan";
 
 const cubbonPark: Place = {
   id: "osm:way/1",
@@ -120,7 +120,7 @@ describe("validatePlan", () => {
     ]);
   });
 
-  it("rejects a stop too short to enjoy (under 30 minutes)", () => {
+  it("rejects a stop too short to enjoy (under 30 minutes) with actionable shift guidance", () => {
     const check = validatePlan(
       plan([
         { title: "Walk", start: "10:00", end: "11:35" },
@@ -129,7 +129,29 @@ describe("validatePlan", () => {
       { ...rules, availableMinutes: 120 },
     );
 
-    expect(check.issues).toEqual([{ severity: "error", message: '"Tea" lasts only 10 min. Give every stop at least 30 min.' }]);
+    expect(check.issues).toEqual([
+      {
+        severity: "error",
+        message:
+          '"Tea" lasts only 10 min (11:50–12:00). Give every stop at least 30 min — shorten earlier stops by at least 20 min and shift later stops earlier so the plan still finishes on time.',
+      },
+    ]);
+  });
+
+  it("enforces exact stop count for tired/relaxed and energetic/restless moods", () => {
+    const fourStops = plan([
+      { title: "Stop 1", start: "10:00", end: "10:45" },
+      { title: "Stop 2", start: "11:00", end: "11:45" },
+      { title: "Stop 3", start: "12:00", end: "12:45" },
+      { title: "Stop 4", start: "13:00", end: "14:00" },
+    ]);
+    const check = validatePlan(fourStops, { ...fourHours, mood: "tired but wants to do something fun" });
+
+    expect(check.issues).toEqual([
+      { severity: "error", message: "Plan has 4 stops but 240 min for this mood needs 3. Merge or drop a stop." },
+    ]);
+    expect(stopRange(300, "curious and restless")).toEqual({ min: 5, max: 5 });
+    expect(moodForStopCount("curious and restless", [{ answer: "Make it more relaxed" }])).toBe("");
   });
 
   it("rejects a stop that starts before the previous one ends", () => {

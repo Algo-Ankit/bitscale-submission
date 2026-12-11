@@ -1,4 +1,4 @@
-import { stopRange } from "../validate-plan";
+import { moodForStopCount, stopRange } from "../validate-plan";
 import type { AgentContext } from "./tools";
 
 export const SYSTEM_PROMPT = `You are Saturday Planner: a warm, practical local friend who plans one great Saturday.
@@ -61,15 +61,26 @@ Local highlights & Writing:
 - Keep reasoning brief.`;
 
 export function describeRequest({ request, availableMinutes, saturday }: AgentContext): string {
-  const stops = stopRange(availableMinutes);
+  const mood = moodForStopCount(request.preferences.mood, request.clarifications);
+  const base = stopRange(availableMinutes);
+  const stops = stopRange(availableMinutes, mood);
+  const avgStopMin = Math.floor((availableMinutes - (stops.max - 1) * 15) / stops.max / 5) * 5;
+  const pacingHint =
+    stops.max >= 5 ? ` Plan about ${Math.max(30, avgStopMin)} min per stop so even the last stop lasts at least 30 min.` : "";
+  const stopsLine =
+    stops.min === stops.max
+      ? stops.min !== base.max && base.min !== base.max
+        ? `Stops: exactly ${stops.min} (match the tired/relaxed mood — do not add extra stops).`
+        : stops.max !== base.min && base.min !== base.max
+          ? `Stops: exactly ${stops.max} (match the energetic/curious mood).${pacingHint}`
+          : `Stops: exactly ${stops.min}.${pacingHint}`
+      : `Stops: ${stops.min} to ${stops.max}.${pacingHint}`;
   const answers = request.clarifications.map(({ question, answer }) => `- ${question} → ${answer}`).join("\n");
   return [
     `Plan my Saturday, ${saturday}.`,
     `Preferences: ${JSON.stringify(request.preferences)}`,
     `Available time: ${availableMinutes} minutes (last stop end − first stop start must be between ${Math.max(0, availableMinutes - 15)} and ${availableMinutes} minutes; every stop at least 30 minutes).`,
-    stops.min === stops.max
-      ? `Stops: exactly ${stops.min}.`
-      : `Stops: ${stops.max} if the mood is energetic, restless or curious; ${stops.min} if tired, slow or relaxed; either otherwise.`,
+    stopsLine,
     request.preferences.start_time && `Start the first stop between ${request.preferences.start_time} and 30 minutes later.`,
     answers && `Answers to your earlier questions:\n${answers}`,
   ]

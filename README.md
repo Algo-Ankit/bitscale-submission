@@ -58,7 +58,7 @@ npm run dev                  # http://localhost:3000
 `GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, chosen for latency; see [DECISIONS.md](DECISIONS.md) 008).
 
 ```bash
-npm test         # 95 tests: planning rules, data adapters, agent loop, API route, eval graders
+npm test         # 97 tests: planning rules, data adapters, agent loop, API route, eval graders
 npm run lint
 npm run build
 npm run eval     # runs 17 real requests through the agent and grades them (about 12 min on the free quota)

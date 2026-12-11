@@ -4,7 +4,7 @@ import { searchPlaces } from "../data/places";
 import { saturdayWeather, type Weather } from "../data/weather";
 import { type Place, type PlanRequest, planSchema } from "../domain";
 import { errorMessage } from "../errors";
-import { validatePlan } from "../validate-plan";
+import { moodForStopCount, validatePlan } from "../validate-plan";
 import { weatherAdvice } from "../weather-advice";
 import type { AgentEvent } from "./events";
 import type { ToolCall, ToolSpec } from "./llm";
@@ -111,6 +111,7 @@ const submitPlan = defineTool(
       availableMinutes: ctx.availableMinutes,
       places: ctx.places,
       constraints: ctx.request.preferences.constraints,
+      mood: moodForStopCount(ctx.request.preferences.mood, ctx.request.clarifications),
       startTime: ctx.request.preferences.start_time,
       weather: ctx.weather?.hours,
     });

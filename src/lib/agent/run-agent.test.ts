@@ -3,6 +3,7 @@ import { fakeFetch } from "../data/fake-fetch";
 import type { Plan, PlanRequest } from "../domain";
 import type { AgentEvent } from "./events";
 import type { LlmClient, LlmReply, ToolCall } from "./llm";
+import { describeRequest } from "./prompt";
 import { runAgent } from "./run-agent";
 
 function scriptedLlm(...replies: (ToolCall[] | Error)[]) {
@@ -271,5 +272,27 @@ describe("runAgent", () => {
 
     expect(events.filter((e) => e.type === "tool_call")).toHaveLength(14);
     expect(events.at(-1)).toEqual({ type: "error", message: "The planner took too many steps without finishing. Please try again." });
+  });
+
+  it("spells out exact mood-specific stop counts and pacing hints in describeRequest", () => {
+    const tired = describeRequest({
+      request: { ...request, preferences: { ...request.preferences, available_time: "4 hours", mood: "tired but wants to do something fun" } },
+      availableMinutes: 240,
+      saturday: "2026-12-12",
+      places: new Map(),
+      rejections: 0,
+      fetchFn: noNetwork,
+    });
+    const restless = describeRequest({
+      request: { ...request, preferences: { ...request.preferences, available_time: "5 hours", mood: "curious and restless" } },
+      availableMinutes: 300,
+      saturday: "2026-12-12",
+      places: new Map(),
+      rejections: 0,
+      fetchFn: noNetwork,
+    });
+
+    expect(tired).toContain("Stops: exactly 3 (match the tired/relaxed mood — do not add extra stops).");
+    expect(restless).toContain("Stops: exactly 5 (match the energetic/curious mood). Plan about 45 min per stop so even the last stop lasts at least 30 min.");
   });
 });
