@@ -21,6 +21,7 @@ type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 interface Props {
   result: PlanEvent;
   budget: number;
+  city?: string;
   onFeedback(feedback: StopFeedback): void;
 }
 
@@ -35,7 +36,7 @@ const SEGMENT_COLORS = [
   "bg-[#6d8c52]",
 ];
 
-export function PlanView({ result, budget, onFeedback }: Props) {
+export function PlanView({ result, budget, city, onFeedback }: Props) {
   const { plan, check, places, weather } = result;
   const mapStops = useMemo(
     () =>
@@ -70,7 +71,7 @@ export function PlanView({ result, budget, onFeedback }: Props) {
   const spentShare = budget > 0 ? Math.min(100, Math.round((check.total_cost / budget) * 100)) : 0;
   const delta = budget - check.total_cost;
   const overBudget = budget > 0 && check.total_cost > budget;
-  const externalMap = mapStops.length > 0 ? mapsLink(mapStops) : undefined;
+  const externalMap = mapStops.length > 0 ? mapsLink(mapStops, city) : undefined;
 
   return (
     <article className="animate-fade-up overflow-hidden rounded-2xl border border-ink/10 bg-paper shadow-[0_14px_42px_rgb(26_40_54/0.07)]">
@@ -146,6 +147,7 @@ export function PlanView({ result, budget, onFeedback }: Props) {
                 number={i + 1}
                 stop={stop}
                 place={places[stop.place_id ?? ""]}
+                city={city}
                 forecast={weather && stopForecast(weather, stop.start, stop.end)}
                 onFeedback={onFeedback}
               />
@@ -172,7 +174,7 @@ export function PlanView({ result, budget, onFeedback }: Props) {
               </a>
             </div>
             {route ? (
-              <RouteMap stops={mapStops} route={route} />
+              <RouteMap stops={mapStops} route={route} city={city} />
             ) : (
               <div className="h-96 rounded-xl border border-ink/10 bg-haze motion-safe:animate-pulse" />
             )}
@@ -407,11 +409,20 @@ function Stat({
   );
 }
 
-function mapsLink(stops: MapStop[]): { href: string; label: string } {
+function placeMapsUrl(place: Place, city?: string): string {
+  const parts = [place.name, place.address, city]
+    .map((part) => part?.trim())
+    .filter((part): part is string => Boolean(part));
+  const unique = parts.filter(
+    (part, i) => parts.findIndex((p) => p.toLowerCase() === part.toLowerCase()) === i,
+  );
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(unique.join(", ") || `${place.lat},${place.lon}`)}`;
+}
+
+function mapsLink(stops: MapStop[], city?: string): { href: string; label: string } {
   if (stops.length === 1) {
-    const { lat, lon } = stops[0].place;
     return {
-      href: `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`,
+      href: placeMapsUrl(stops[0].place, city),
       label: "Open stop in Google Maps",
     };
   }
@@ -428,6 +439,7 @@ interface StopProps {
   number: number;
   stop: PlanStop;
   place?: Place;
+  city?: string;
   forecast?: StopForecast;
   onFeedback(feedback: StopFeedback): void;
 }
@@ -439,10 +451,11 @@ const FORECAST_STYLE: Record<StopForecast["tone"], string> = {
   sunset: "bg-amber-wash text-ink border-marigold/40",
 };
 
-function Stop({ number, stop, place, forecast, onFeedback }: StopProps) {
+function Stop({ number, stop, place, city, forecast, onFeedback }: StopProps) {
   const breakdown = stop.cost_breakdown ?? [];
-  const mustTry = stop.must_try ?? [];
-  const hasInsiderTips = Boolean(stop.famous_for) || mustTry.length > 0;
+  const mustTry = (stop.must_try ?? []).map((item) => item.trim()).filter(Boolean);
+  const famousFor = stop.famous_for?.trim();
+  const hasInsiderTips = Boolean(famousFor) || mustTry.length > 0;
   const facts = place ? extractPlaceFacts(place.details) : [];
   const address = place?.address?.trim();
   const showAddress = Boolean(address && address.toLowerCase() !== place?.name.trim().toLowerCase());
@@ -479,7 +492,7 @@ function Stop({ number, stop, place, forecast, onFeedback }: StopProps) {
               {showAddress && <> · {address}</>} ·{" "}
               <a
                 className="font-medium text-ink underline decoration-marigold decoration-2 underline-offset-2 transition-colors hover:decoration-ink"
-                href={`https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`}
+                href={placeMapsUrl(place, city)}
                 target="_blank"
                 rel="noreferrer"
               >
@@ -522,10 +535,10 @@ function Stop({ number, stop, place, forecast, onFeedback }: StopProps) {
 
         {hasInsiderTips && (
           <div className="mt-3 space-y-2 rounded-xl border border-marigold/30 bg-amber-wash/75 px-3.5 py-3 text-sm">
-            {stop.famous_for && (
+            {famousFor && (
               <p className="leading-relaxed text-ink">
                 <span className="mr-1.5 text-[11px] font-bold uppercase tracking-wider text-ink-soft">Known for</span>
-                {stop.famous_for}
+                {famousFor}
               </p>
             )}
             {mustTry.length > 0 && (

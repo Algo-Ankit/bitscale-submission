@@ -138,6 +138,7 @@ export function Planner() {
               key={`${runId}-${outcome.plan.headline}`}
               result={outcome}
               budget={request?.preferences.budget ?? 0}
+              city={request?.preferences.city}
               onFeedback={(feedback) => answer([{ question: REFINE_QUESTION, answer: replaceRequest(feedback) }])}
             />
             <RefineBar

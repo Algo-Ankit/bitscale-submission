@@ -155,6 +155,80 @@ describe("searchPlaces", () => {
     expect(await searchPlaces({ query: "ice rink", near: center }, fetchFn)).toEqual([]);
   });
 
+  it("filters out roads, residential buildings, utilities, and generic stub names", async () => {
+    const { fetchFn } = fakeFetch([
+      { osm_type: "way", osm_id: 101, name: "New Colony Road", category: "highway", type: "residential", lat: "12.9769", lon: "77.5901", extratags: null },
+      { osm_type: "way", osm_id: 102, name: "Green Tower", category: "building", type: "apartments", lat: "12.9770", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 103, name: "HDFC Bank", category: "amenity", type: "bank", lat: "12.9771", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 104, name: "City Hospital", category: "amenity", type: "hospital", lat: "12.9772", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 105, name: "Sector 29 Parking", category: "amenity", type: "parking", lat: "12.9773", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 106, name: "Park", category: "leisure", type: "park", lat: "12.9774", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 107, name: "1234", category: "amenity", type: "cafe", lat: "12.9775", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 108, name: "AB", category: "amenity", type: "cafe", lat: "12.9776", lon: "77.5901", extratags: null },
+      { osm_type: "node", osm_id: 109, name: "Third Wave Coffee", category: "amenity", type: "cafe", lat: "12.9790", lon: "77.5901", extratags: { opening_hours: "08:00-22:00" } },
+    ]);
+
+    const places = await searchPlaces({ query: "cafe", near: center }, fetchFn);
+
+    expect(places.map((p) => p.name)).toEqual(["Third Wave Coffee"]);
+  });
+
+  it("filters out non-visitor Photon osm_key results", async () => {
+    const { fetchFn } = fakeFetch([], {
+      features: [
+        {
+          properties: { osm_type: "W", osm_id: 201, osm_key: "highway", osm_value: "residential", name: "Sector 29 Lane" },
+          geometry: { coordinates: [77.5902, 12.9769] },
+        },
+        {
+          properties: { osm_type: "N", osm_id: 202, osm_key: "amenity", osm_value: "cafe", name: "Roots Cafe" },
+          geometry: { coordinates: [77.591, 12.977] },
+        },
+      ],
+    });
+
+    const places = await searchPlaces({ query: "cafe", near: center }, fetchFn);
+
+    expect(places.map((p) => p.name)).toEqual(["Roots Cafe"]);
+  });
+
+  it("ranks prominent well-tagged venues above closer untagged stubs while preserving accurate distance_km", async () => {
+    const { fetchFn } = fakeFetch([
+      {
+        osm_type: "node",
+        osm_id: 301,
+        name: "Untagged Corner Cafe",
+        category: "amenity",
+        type: "cafe",
+        importance: 0.0001,
+        lat: "12.9795",
+        lon: "77.5901",
+        extratags: null,
+      },
+      {
+        osm_type: "way",
+        osm_id: 302,
+        name: "Indian Coffee House",
+        category: "amenity",
+        type: "cafe",
+        importance: 0.25,
+        lat: "12.9880",
+        lon: "77.5901",
+        extratags: {
+          wikidata: "Q12345",
+          website: "https://ich.example",
+          opening_hours: "08:00-21:00",
+          cuisine: "coffee_shop",
+        },
+      },
+    ]);
+
+    const places = await searchPlaces({ query: "cafe", near: center }, fetchFn);
+
+    expect(places.map((p) => p.name)).toEqual(["Indian Coffee House", "Untagged Corner Cafe"]);
+    expect(places[0].distance_km).toBeGreaterThan(places[1].distance_km);
+  });
+
   it("throws when every place source fails", async () => {
     const { fetchFn } = fakeFetch(503, 503);
 

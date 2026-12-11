@@ -64,7 +64,7 @@ const forecastWithRainChance = (rainChance: number) => ({
 });
 const weatherResponse = forecastWithRainChance(5);
 const placesResponse = [
-  { osm_type: "way", osm_id: 1, name: "Cubbon Park", type: "park", lat: "12.9763", lon: "77.5929", extratags: null },
+  { osm_type: "way", osm_id: 1, name: "Cubbon Park", category: "leisure", type: "park", lat: "12.9763", lon: "77.5929", extratags: null },
 ];
 
 function routedFetch(weather = weatherResponse): typeof fetch {

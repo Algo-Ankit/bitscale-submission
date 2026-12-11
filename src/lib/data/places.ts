@@ -7,7 +7,10 @@ interface Point {
   lon: number;
 }
 
-type FoundPlace = Omit<Place, "distance_km">;
+type FoundPlace = Omit<Place, "distance_km"> & {
+  osmClass?: string;
+  importance?: number;
+};
 type PlaceSource = (query: string, near: Point, radiusKm: number, fetchFn: typeof fetch) => Promise<FoundPlace[]>;
 
 const DEFAULT_RADIUS_KM = 6;
@@ -33,7 +36,69 @@ const DETAIL_KEYS = [
   "wikidata",
   "wikimedia_commons",
 ];
-const NOT_FOR_VISITORS = new Set(["school", "music_school", "language_school", "college", "university", "kindergarten"]);
+const VISITOR_CLASSES = new Set(["amenity", "leisure", "tourism", "shop", "historic", "natural"]);
+const NOT_FOR_VISITORS = new Set([
+  "school",
+  "music_school",
+  "language_school",
+  "college",
+  "university",
+  "kindergarten",
+  "driving_school",
+  "childcare",
+  "parking",
+  "parking_space",
+  "bicycle_parking",
+  "fuel",
+  "charging_station",
+  "atm",
+  "bank",
+  "hospital",
+  "clinic",
+  "pharmacy",
+  "dentist",
+  "doctors",
+  "veterinary",
+  "police",
+  "fire_station",
+  "post_office",
+  "post_box",
+  "toilets",
+  "waste_basket",
+  "recycling",
+  "bench",
+  "vending_machine",
+  "shelter",
+  "taxi",
+  "bus_station",
+  "car_wash",
+  "car_rental",
+  "office",
+  "apartments",
+  "house",
+  "residential",
+  "yes",
+  "commercial",
+  "industrial",
+  "cemetery",
+  "grave_yard",
+]);
+const GENERIC_NAMES = new Set([
+  "park",
+  "cafe",
+  "café",
+  "coffee",
+  "restaurant",
+  "shop",
+  "store",
+  "garden",
+  "market",
+  "bar",
+  "pub",
+  "hotel",
+  "bakery",
+  "museum",
+]);
 
 export async function searchPlaces(
   { query, near, radiusKm }: { query: string; near: Point; radiusKm?: number },
@@ -43,17 +108,29 @@ export async function searchPlaces(
   let anySourceAnswered = false;
   for (const source of [nominatim, photon]) {
     try {
-      const named = (await source(query, near, clampedRadiusKm, fetchFn)).filter(
-        (place) => place.name && !NOT_FOR_VISITORS.has(place.category),
-      );
+      const candidates = (await source(query, near, clampedRadiusKm, fetchFn)).filter(isVisitorVenue);
       anySourceAnswered = true;
-      if (named.length > 0) return nearestFirst(named, near);
+      if (candidates.length > 0) return rankPlaces(candidates, near);
     } catch {
       continue;
     }
   }
   if (anySourceAnswered) return [];
   throw new Error("Place search unavailable");
+}
+
+function isVisitorVenue(place: FoundPlace): boolean {
+  if (!isMeaningfulName(place.name)) return false;
+  if (place.osmClass && !VISITOR_CLASSES.has(place.osmClass)) return false;
+  if (NOT_FOR_VISITORS.has(place.category)) return false;
+  return true;
+}
+
+function isMeaningfulName(raw: string): boolean {
+  const name = raw.trim();
+  if (name.length < 3) return false;
+  if (/^\d+$/.test(name)) return false;
+  return !GENERIC_NAMES.has(name.toLowerCase());
 }
 
 function clampRadiusKm(radiusKm?: number): number {
@@ -67,11 +144,39 @@ function radiusDegrees(near: Point, radiusKm: number): { latDeg: number; lonDeg:
   return { latDeg, lonDeg };
 }
 
-function nearestFirst(places: FoundPlace[], near: Point): Place[] {
+function prominenceBonusKm(place: FoundPlace): number {
+  const d = place.details;
+  let bonus = 0;
+  if (place.importance && place.importance > 0) bonus += Math.min(2.5, place.importance * 5);
+  if (d.wikidata || d.wikipedia) bonus += 1.5;
+  if (d.wikimedia_commons || d.image) bonus += 0.6;
+  if (d.website || d.menu || d["website:menu"]) bonus += 0.5;
+  if (d.opening_hours) bonus += 0.4;
+  if (d.cuisine) bonus += 0.3;
+  if (d["diet:vegetarian"] || d["diet:vegan"]) bonus += 0.25;
+  if (d.outdoor_seating || d.wheelchair) bonus += 0.2;
+  return bonus;
+}
+
+function rankPlaces(places: FoundPlace[], near: Point): Place[] {
   return places
-    .map((place) => ({ ...place, distance_km: Math.round(distanceKm(near, place) * 100) / 100 }))
-    .sort((a, b) => a.distance_km - b.distance_km)
-    .slice(0, MAX_RESULTS);
+    .map((place) => {
+      const distance_km = Math.round(distanceKm(near, place) * 100) / 100;
+      const score = distance_km - prominenceBonusKm(place);
+      return { place, distance_km, score };
+    })
+    .sort((a, b) => a.score - b.score || a.distance_km - b.distance_km)
+    .slice(0, MAX_RESULTS)
+    .map(({ place, distance_km }) => ({
+      id: place.id,
+      name: place.name,
+      category: place.category,
+      lat: place.lat,
+      lon: place.lon,
+      distance_km,
+      ...(place.address && { address: place.address }),
+      details: place.details,
+    }));
 }
 
 const nominatim: PlaceSource = async (query, near, radiusKm, fetchFn) => {
@@ -96,6 +201,8 @@ const nominatim: PlaceSource = async (query, near, radiusKm, fetchFn) => {
       id: osmId(r.osm_type, r.osm_id),
       name: r.name,
       category: r.type,
+      osmClass: r.category ?? r.class,
+      importance: r.importance,
       lat: Number(r.lat),
       lon: Number(r.lon),
       ...(address && { address }),
@@ -121,6 +228,7 @@ const photon: PlaceSource = async (query, near, radiusKm, fetchFn) => {
       id: osmId(p.osm_type, p.osm_id),
       name,
       category: p.osm_value,
+      osmClass: p.osm_key,
       lat: geometry.coordinates[1],
       lon: geometry.coordinates[0],
       ...(address && { address }),
@@ -166,7 +274,10 @@ interface NominatimPlace {
   osm_type: string;
   osm_id: number;
   name: string;
+  category?: string;
+  class?: string;
   type: string;
+  importance?: number;
   lat: string;
   lon: string;
   address?: NominatimAddress;
@@ -175,7 +286,7 @@ interface NominatimPlace {
 
 interface PhotonResponse {
   features: {
-    properties: { osm_type: string; osm_id: number; osm_value: string; name?: string; street?: string; district?: string };
+    properties: { osm_type: string; osm_id: number; osm_key?: string; osm_value: string; name?: string; street?: string; district?: string };
     geometry: { coordinates: [lon: number, lat: number] };
   }[];
 }

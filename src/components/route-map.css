@@ -1,4 +1,4 @@
-.leaflet-tile-pane {
+.route-map--osm-fallback .leaflet-tile-pane {
   filter: saturate(0.72) contrast(0.96) brightness(1.03);
 }
 
@@ -392,12 +392,6 @@
   font-size: 11.5px;
   font-weight: 500;
   line-height: 1.3;
-}
-
-.route-map-popup .pin-card .pin-activity-note {
-  font-size: 11.5px;
-  line-height: 1.38;
-  color: var(--color-ink-soft);
 }
 
 .pin-receipt {

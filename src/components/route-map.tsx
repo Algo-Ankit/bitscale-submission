@@ -21,6 +21,26 @@ interface NextStop {
 
 const PIN_SIZE: [number, number] = [30, 40];
 
+const ESRI_TOPO_URL =
+  "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}";
+const OSM_FALLBACK_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+
+const FOOD_CATEGORIES = new Set([
+  "cafe",
+  "restaurant",
+  "bakery",
+  "fast_food",
+  "bar",
+  "pub",
+  "ice_cream",
+  "tea",
+  "coffee",
+  "food_court",
+  "biergarten",
+  "confectionery",
+  "pastry",
+]);
+
 const DIET_VEGETARIAN: Record<string, string> = {
   only: "Vegetarian only",
   yes: "Vegetarian options",
@@ -78,8 +98,21 @@ function safeHttpUrl(raw: string | undefined): string | undefined {
   }
 }
 
-function googleMapsUrl(place: Place): string {
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name} ${place.lat},${place.lon}`)}`;
+function googleMapsUrl(place: Place, city?: string): string {
+  const name = place.name.trim();
+  const address = place.address?.trim();
+  const trimmedCity = city?.trim();
+  const parts = [name];
+  if (address && address.toLowerCase() !== name.toLowerCase()) parts.push(address);
+  if (trimmedCity && !parts.some((part) => part.toLowerCase().includes(trimmedCity.toLowerCase()))) {
+    parts.push(trimmedCity);
+  }
+  const query = parts.length > 1 ? parts.join(", ") : `${name} ${place.lat},${place.lon}`;
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`;
+}
+
+function isFoodVenue(place: Place): boolean {
+  return FOOD_CATEGORIES.has(place.category.toLowerCase()) || Boolean(place.details.cuisine);
 }
 
 function placeSubtitle(place: Place): string {
@@ -110,6 +143,7 @@ function formatAmount(amount: number, approximate = false): string {
 function buildMediaBlock(
   L: Leaflet,
   place: Place,
+  city: string | undefined,
   isDisposed: () => boolean,
   onLayoutChange: () => void,
 ): { gallery: HTMLElement; fallback: HTMLElement } {
@@ -140,7 +174,7 @@ function buildMediaBlock(
   fallback.hidden = true;
   const categoryBadge = el("span", "pin-category-badge", place.category.replaceAll("_", " "));
   const photosLink = el("a", "pin-photos-link", "See photos on Google Maps ↗");
-  photosLink.href = googleMapsUrl(place);
+  photosLink.href = googleMapsUrl(place, city);
   photosLink.target = "_blank";
   photosLink.rel = "noopener noreferrer";
   L.DomEvent.disableClickPropagation(photosLink);
@@ -217,6 +251,7 @@ function buildInfoPanel(
   { stop, place }: MapStop,
   number: number,
   next: NextStop | undefined,
+  city: string | undefined,
   isDisposed: () => boolean,
   onLayoutChange: () => void,
 ): HTMLElement {
@@ -224,7 +259,7 @@ function buildInfoPanel(
   panel.setAttribute("role", "tabpanel");
   L.DomEvent.disableScrollPropagation(panel);
 
-  const { gallery, fallback } = buildMediaBlock(L, place, isDisposed, onLayoutChange);
+  const { gallery, fallback } = buildMediaBlock(L, place, city, isDisposed, onLayoutChange);
   const timeChip = el("span", "pin-time-chip", `${stop.start}–${stop.end}`);
   const title = el("p", "pin-card-title", `${number}. ${stop.title}`);
   const subtitle = el("p", "pin-card-place", placeSubtitle(place));
@@ -246,28 +281,23 @@ function buildInfoPanel(
   return panel;
 }
 
-function buildMenuPanel(L: Leaflet, { stop, place }: MapStop): HTMLElement {
+function buildMenuPanel(L: Leaflet, { stop, place }: MapStop, city: string | undefined): HTMLElement {
   const panel = el("div", "pin-panel");
   panel.setAttribute("role", "tabpanel");
   panel.hidden = true;
   L.DomEvent.disableScrollPropagation(panel);
 
-  const trySection = el("section", "pin-section");
   const mustTry = (stop.must_try ?? []).map((item) => item.trim()).filter(Boolean);
   if (mustTry.length > 0) {
+    const trySection = el("section", "pin-section");
     trySection.append(el("p", "pin-section-label", "What to try"));
     const chips = el("ul", "pin-chips");
     for (const item of mustTry) {
       chips.append(el("li", "pin-chip", item));
     }
     trySection.append(chips);
-  } else {
-    trySection.append(
-      el("p", "pin-section-label", "Activity"),
-      el("p", "pin-activity-note", `${stop.title} · ${place.category.replaceAll("_", " ")}`),
-    );
+    panel.append(trySection);
   }
-  panel.append(trySection);
 
   const costSection = el("section", "pin-section");
   costSection.append(el("p", "pin-section-label", "Estimated cost"));
@@ -321,8 +351,9 @@ function buildMenuPanel(L: Leaflet, { stop, place }: MapStop): HTMLElement {
     links.append(venueLink);
   }
 
-  const mapsLink = el("a", "pin-link", "See menu & reviews on Google Maps ↗");
-  mapsLink.href = googleMapsUrl(place);
+  const mapsLabel = isFoodVenue(place) ? "See menu & reviews on Google Maps ↗" : "View on Google Maps ↗";
+  const mapsLink = el("a", "pin-link", mapsLabel);
+  mapsLink.href = googleMapsUrl(place, city);
   mapsLink.target = "_blank";
   mapsLink.rel = "noopener noreferrer";
   L.DomEvent.disableClickPropagation(mapsLink);
@@ -337,6 +368,7 @@ function buildPopupCard(
   mapStop: MapStop,
   number: number,
   next: NextStop | undefined,
+  city: string | undefined,
   idPrefix: string,
   isDisposed: () => boolean,
   onLayoutChange: () => void,
@@ -361,7 +393,9 @@ function buildPopupCard(
   infoTab.setAttribute("aria-selected", "true");
   infoTab.setAttribute("aria-controls", infoPanelId);
 
-  const menuTab = el("button", "pin-tab", "Menu & Costs");
+  const hasMustTry = (mapStop.stop.must_try ?? []).some((item) => item.trim().length > 0);
+  const secondTabLabel = isFoodVenue(mapStop.place) || hasMustTry ? "Menu & Costs" : "Info & Costs";
+  const menuTab = el("button", "pin-tab", secondTabLabel);
   menuTab.type = "button";
   menuTab.id = menuTabId;
   menuTab.setAttribute("role", "tab");
@@ -371,11 +405,11 @@ function buildPopupCard(
   L.DomEvent.disableClickPropagation(infoTab);
   L.DomEvent.disableClickPropagation(menuTab);
 
-  const infoPanel = buildInfoPanel(L, mapStop, number, next, isDisposed, onLayoutChange);
+  const infoPanel = buildInfoPanel(L, mapStop, number, next, city, isDisposed, onLayoutChange);
   infoPanel.id = infoPanelId;
   infoPanel.setAttribute("aria-labelledby", infoTabId);
 
-  const menuPanel = buildMenuPanel(L, mapStop);
+  const menuPanel = buildMenuPanel(L, mapStop, city);
   menuPanel.id = menuPanelId;
   menuPanel.setAttribute("aria-labelledby", menuTabId);
 
@@ -419,7 +453,7 @@ function buildPopupCard(
   return card;
 }
 
-export function RouteMap({ stops, route }: { stops: MapStop[]; route: Route }) {
+export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Route; city?: string }) {
   const container = useRef<HTMLDivElement>(null);
   const rawId = useId();
   const idPrefix = rawId.replace(/[^a-zA-Z0-9_-]/g, "");
@@ -429,14 +463,37 @@ export function RouteMap({ stops, route }: { stops: MapStop[]; route: Route }) {
     let map: import("leaflet").Map | undefined;
     import("leaflet").then((L) => {
       if (cancelled || !container.current) return;
-      map = L.map(container.current, { scrollWheelZoom: false });
-      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      const mapContainer = container.current;
+      mapContainer.classList.remove("route-map--osm-fallback");
+      map = L.map(mapContainer, { scrollWheelZoom: false });
+
+      const primaryTiles = L.tileLayer(ESRI_TOPO_URL, {
+        maxNativeZoom: 17,
         maxZoom: 19,
-        attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        attribution:
+          'Tiles © <a href="https://www.esri.com/">Esri</a> — Esri, HERE, Garmin, OpenStreetMap contributors',
       }).addTo(map);
 
+      let primaryLoaded = 0;
+      let primaryErrors = 0;
+      let fellBack = false;
+      primaryTiles.on("tileload", () => {
+        primaryLoaded += 1;
+      });
+      primaryTiles.on("tileerror", () => {
+        primaryErrors += 1;
+        if (fellBack || primaryLoaded > 0 || primaryErrors < 3 || !map || cancelled) return;
+        fellBack = true;
+        map.removeLayer(primaryTiles);
+        mapContainer.classList.add("route-map--osm-fallback");
+        L.tileLayer(OSM_FALLBACK_URL, {
+          maxZoom: 19,
+          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        }).addTo(map);
+      });
+
       if (route.path.length > 1) {
-        L.polyline(route.path, { color: "#ffffff", weight: 6.5, opacity: 0.88, lineCap: "round", lineJoin: "round" }).addTo(map);
+        L.polyline(route.path, { color: "#ffffff", weight: 6.5, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(map);
         L.polyline(route.path, { color: "#1c2b3a", weight: 3.25, opacity: 0.72, lineCap: "round", lineJoin: "round" }).addTo(map);
       }
 
@@ -470,32 +527,36 @@ export function RouteMap({ stops, route }: { stops: MapStop[]; route: Route }) {
         marker
           .bindPopup(
             () =>
-              (card ??= buildPopupCard(L, mapStop, i + 1, next, idPrefix, () => cancelled, refreshPopup)),
+              (card ??= buildPopupCard(L, mapStop, i + 1, next, city, idPrefix, () => cancelled, refreshPopup)),
             {
               minWidth: 274,
               maxWidth: 304,
               className: "route-map-popup",
-              autoPanPaddingTopLeft: L.point(14, 14),
-              autoPanPaddingBottomRight: L.point(14, 14),
+              autoPanPaddingTopLeft: L.point(24, 24),
+              autoPanPaddingBottomRight: L.point(24, 24),
             },
           )
           .addTo(map!);
       });
 
       const points = stops.map(({ place }): [number, number] => [place.lat, place.lon]);
-      if (points.length === 1) map.setView(points[0], 15);
-      else if (points.length > 1) map.fitBounds(L.latLngBounds(points).pad(0.25));
+      const allPoints: [number, number][] = [...points, ...route.path];
+      if (points.length === 1) {
+        map.setView(points[0], 15);
+      } else if (allPoints.length > 1) {
+        map.fitBounds(L.latLngBounds(allPoints), { padding: [52, 52], maxZoom: 15 });
+      }
     });
     return () => {
       cancelled = true;
       map?.remove();
     };
-  }, [stops, route, idPrefix]);
+  }, [stops, route, city, idPrefix]);
 
   return (
     <div
       ref={container}
-      className="h-96 w-full rounded-xl border border-ink/10 bg-haze"
+      className="h-96 w-full rounded-xl border border-ink/10 bg-[#f6f7f5]"
       aria-label="Map of the stops; tap a pin for photos, menu and costs"
     />
   );
