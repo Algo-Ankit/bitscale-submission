@@ -342,3 +342,10 @@ The itinerary reads as the sun's path through the day instead of a plain timelin
   so no scroll JavaScript; browsers without them get a one-off rise and draw. Reduced motion turns
   both off.
 - The card uses `overflow: clip`, not `hidden`, so the sticky stop numbers work.
+
+## 032 — Live planning view
+While the agent works, the trace card becomes a live view instead of a growing list: a large line
+saying what it is doing now ("Looking for bookshop", "Reading Saturday's forecast, hour by hour")
+with animated dots, a running timer, a shimmering progress bar, and chips that pop in for each
+finding (city, forecast, places found). The step list sits underneath on a connected line with
+filled status dots. When the run ends it folds back into the collapsed "How I planned this" log.
