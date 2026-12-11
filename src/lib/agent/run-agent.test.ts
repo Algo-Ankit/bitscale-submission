@@ -295,4 +295,22 @@ describe("runAgent", () => {
     expect(tired).toContain("Stops: exactly 3 (match the tired/relaxed mood — do not add extra stops).");
     expect(restless).toContain("Stops: exactly 5 (match the energetic/curious mood). Plan about 45 min per stop so even the last stop lasts at least 30 min.");
   });
+
+  it("forwards optional radius_km from search_places to the search query", async () => {
+    const seenUrls: string[] = [];
+    const fetchFn = (async (input: string | URL | Request) => {
+      const url = String(input);
+      seenUrls.push(url);
+      return new Response(JSON.stringify(placesResponse), { status: 200 });
+    }) as typeof fetch;
+    const { client } = scriptedLlm(
+      [{ name: "search_places", args: { query: "park", lat: 28.468, lon: 77.068, radius_km: 1.5 } }],
+      [{ name: "submit_plan", args: planAt("W1", 0) }],
+    );
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+
+    expect(events.at(-1)).toMatchObject({ type: "plan" });
+    expect(seenUrls[0]).toContain("nominatim.openstreetmap.org");
+  });
 });

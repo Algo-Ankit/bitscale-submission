@@ -42,8 +42,8 @@ describe("searchPlaces", () => {
     expect(urls[0]).toContain("q=vegetarian+restaurant");
   });
 
-  it("preserves menu, fee, description and wikipedia details while dropping unrelated tags", async () => {
-    const { fetchFn } = fakeFetch([
+  it("preserves image, menu, fee, description and wikipedia details while dropping unrelated tags", async () => {
+    const { fetchFn, urls } = fakeFetch([
       {
         osm_type: "node",
         osm_id: 77,
@@ -51,7 +51,14 @@ describe("searchPlaces", () => {
         type: "restaurant",
         lat: "12.9552",
         lon: "77.5855",
+        address: {
+          leisure: "Leisure Valley Park",
+          suburb: "Sector 29",
+          neighbourhood: "Sector 29",
+          road: "Main Road",
+        },
         extratags: {
+          image: "https://example.com/mtr.jpg",
           wikipedia: "en:Mavalli_Tiffin_Room",
           description: "Historic South Indian tiffin room",
           fee: "no",
@@ -65,7 +72,10 @@ describe("searchPlaces", () => {
 
     const places = await searchPlaces({ query: "restaurant", near: center }, fetchFn);
 
+    expect(urls[0]).toContain("addressdetails=1");
+    expect(places[0].address).toBe("Leisure Valley Park, Sector 29");
     expect(places[0].details).toEqual({
+      image: "https://example.com/mtr.jpg",
       wikipedia: "en:Mavalli_Tiffin_Room",
       description: "Historic South Indian tiffin room",
       fee: "no",
@@ -73,6 +83,42 @@ describe("searchPlaces", () => {
       menu: "https://mtr.example/menu",
       "website:menu": "https://mtr.example/full-menu.pdf",
     });
+  });
+
+  it("extracts street and district into address when falling back to Photon", async () => {
+    const { fetchFn } = fakeFetch([], {
+      features: [
+        {
+          properties: { osm_type: "N", osm_id: 88, osm_value: "cafe", name: "Roots", street: "Leisure Valley Rd", district: "Sector 29" },
+          geometry: { coordinates: [77.0671, 28.4682] },
+        },
+      ],
+    });
+
+    const places = await searchPlaces({ query: "cafe", near: { lat: 28.4682, lon: 77.0671 } }, fetchFn);
+
+    expect(places[0].address).toBe("Leisure Valley Rd, Sector 29");
+  });
+
+  it("scales and clamps search radiusKm accurately by latitude in Nominatim viewbox", async () => {
+    const highLat = { lat: 60, lon: 10 };
+    const { fetchFn, urls } = fakeFetch(nominatimResults, nominatimResults, nominatimResults);
+
+    await searchPlaces({ query: "cafe", near: highLat, radiusKm: 1.5 }, fetchFn);
+    await searchPlaces({ query: "cafe", near: highLat, radiusKm: 0.1 }, fetchFn);
+    await searchPlaces({ query: "cafe", near: highLat, radiusKm: 50 }, fetchFn);
+
+    const parseBox = (url: string) => new URL(url).searchParams.get("viewbox")!.split(",").map(Number);
+
+    const [l1, t1, r1, b1] = parseBox(urls[0]);
+    expect((t1 - b1) / 2).toBeCloseTo(1.5 / 111, 5);
+    expect((r1 - l1) / 2).toBeCloseTo(1.5 / (111 * Math.cos((60 * Math.PI) / 180)), 5);
+
+    const [, tMin, , bMin] = parseBox(urls[1]);
+    expect((tMin - bMin) / 2).toBeCloseTo(0.5 / 111, 5);
+
+    const [, tMax, , bMax] = parseBox(urls[2]);
+    expect((tMax - bMax) / 2).toBeCloseTo(10 / 111, 5);
   });
 
   it("leaves out places a visitor cannot walk into, such as schools", async () => {

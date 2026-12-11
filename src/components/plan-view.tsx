@@ -444,6 +444,8 @@ function Stop({ number, stop, place, forecast, onFeedback }: StopProps) {
   const mustTry = stop.must_try ?? [];
   const hasInsiderTips = Boolean(stop.famous_for) || mustTry.length > 0;
   const facts = place ? extractPlaceFacts(place.details) : [];
+  const address = place?.address?.trim();
+  const showAddress = Boolean(address && address.toLowerCase() !== place?.name.trim().toLowerCase());
 
   return (
     <div className={TIMELINE_GRID}>
@@ -473,7 +475,8 @@ function Stop({ number, stop, place, forecast, onFeedback }: StopProps) {
         <p className="mt-0.5 text-sm text-ink-soft">
           {place ? (
             <>
-              <span className="font-medium text-ink/90">{place.name}</span> · {place.category.replaceAll("_", " ")} ·{" "}
+              <span className="font-medium text-ink/90">{place.name}</span> · {place.category.replaceAll("_", " ")}
+              {showAddress && <> · {address}</>} ·{" "}
               <a
                 className="font-medium text-ink underline decoration-marigold decoration-2 underline-offset-2 transition-colors hover:decoration-ink"
                 href={`https://www.google.com/maps/search/?api=1&query=${place.lat},${place.lon}`}

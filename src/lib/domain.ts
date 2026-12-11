@@ -76,6 +76,7 @@ export interface Place {
   lat: number;
   lon: number;
   distance_km: number;
+  address?: string;
   details: Record<string, string>;
 }
 

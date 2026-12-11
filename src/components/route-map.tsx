@@ -82,6 +82,13 @@ function googleMapsUrl(place: Place): string {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${place.name} ${place.lat},${place.lon}`)}`;
 }
 
+function placeSubtitle(place: Place): string {
+  const parts = [place.name, place.category.replaceAll("_", " ")];
+  const address = place.address?.trim();
+  if (address && address.toLowerCase() !== place.name.trim().toLowerCase()) parts.push(address);
+  return parts.join(" · ");
+}
+
 function venueFacts(details: Record<string, string>): string[] {
   const facts: string[] = [];
   if (details.cuisine) facts.push(details.cuisine.replaceAll(";", ", ").replaceAll("_", " "));
@@ -100,12 +107,12 @@ function formatAmount(amount: number, approximate = false): string {
   return approximate ? `~${amount}` : String(amount);
 }
 
-function buildGallery(
+function buildMediaBlock(
   L: Leaflet,
   place: Place,
   isDisposed: () => boolean,
   onLayoutChange: () => void,
-): HTMLElement {
+): { gallery: HTMLElement; fallback: HTMLElement } {
   const gallery = el("div", "pin-gallery");
   const shimmer = el("div", "pin-gallery-shimmer");
   shimmer.setAttribute("aria-hidden", "true");
@@ -129,6 +136,16 @@ function buildGallery(
   counter.setAttribute("aria-live", "polite");
   counter.hidden = true;
 
+  const fallback = el("div", "pin-photo-fallback");
+  fallback.hidden = true;
+  const categoryBadge = el("span", "pin-category-badge", place.category.replaceAll("_", " "));
+  const photosLink = el("a", "pin-photos-link", "See photos on Google Maps ↗");
+  photosLink.href = googleMapsUrl(place);
+  photosLink.target = "_blank";
+  photosLink.rel = "noopener noreferrer";
+  L.DomEvent.disableClickPropagation(photosLink);
+  fallback.append(categoryBadge, photosLink);
+
   L.DomEvent.disableClickPropagation(prevBtn);
   L.DomEvent.disableClickPropagation(nextBtn);
 
@@ -139,10 +156,12 @@ function buildGallery(
     if (photos.length === 0) {
       gallery.hidden = true;
       shimmer.hidden = true;
+      fallback.hidden = false;
       onLayoutChange();
       return;
     }
     const multi = photos.length > 1;
+    fallback.hidden = true;
     img.alt = multi ? `${place.name} (photo ${index + 1} of ${photos.length})` : place.name;
     img.src = photos[index];
     prevBtn.hidden = !multi;
@@ -190,7 +209,7 @@ function buildGallery(
     renderPhoto();
   });
 
-  return gallery;
+  return { gallery, fallback };
 }
 
 function buildInfoPanel(
@@ -205,12 +224,12 @@ function buildInfoPanel(
   panel.setAttribute("role", "tabpanel");
   L.DomEvent.disableScrollPropagation(panel);
 
-  const gallery = buildGallery(L, place, isDisposed, onLayoutChange);
+  const { gallery, fallback } = buildMediaBlock(L, place, isDisposed, onLayoutChange);
   const timeChip = el("span", "pin-time-chip", `${stop.start}–${stop.end}`);
   const title = el("p", "pin-card-title", `${number}. ${stop.title}`);
-  const subtitle = el("p", "pin-card-place", `${place.name} · ${place.category.replaceAll("_", " ")}`);
+  const subtitle = el("p", "pin-card-place", placeSubtitle(place));
 
-  panel.append(gallery, timeChip, title, subtitle);
+  panel.append(gallery, fallback, timeChip, title, subtitle);
 
   const famousFor = stop.famous_for?.trim();
   if (famousFor) {
@@ -417,8 +436,8 @@ export function RouteMap({ stops, route }: { stops: MapStop[]; route: Route }) {
       }).addTo(map);
 
       if (route.path.length > 1) {
-        L.polyline(route.path, { color: "#ffffff", weight: 6, opacity: 0.78, lineCap: "round", lineJoin: "round" }).addTo(map);
-        L.polyline(route.path, { color: "#1c2b3a", weight: 3, opacity: 0.65, lineCap: "round", lineJoin: "round" }).addTo(map);
+        L.polyline(route.path, { color: "#ffffff", weight: 6.5, opacity: 0.88, lineCap: "round", lineJoin: "round" }).addTo(map);
+        L.polyline(route.path, { color: "#1c2b3a", weight: 3.25, opacity: 0.72, lineCap: "round", lineJoin: "round" }).addTo(map);
       }
 
       stops.forEach((mapStop, i) => {
@@ -453,11 +472,11 @@ export function RouteMap({ stops, route }: { stops: MapStop[]; route: Route }) {
             () =>
               (card ??= buildPopupCard(L, mapStop, i + 1, next, idPrefix, () => cancelled, refreshPopup)),
             {
-              minWidth: 268,
-              maxWidth: 296,
+              minWidth: 274,
+              maxWidth: 304,
               className: "route-map-popup",
-              autoPanPaddingTopLeft: L.point(16, 18),
-              autoPanPaddingBottomRight: L.point(16, 16),
+              autoPanPaddingTopLeft: L.point(14, 14),
+              autoPanPaddingBottomRight: L.point(14, 14),
             },
           )
           .addTo(map!);

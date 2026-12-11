@@ -92,10 +92,19 @@ const getWeather = defineTool(
 
 const searchPlacesTool = defineTool(
   "search_places",
-  "Find real places of one kind near the coordinates (within ~6 km), nearest first, from OpenStreetMap.",
-  z.object({ query: z.string().describe('One or two words naming a kind of place, e.g. "vegetarian restaurant"'), ...coordinates }),
-  async ({ query, lat, lon }, ctx) => {
-    const places = await searchPlaces({ query, near: { lat, lon } }, ctx.fetchFn);
+  "Find real places of one kind near the coordinates (default ~6 km; pass radius_km 1.5-2 around an anchor stop to keep the day walkable), nearest first, from OpenStreetMap.",
+  z.object({
+    query: z.string().describe('One or two words naming a kind of place, e.g. "vegetarian restaurant"'),
+    ...coordinates,
+    radius_km: z
+      .number()
+      .min(0.5)
+      .max(10)
+      .optional()
+      .describe("Search radius in km; use 1.5-2 when searching around an already-chosen stop to keep the day walkable"),
+  }),
+  async ({ query, lat, lon, radius_km }, ctx) => {
+    const places = await searchPlaces({ query, near: { lat, lon }, radiusKm: radius_km }, ctx.fetchFn);
     for (const place of places) ctx.places.set(place.id, place);
     return { output: { places }, ok: true, summary: `${places.length} places for "${query}"` };
   },
@@ -112,6 +121,7 @@ const submitPlan = defineTool(
       places: ctx.places,
       constraints: ctx.request.preferences.constraints,
       mood: moodForStopCount(ctx.request.preferences.mood, ctx.request.clarifications),
+      interests: ctx.request.preferences.interests,
       startTime: ctx.request.preferences.start_time,
       weather: ctx.weather?.hours,
     });

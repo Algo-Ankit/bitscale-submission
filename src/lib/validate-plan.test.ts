@@ -371,4 +371,59 @@ describe("validatePlan", () => {
       { severity: "error", message: "The user wants to start around 23:45. Start the first stop between 23:45 and 23:55." },
     ]);
   });
+
+  it("rejects stop times that are not on 5-minute boundaries", () => {
+    const check = validatePlan(plan([{ title: "Coffee", start: "10:01", end: "10:55" }]), rules);
+
+    expect(check.issues).toEqual([
+      {
+        severity: "error",
+        message: '"Coffee" uses unrounded times (10:01–10:55). Round every start and end to 5 minutes (e.g. 10:00–10:55).',
+      },
+    ]);
+  });
+
+  it("rejects consecutive stops that are too spread out and directs anchor search", () => {
+    const acrossTown: Place = { ...cafeNearby, id: "osm:node/20", name: "Old Town Park", lat: cubbonPark.lat + 0.045, lon: cubbonPark.lon };
+    const mediumHop: Place = { ...cafeNearby, id: "osm:node/21", name: "Midtown Cafe", lat: cubbonPark.lat + 0.027, lon: cubbonPark.lon };
+    const map = new Map([...places, [acrossTown.id, acrossTown], [mediumHop.id, mediumHop]]);
+
+    const spreadOut = validatePlan(
+      plan([
+        { title: "Coffee", place_id: cubbonPark.id, start: "10:00", end: "10:45" },
+        { title: "Walk", place_id: acrossTown.id, start: "11:20", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120, places: map },
+    );
+    const relaxedTight = validatePlan(
+      plan([
+        { title: "Coffee", place_id: cubbonPark.id, start: "10:00", end: "10:45" },
+        { title: "Midtown", place_id: mediumHop.id, start: "11:15", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120, places: map, mood: "relaxed", interests: ["coffee"] },
+    );
+    const energeticAllowed = validatePlan(
+      plan([
+        { title: "Coffee", place_id: cubbonPark.id, start: "10:00", end: "10:45" },
+        { title: "Midtown", place_id: mediumHop.id, start: "11:15", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120, places: map, mood: "energetic", interests: ["coffee"] },
+    );
+
+    expect(spreadOut.issues).toEqual([
+      {
+        severity: "error",
+        message:
+          '"Coffee" (Cubbon Park) and "Walk" (Old Town Park) are 5.0 km apart — too spread out. Call search_places near Cubbon Park (lat 12.9763, lon 77.5929, radius_km: 1.5) to pick a stop in the same walkable neighborhood.',
+      },
+    ]);
+    expect(relaxedTight.issues).toEqual([
+      {
+        severity: "error",
+        message:
+          '"Coffee" (Cubbon Park) and "Midtown" (Midtown Cafe) are 3.0 km apart — too spread out. Call search_places near Cubbon Park (lat 12.9763, lon 77.5929, radius_km: 1.5) to pick a stop in the same walkable neighborhood.',
+      },
+    ]);
+    expect(energeticAllowed.issues).toEqual([]);
+  });
 });

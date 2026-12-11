@@ -10,6 +10,7 @@ interface Rules {
   places: ReadonlyMap<string, Place>;
   constraints: string[];
   mood?: string;
+  interests?: string[];
   startTime?: string;
   weather?: HourForecast[];
 }
@@ -24,9 +25,12 @@ const SHORTEST_STOP_MINUTES = 30;
 const CLOCK_STEP_MINUTES = 5;
 const START_WINDOW_MINUTES = 30;
 const LAST_CLOCK_SLOT = 23 * 60 + 55;
+const DEFAULT_MAX_HOP_KM = 3.5;
+const WALKABLE_MAX_HOP_KM = 2.5;
 const LOW_ENERGY_MOOD = /\b(tired|slow|relaxed|low energy|chill|exhausted)\b/i;
 const HIGH_ENERGY_MOOD = /\b(energetic|restless|curious|adventurous)\b/i;
 const PACE_OVERRIDE = /\b(relax\w*|slower|fewer|more stops|faster|packed|energetic|restless)\b/i;
+const WALK_INTEREST = /\b(walk\w*|stroll\w*)\b/i;
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const CONFIRMED = new Set(["yes", "only"]);
 const OUTDOOR_CATEGORIES = new Set([
@@ -57,7 +61,7 @@ export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
       ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
       ...placeIssues(stops, rules.places),
-      ...travelIssues(stops, rules.places),
+      ...travelIssues(stops, rules),
       ...constraintIssues(stops, rules),
       ...rainIssues(stops, rules),
     ],
@@ -165,7 +169,17 @@ function startIssues(firstStart: string, wanted?: string): Issue[] {
 function timelineIssues(stops: Plan["stops"]): Issue[] {
   return stops.flatMap((stop, i) => {
     const issues: Issue[] = [];
-    const length = clockMinutes(stop.end) - clockMinutes(stop.start);
+    const startMin = clockMinutes(stop.start);
+    const endMin = clockMinutes(stop.end);
+    if (startMin % CLOCK_STEP_MINUTES !== 0 || endMin % CLOCK_STEP_MINUTES !== 0) {
+      const roundedStart = formatClock(roundToClockStep(startMin));
+      const roundedEnd = formatClock(roundToClockStep(endMin));
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" uses unrounded times (${stop.start}–${stop.end}). Round every start and end to 5 minutes (e.g. ${roundedStart}–${roundedEnd}).`,
+      });
+    }
+    const length = endMin - startMin;
     if (length <= 0) {
       issues.push({ severity: "error", message: `"${stop.title}" ends before it starts.` });
     } else if (length < SHORTEST_STOP_MINUTES) {
@@ -176,7 +190,7 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
       });
     }
     const previous = stops[i - 1];
-    if (previous && clockMinutes(stop.start) < clockMinutes(previous.end)) {
+    if (previous && startMin < clockMinutes(previous.end)) {
       issues.push({ severity: "error", message: `"${stop.title}" starts before "${previous.title}" ends.` });
     }
     return issues;
@@ -204,13 +218,23 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
   });
 }
 
-function travelIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
+function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [] }: Rules): Issue[] {
+  const walkable = LOW_ENERGY_MOOD.test(mood) || WALK_INTEREST.test(interests.join(" "));
+  const maxHopKm = walkable ? WALKABLE_MAX_HOP_KM : DEFAULT_MAX_HOP_KM;
   return stops.slice(1).flatMap((stop, i) => {
     const previous = stops[i];
     const from = previous.place_id && places.get(previous.place_id);
     const to = stop.place_id && places.get(stop.place_id);
     if (!from || !to || from === to) return [];
     const km = distanceKm(from, to);
+    if (km > maxHopKm) {
+      return [
+        {
+          severity: "error",
+          message: `"${previous.title}" (${from.name}) and "${stop.title}" (${to.name}) are ${km.toFixed(1)} km apart — too spread out. Call search_places near ${from.name} (lat ${from.lat.toFixed(4)}, lon ${from.lon.toFixed(4)}, radius_km: 1.5) to pick a stop in the same walkable neighborhood.`,
+        },
+      ];
+    }
     const needed = roundUpToClockStep(TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM);
     const gap = clockMinutes(stop.start) - clockMinutes(previous.end);
     if (gap >= needed) return [];
@@ -225,6 +249,7 @@ function travelIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
 }
 
 const roundUpToClockStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES;
+const roundToClockStep = (minutes: number) => Math.min(LAST_CLOCK_SLOT, Math.round(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES);
 
 function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules): Issue[] {
   const wanted = constraints.join(" ").toLowerCase();

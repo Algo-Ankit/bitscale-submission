@@ -1,20 +1,52 @@
+.leaflet-tile-pane {
+  filter: saturate(0.72) contrast(0.96) brightness(1.03);
+}
+
+.leaflet-control-zoom.leaflet-bar {
+  border: 1px solid rgb(28 43 58 / 0.14);
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 12px rgb(28 43 58 / 0.12);
+}
+
+.leaflet-control-zoom.leaflet-bar a {
+  width: 28px;
+  height: 28px;
+  line-height: 28px;
+  color: var(--color-ink);
+  background: rgb(255 255 255 / 0.94);
+  border-bottom-color: rgb(28 43 58 / 0.1);
+}
+
+.leaflet-control-zoom.leaflet-bar a:hover {
+  background: var(--color-haze);
+  color: var(--color-ink);
+}
+
+.leaflet-control-attribution {
+  background: rgb(255 255 255 / 0.78);
+  color: var(--color-ink-soft);
+  font-size: 10px;
+  backdrop-filter: blur(4px);
+}
+
 .map-pin {
   display: block;
-  filter: drop-shadow(0 3px 4px rgb(28 43 58 / 0.34));
+  filter: drop-shadow(0 3px 5px rgb(28 43 58 / 0.34));
   cursor: pointer;
   transform-origin: 50% 100%;
   transition: transform 140ms ease, filter 140ms ease;
 }
 
 .map-pin:hover {
-  transform: scale(1.08);
-  filter: drop-shadow(0 5px 7px rgb(28 43 58 / 0.38));
+  transform: scale(1.09);
+  filter: drop-shadow(0 5px 8px rgb(28 43 58 / 0.4));
 }
 
 .map-pin path {
   fill: var(--color-brick);
   stroke: #ffffff;
-  stroke-width: 1.75;
+  stroke-width: 1.9;
 }
 
 .map-pin text {
@@ -31,7 +63,7 @@
   color: var(--color-ink);
   border: 1px solid rgb(28 43 58 / 0.1);
   box-shadow:
-    0 14px 32px rgb(28 43 58 / 0.18),
+    0 14px 30px rgb(28 43 58 / 0.16),
     0 2px 6px rgb(28 43 58 / 0.08);
   overflow: hidden;
 }
@@ -39,7 +71,7 @@
 .route-map-popup .leaflet-popup-content {
   margin: 0;
   font-family: var(--font-sans);
-  line-height: 1.45;
+  line-height: 1.4;
   color: var(--color-ink);
 }
 
@@ -49,8 +81,8 @@
 }
 
 .leaflet-container .route-map-popup a.leaflet-popup-close-button {
-  top: 7px;
-  right: 7px;
+  top: 5px;
+  right: 6px;
   width: 24px;
   height: 24px;
   padding: 0;
@@ -82,7 +114,7 @@
   display: flex;
   align-items: flex-end;
   gap: 4px;
-  padding: 8px 36px 0 10px;
+  padding: 6px 34px 0 10px;
   background: color-mix(in srgb, var(--color-haze) 58%, #ffffff);
   border-bottom: 1px solid rgb(28 43 58 / 0.09);
 }
@@ -93,7 +125,7 @@
   border-bottom: 2px solid transparent;
   border-radius: 7px 7px 0 0;
   background: transparent;
-  padding: 6px 10px 7px;
+  padding: 5px 9px 6px;
   margin-bottom: -1px;
   font-family: var(--font-sans);
   font-size: 12px;
@@ -121,8 +153,8 @@
 }
 
 .pin-panel {
-  padding: 12px 13px 13px;
-  max-height: 252px;
+  padding: 10px 12px 11px;
+  max-height: 268px;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
@@ -131,6 +163,7 @@
 
 .pin-panel[hidden],
 .pin-gallery[hidden],
+.pin-photo-fallback[hidden],
 .pin-gallery-img[hidden],
 .pin-gallery-shimmer[hidden],
 .pin-gallery-nav[hidden],
@@ -141,11 +174,52 @@
 .pin-gallery {
   position: relative;
   width: 100%;
-  height: 136px;
-  margin-bottom: 10px;
-  border-radius: 10px;
+  height: 120px;
+  margin-bottom: 8px;
+  border-radius: 9px;
   overflow: hidden;
   background: var(--color-haze);
+}
+
+.pin-photo-fallback {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 6px 9px;
+  border-radius: 9px;
+  border: 1px solid rgb(28 43 58 / 0.09);
+  background: color-mix(in srgb, var(--color-haze) 58%, #ffffff);
+}
+
+.pin-category-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 9999px;
+  background: rgb(28 43 58 / 0.07);
+  color: var(--color-ink-soft);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+  white-space: nowrap;
+}
+
+.route-map-popup a.pin-photos-link {
+  color: var(--color-ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-decoration-color: var(--color-marigold);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 2px;
+  white-space: nowrap;
+  transition: color 140ms ease;
+}
+
+.route-map-popup a.pin-photos-link:hover {
+  color: var(--color-brick);
 }
 
 .pin-gallery-shimmer {
@@ -237,7 +311,7 @@
 .pin-time-chip {
   display: inline-flex;
   align-items: center;
-  padding: 2px 8px;
+  padding: 1.5px 7px;
   border-radius: 9999px;
   background: rgb(242 182 50 / 0.25);
   color: var(--color-ink);
@@ -248,28 +322,29 @@
 }
 
 .route-map-popup .pin-card .pin-card-title {
-  margin-top: 6px;
+  margin-top: 5px;
   font-family: var(--font-display);
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 700;
-  line-height: 1.25;
+  line-height: 1.24;
   color: var(--color-ink);
 }
 
 .route-map-popup .pin-card .pin-card-place {
   margin-top: 2px;
-  font-size: 12px;
+  font-size: 11.5px;
+  line-height: 1.35;
   color: var(--color-ink-soft);
 }
 
 .route-map-popup .pin-card .pin-famous {
-  margin-top: 8px;
-  padding: 7px 9px;
+  margin-top: 7px;
+  padding: 6px 8px;
   border-radius: 8px;
   border-left: 2.5px solid var(--color-marigold);
   background: color-mix(in srgb, var(--color-haze) 62%, #ffffff);
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.38;
   color: var(--color-ink);
 }
 
@@ -279,20 +354,20 @@
 }
 
 .route-map-popup .pin-card .pin-card-walk {
-  margin-top: 9px;
-  padding-top: 8px;
+  margin-top: 7px;
+  padding-top: 6px;
   border-top: 1px dashed rgb(28 43 58 / 0.12);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   color: var(--color-park);
 }
 
 .pin-section + .pin-section {
-  margin-top: 10px;
+  margin-top: 8px;
 }
 
 .route-map-popup .pin-card .pin-section-label {
-  margin-bottom: 5px;
+  margin-bottom: 4px;
   font-size: 10.5px;
   font-weight: 700;
   text-transform: uppercase;
@@ -303,14 +378,14 @@
 .pin-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 5px;
+  gap: 4px;
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
 .pin-chip {
-  padding: 3px 8px;
+  padding: 2.5px 7.5px;
   border-radius: 9999px;
   background: rgb(242 182 50 / 0.22);
   color: var(--color-ink);
@@ -320,8 +395,8 @@
 }
 
 .route-map-popup .pin-card .pin-activity-note {
-  font-size: 12px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.38;
   color: var(--color-ink-soft);
 }
 
@@ -329,8 +404,8 @@
   border-radius: 9px;
   border: 1px solid rgb(28 43 58 / 0.08);
   background: color-mix(in srgb, var(--color-haze) 52%, #ffffff);
-  padding: 8px 10px;
-  font-size: 12px;
+  padding: 7px 9px;
+  font-size: 11.5px;
 }
 
 .pin-receipt-list {
@@ -339,7 +414,7 @@
   padding: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 3px;
 }
 
 .pin-receipt-row {
@@ -367,8 +442,8 @@
   justify-content: space-between;
   align-items: baseline;
   gap: 10px;
-  margin-top: 6px;
-  padding-top: 6px;
+  margin-top: 5px;
+  padding-top: 5px;
   border-top: 1px dashed rgb(28 43 58 / 0.18);
   font-weight: 700;
   color: var(--color-ink);
@@ -407,8 +482,8 @@
   display: flex;
   flex-direction: column;
   gap: 5px;
-  margin-top: 10px;
-  padding-top: 9px;
+  margin-top: 8px;
+  padding-top: 8px;
   border-top: 1px solid rgb(28 43 58 / 0.08);
 }
 
@@ -417,12 +492,12 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 6px 9px;
+  padding: 5.5px 9px;
   border-radius: 8px;
   border: 1px solid rgb(28 43 58 / 0.13);
   background: #ffffff;
   color: var(--color-ink);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   text-decoration: none;
   transition: border-color 140ms ease, background-color 140ms ease;
