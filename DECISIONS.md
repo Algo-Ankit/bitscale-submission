@@ -359,3 +359,12 @@ the cell shows focus). Required fields carry a small sun dot, keyed once beside 
   examples, preview their sky on hover or focus.
 - Each example chip shows a small swatch of its own sky from `skyScene`.
 - The submit button carries a glowing sun and a light sweep on hover.
+
+## 034 — Warm map with sun pins
+The map joins the sky look. Esri Topo stays the base (decision 025); a CSS filter warms the tiles
+and a soft vignette sits between tiles and overlays.
+- Pins are the itinerary's numbered suns: `MapStop` carries the stop's light from `lightAt`, the
+  same helper the stop cards use, so a stop's colour matches in both places.
+- The route is a sun-coral line that draws in, then a faint white dash flows along it to show the
+  walking direction.
+- Zoom controls and popups are frosted glass; popups spring open.

@@ -12,6 +12,7 @@ type Leaflet = typeof import("leaflet");
 export interface MapStop {
   stop: Plan["stops"][number];
   place: Place;
+  light: string;
 }
 
 interface NextStop {
@@ -19,7 +20,7 @@ interface NextStop {
   number: number;
 }
 
-const PIN_SIZE: [number, number] = [30, 40];
+const PIN_SIZE: [number, number] = [32, 42];
 
 const ESRI_TOPO_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}";
@@ -67,11 +68,8 @@ function loadPlacePhotos(place: Place): Promise<string[]> {
   return pending;
 }
 
-const pinSvg = (label: number) =>
-  `<svg class="map-pin" style="--delay: ${300 + label * 90}ms" viewBox="0 0 30 40" width="30" height="40" aria-hidden="true">
-    <path d="M15 1C7.3 1 1 7.2 1 14.9 1 25.3 15 39 15 39s14-13.7 14-24.1C29 7.2 22.7 1 15 1Z"/>
-    <text x="15" y="19.5" text-anchor="middle">${label}</text>
-  </svg>`;
+const pinHtml = (label: number, light: string) =>
+  `<div class="map-sun" style="--delay: ${300 + label * 90}ms; --light: ${light}" aria-hidden="true">${label}</div>`;
 
 export function walkText(leg: Leg) {
   return `${leg.minutes} min walk · ${leg.km} km`;
@@ -493,24 +491,32 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       });
 
       if (route.path.length > 1) {
-        L.polyline(route.path, { color: "#ffffff", weight: 6.5, opacity: 0.9, lineCap: "round", lineJoin: "round" }).addTo(map);
+        L.polyline(route.path, { color: "#ffffff", weight: 8, opacity: 0.85, lineCap: "round", lineJoin: "round" }).addTo(map);
         L.polyline(route.path, {
           className: "route-line",
-          color: "#1c2430",
-          weight: 3.25,
-          opacity: 0.78,
+          color: "#f08a4b",
+          weight: 4.5,
+          opacity: 0.95,
           lineCap: "round",
           lineJoin: "round",
+        }).addTo(map);
+        L.polyline(route.path, {
+          className: "route-flow",
+          color: "#ffffff",
+          weight: 2.5,
+          dashArray: "1 12",
+          lineCap: "round",
+          interactive: false,
         }).addTo(map);
       }
 
       stops.forEach((mapStop, i) => {
         const icon = L.divIcon({
           className: "",
-          html: pinSvg(i + 1),
+          html: pinHtml(i + 1, mapStop.light),
           iconSize: PIN_SIZE,
-          iconAnchor: [15, 39],
-          popupAnchor: [0, -36],
+          iconAnchor: [16, 42],
+          popupAnchor: [0, -40],
         });
         const next = route.legs[i] && { leg: route.legs[i], number: i + 2 };
         const marker = L.marker([mapStop.place.lat, mapStop.place.lon], {
@@ -563,7 +569,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
   return (
     <div
       ref={container}
-      className="h-96 w-full rounded-xl border border-ink/10 bg-[#f6f7f5]"
+      className="route-map h-96 w-full overflow-clip rounded-[22px] bg-[#f3efe6]"
       aria-label="Map of the stops; tap a pin for photos, menu and costs"
     />
   );

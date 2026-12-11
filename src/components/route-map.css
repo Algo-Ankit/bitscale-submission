@@ -3,10 +3,12 @@
 }
 
 .leaflet-control-zoom.leaflet-bar {
-  border: 1px solid rgb(28 36 48 / 0.14);
-  border-radius: 10px;
+  border: 0;
+  border-radius: 14px;
   overflow: hidden;
-  box-shadow: 0 4px 12px rgb(28 36 48 / 0.12);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.85),
+    0 6px 16px -6px rgb(60 40 110 / 0.35);
 }
 
 .leaflet-control-zoom.leaflet-bar a {
@@ -14,8 +16,9 @@
   height: 28px;
   line-height: 28px;
   color: var(--color-ink);
-  background: rgb(255 255 255 / 0.94);
-  border-bottom-color: rgb(28 36 48 / 0.1);
+  background: rgb(255 255 255 / 0.62);
+  backdrop-filter: blur(12px) saturate(160%);
+  border-bottom-color: rgb(29 26 51 / 0.08);
 }
 
 .leaflet-control-zoom.leaflet-bar a:hover {
@@ -30,25 +33,92 @@
   backdrop-filter: blur(4px);
 }
 
-.map-pin {
-  display: block;
-  filter: drop-shadow(0 3px 5px rgb(28 36 48 / 0.34));
+.route-map {
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.8),
+    0 14px 34px -20px rgb(60 40 110 / 0.45);
+}
+
+.route-map .leaflet-tile-pane {
+  filter: sepia(0.22) saturate(0.88) hue-rotate(-6deg) brightness(1.04) contrast(0.96);
+}
+
+.route-map::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 300;
+  pointer-events: none;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 50% 45%, transparent 55%, rgb(255 236 214 / 0.45) 100%);
+}
+
+.map-sun {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffdf5, var(--light) 70%);
+  box-shadow:
+    0 0 0 3px #ffffff,
+    0 0 18px 4px color-mix(in srgb, var(--light) 75%, transparent),
+    0 6px 12px -4px rgb(60 40 110 / 0.45);
+  color: var(--color-ink);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
   cursor: pointer;
-  transform-origin: 50% 100%;
-  transition: transform 140ms ease, filter 140ms ease;
-  animation: pin-drop 460ms var(--ease-out) backwards;
+  transform-origin: 50% 130%;
+  transition: scale 260ms cubic-bezier(0.34, 1.6, 0.5, 1);
+  animation: pin-drop 520ms cubic-bezier(0.34, 1.5, 0.5, 1) backwards;
   animation-delay: var(--delay, 0ms);
+}
+
+.map-sun::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: calc(100% + 1px);
+  translate: -50% 0;
+  border: 6px solid transparent;
+  border-top: 8px solid #ffffff;
+  border-bottom: 0;
+}
+
+.map-sun:hover {
+  scale: 1.14;
 }
 
 @keyframes pin-drop {
   from {
     opacity: 0;
-    transform: translateY(-14px) scale(0.9);
+    transform: translateY(-18px) scale(0.6);
   }
 }
 
 .route-line {
   animation: route-draw 1100ms var(--ease-io) both;
+}
+
+.route-flow {
+  opacity: 0.9;
+  animation:
+    flow-in 400ms ease 1100ms backwards,
+    route-flow 1.2s linear 1100ms infinite;
+}
+
+@keyframes flow-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes route-flow {
+  to {
+    stroke-dashoffset: -13;
+  }
 }
 
 @keyframes route-draw {
@@ -65,43 +135,26 @@
   }
 }
 
-.map-pin:hover {
-  transform: scale(1.09);
-  filter: drop-shadow(0 5px 8px rgb(28 36 48 / 0.4));
-}
-
-.map-pin path {
-  fill: var(--color-ink);
-  transition: fill 140ms ease;
-  stroke: #ffffff;
-  stroke-width: 1.9;
-}
-
-.map-pin:hover path {
-  fill: var(--color-sun);
-}
-
-.map-pin:hover text {
-  fill: var(--color-ink);
-}
-
-.map-pin text {
-  fill: var(--color-paper);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 700;
-}
-
 .route-map-popup .leaflet-popup-content-wrapper {
   padding: 0;
-  border-radius: 14px;
-  background: #ffffff;
+  border-radius: 20px;
+  background: rgb(255 255 255 / 0.86);
+  backdrop-filter: blur(18px) saturate(170%);
   color: var(--color-ink);
-  border: 1px solid rgb(28 36 48 / 0.1);
+  border: 0;
   box-shadow:
-    0 14px 30px rgb(28 36 48 / 0.16),
-    0 2px 6px rgb(28 36 48 / 0.08);
+    inset 0 0 0 1px rgb(255 255 255 / 0.9),
+    0 18px 40px -14px rgb(60 40 110 / 0.45);
   overflow: hidden;
+  animation: popup-in 260ms cubic-bezier(0.34, 1.5, 0.5, 1);
+  transform-origin: 50% 100%;
+}
+
+@keyframes popup-in {
+  from {
+    opacity: 0;
+    scale: 0.92;
+  }
 }
 
 .route-map-popup .leaflet-popup-content {
@@ -112,7 +165,7 @@
 }
 
 .route-map-popup .leaflet-popup-tip {
-  background: #ffffff;
+  background: rgb(255 255 255 / 0.86);
   box-shadow: 0 4px 10px rgb(28 36 48 / 0.14);
 }
 
@@ -284,7 +337,7 @@
   .pin-gallery-shimmer {
     animation: none;
   }
-  .map-pin {
+  .map-sun {
     transition: none;
   }
 }

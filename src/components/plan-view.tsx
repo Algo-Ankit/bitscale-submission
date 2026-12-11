@@ -45,14 +45,20 @@ function skyFor(start: string | undefined): string {
   return "#e9e4f0";
 }
 
+function lightAt(start: string, weather?: Weather): string {
+  return skyScene({ hour: clockMinutes(start) / 60, mood: "neutral", weather }).glow;
+}
+
 export function PlanView({ result, budget, city, onFeedback }: Props) {
   const { plan, check, places, weather } = result;
   const mapStops = useMemo(
     () =>
       plan.stops.flatMap((stop): MapStop[] =>
-        places[stop.place_id ?? ""] ? [{ stop, place: places[stop.place_id ?? ""] }] : [],
+        places[stop.place_id ?? ""]
+          ? [{ stop, place: places[stop.place_id ?? ""], light: lightAt(stop.start, weather) }]
+          : [],
       ),
-    [plan, places],
+    [plan, places, weather],
   );
   const routeKey = useMemo(
     () => mapStops.map(({ place }) => `${place.id}:${place.lat},${place.lon}`).join("|"),
@@ -177,7 +183,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
                 place={places[stop.place_id ?? ""]}
                 city={city}
                 forecast={weather && stopForecast(weather, stop.start, stop.end)}
-                light={skyScene({ hour: clockMinutes(stop.start) / 60, mood: "neutral", weather }).glow}
+                light={lightAt(stop.start, weather)}
                 onFeedback={onFeedback}
               />
             </li>
