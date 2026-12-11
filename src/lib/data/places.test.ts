@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import { fakeFetch } from "./fake-fetch";
+import { searchPlaces } from "./places";
+
+const center = { lat: 12.9768, lon: 77.5901 };
+
+const nominatimResults = [
+  {
+    osm_type: "node",
+    osm_id: 11,
+    name: "Far Veg Kitchen",
+    type: "restaurant",
+    lat: "13.0100",
+    lon: "77.5901",
+    extratags: { "diet:vegetarian": "only", cuisine: "regional", wheelchair: "yes" },
+  },
+  { osm_type: "way", osm_id: 22, name: "", type: "park", lat: "12.9770", lon: "77.5900", extratags: null },
+  { osm_type: "node", osm_id: 33, name: "Near Veg Cafe", type: "cafe", lat: "12.9800", lon: "77.5901", extratags: null },
+];
+
+const photonResults = {
+  features: [
+    {
+      properties: { osm_type: "W", osm_id: 44, osm_value: "park", name: "Cubbon Park" },
+      geometry: { coordinates: [77.5929, 12.9763] },
+    },
+  ],
+};
+
+describe("searchPlaces", () => {
+  it("returns named places nearest first, with useful OSM details", async () => {
+    const { fetchFn, urls } = fakeFetch(nominatimResults);
+
+    const places = await searchPlaces({ query: "vegetarian restaurant", near: center }, fetchFn);
+
+    expect(places.map((p) => [p.id, p.name, p.category])).toEqual([
+      ["N33", "Near Veg Cafe", "cafe"],
+      ["N11", "Far Veg Kitchen", "restaurant"],
+    ]);
+    expect(places[1].details).toEqual({ "diet:vegetarian": "only", cuisine: "regional" });
+    expect(places[0].distance_km).toBeCloseTo(0.36, 1);
+    expect(urls[0]).toContain("q=vegetarian+restaurant");
+  });
+
+  it("falls back to Photon when Nominatim is unavailable", async () => {
+    const { fetchFn, urls } = fakeFetch(429, photonResults);
+
+    const places = await searchPlaces({ query: "park", near: center }, fetchFn);
+
+    expect(places.map((p) => [p.id, p.name, p.category])).toEqual([["W44", "Cubbon Park", "park"]]);
+    expect(urls[1]).toContain("photon.komoot.io");
+  });
+
+  it("throws when every place source fails", async () => {
+    const { fetchFn } = fakeFetch(503, 503);
+
+    await expect(searchPlaces({ query: "park", near: center }, fetchFn)).rejects.toThrow("Place search unavailable");
+  });
+});

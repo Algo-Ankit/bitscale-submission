@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# AI agent handover notes (local only; DECISIONS.md is committed)
+CLAUDE.md
+AGENTS.md
+docs/tickets/
+docs/handover.md
+.claude/

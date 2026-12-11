@@ -1,0 +1,47 @@
+import { describe, expect, it } from "vitest";
+import type { AgentDeps } from "./agent/run-agent";
+import { planHandler } from "./plan-handler";
+
+const askingLlm: AgentDeps["llm"] = {
+  startSession: () => ({
+    send: async () => ({ thoughts: [], toolCalls: [{ name: "ask_user", args: { questions: ["Any interests?"] } }] }),
+  }),
+};
+
+const deps = (): AgentDeps => ({ llm: askingLlm, fetchFn: fetch, today: new Date("2026-12-09") });
+
+const validBody = {
+  preferences: { city: "Bangalore", budget: 2000, available_time: "4 hours", mood: "", interests: [], constraints: [] },
+};
+
+function post(body: unknown) {
+  return new Request("http://test/api/plan", { method: "POST", body: JSON.stringify(body) });
+}
+
+describe("POST /api/plan", () => {
+  it("streams agent events as newline-delimited JSON", async () => {
+    const response = await planHandler(deps)(post(validBody));
+
+    expect(response.headers.get("Content-Type")).toBe("application/x-ndjson");
+    const lines = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
+    expect(lines.map((event) => event.type)).toEqual(["tool_call", "tool_result", "clarify"]);
+  });
+
+  it("rejects invalid preferences with a readable message", async () => {
+    const response = await planHandler(deps)(post({ preferences: { ...validBody.preferences, available_time: "a while" } }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Say how long you're free, e.g. '4 hours'." });
+  });
+
+  it("reports a misconfigured server instead of crashing", async () => {
+    const broken = () => {
+      throw new Error("The server is missing GEMINI_API_KEY.");
+    };
+
+    const response = await planHandler(broken)(post(validBody));
+
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: "The server is missing GEMINI_API_KEY." });
+  });
+});

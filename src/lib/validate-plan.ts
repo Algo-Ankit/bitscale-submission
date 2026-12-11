@@ -1,0 +1,85 @@
+import type { Issue, Place, Plan, PlanCheck } from "./domain";
+import { distanceKm } from "./geo";
+import { clockMinutes } from "./time";
+
+interface Rules {
+  budget: number;
+  availableMinutes: number;
+  places: ReadonlyMap<string, Place>;
+}
+
+const BUDGET_TOLERANCE = 1.1;
+const TRAVEL_BUFFER_MINUTES = 10;
+const CITY_MINUTES_PER_KM = 4;
+
+export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
+  const { stops } = plan;
+  const total_cost = stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
+  const total_minutes = clockMinutes(stops[stops.length - 1].end) - clockMinutes(stops[0].start);
+  return {
+    total_cost,
+    total_minutes,
+    issues: [
+      ...budgetIssues(total_cost, rules.budget),
+      ...durationIssues(total_minutes, rules.availableMinutes),
+      ...timelineIssues(stops),
+      ...placeIssues(stops, rules.places),
+      ...travelIssues(stops, rules.places),
+    ],
+  };
+}
+
+function budgetIssues(cost: number, budget: number): Issue[] {
+  if (cost <= budget) return [];
+  if (cost <= budget * BUDGET_TOLERANCE) {
+    return [{ severity: "warning", message: `Plan costs ${cost}, slightly over the ${budget} budget. Explain why in tradeoffs.` }];
+  }
+  return [{ severity: "error", message: `Plan costs ${cost} but the budget is ${budget}. Cut ${cost - budget}.` }];
+}
+
+function durationIssues(minutes: number, available: number): Issue[] {
+  if (minutes <= available) return [];
+  return [{ severity: "error", message: `Plan spans ${minutes} min but the user only has ${available} min.` }];
+}
+
+function timelineIssues(stops: Plan["stops"]): Issue[] {
+  return stops.flatMap((stop, i) => {
+    const issues: Issue[] = [];
+    if (clockMinutes(stop.end) <= clockMinutes(stop.start)) {
+      issues.push({ severity: "error", message: `"${stop.title}" ends before it starts.` });
+    }
+    const previous = stops[i - 1];
+    if (previous && clockMinutes(stop.start) < clockMinutes(previous.end)) {
+      issues.push({ severity: "error", message: `"${stop.title}" starts before "${previous.title}" ends.` });
+    }
+    return issues;
+  });
+}
+
+function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
+  return stops
+    .filter((stop) => stop.place_id && !places.has(stop.place_id))
+    .map((stop) => ({
+      severity: "error",
+      message: `"${stop.title}" uses unknown place_id "${stop.place_id}". Only use ids returned by search_places.`,
+    }));
+}
+
+function travelIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
+  return stops.slice(1).flatMap((stop, i) => {
+    const previous = stops[i];
+    const from = previous.place_id && places.get(previous.place_id);
+    const to = stop.place_id && places.get(stop.place_id);
+    if (!from || !to || from === to) return [];
+    const km = distanceKm(from, to);
+    const needed = Math.ceil(TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM);
+    const gap = clockMinutes(stop.start) - clockMinutes(previous.end);
+    if (gap >= needed) return [];
+    return [
+      {
+        severity: "error",
+        message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km). Allow about ${needed} min.`,
+      },
+    ];
+  });
+}
