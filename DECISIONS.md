@@ -328,3 +328,17 @@ selector that springs between them.
   the spend summary still sits under the headline.
 - On phones the wordmark and project links give way to the tabs, and the strip keeps the active tab
   centred.
+
+## 031 — Itinerary as a sun path
+The itinerary reads as the sun's path through the day instead of a plain timeline.
+- A spine runs down the left and fills with warm light as you scroll; each stop's number sits in a
+  small sun coloured by that hour's light from `skyScene` (the same model as the background, with the
+  real forecast), and stays beside its card while you read it.
+- Each stop is its own frosted card: start time large, end and length (`formatSpan`, tested) beside
+  it, cost as an ink pill, and the item costs and "Not for me, swap it" at the foot. Swap shows on
+  hover on desktop and always on touch.
+- Walks between stops are a moving dotted trail with walk time, ride time and traffic.
+- Cards rise and the spine fills with CSS scroll-driven animations (`animation-timeline: view()`),
+  so no scroll JavaScript; browsers without them get a one-off rise and draw. Reduced motion turns
+  both off.
+- The card uses `overflow: clip`, not `hidden`, so the sticky stop numbers work.

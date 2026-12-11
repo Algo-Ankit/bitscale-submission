@@ -312,6 +312,103 @@ body {
   }
 }
 
+.day-spine,
+.day-spine-fill {
+  position: absolute;
+  top: 1.5rem;
+  bottom: 2rem;
+  left: calc(1.25rem - 1.5px);
+  width: 3px;
+  border-radius: 3px;
+}
+
+.day-spine {
+  background: rgb(29 26 51 / 0.08);
+}
+
+.day-spine-fill {
+  background: linear-gradient(180deg, #ffd36b, #ff9a5c 60%, #d97a9a);
+  box-shadow: 0 0 12px rgb(255 170 90 / 0.6);
+  transform-origin: top;
+  animation: draw-down 1.6s var(--ease-out) 300ms backwards;
+}
+
+.stop-sun {
+  background: radial-gradient(circle at 35% 30%, #fffdf5, var(--light) 70%);
+  box-shadow:
+    0 0 0 4px rgb(255 255 255 / 0.75),
+    0 0 22px 2px color-mix(in srgb, var(--light) 80%, transparent);
+  transition: scale 300ms cubic-bezier(0.34, 1.6, 0.5, 1);
+}
+
+.group:hover .stop-sun {
+  scale: 1.12;
+}
+
+.stop-card {
+  border-radius: 24px;
+  corner-shape: squircle;
+  background: rgb(255 255 255 / 0.42);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.75),
+    0 10px 30px -18px rgb(60 40 110 / 0.35);
+  animation: rise 620ms var(--ease-out) var(--delay, 0ms) backwards;
+  transition:
+    transform 320ms var(--ease-out),
+    box-shadow 320ms var(--ease-out),
+    background-color 320ms var(--ease-out);
+}
+
+.stop-card:hover {
+  transform: translateY(-2px);
+  background: rgb(255 255 255 / 0.55);
+  box-shadow:
+    inset 0 0 0 1px rgb(255 255 255 / 0.9),
+    0 18px 40px -20px rgb(60 40 110 / 0.45);
+}
+
+.trail {
+  width: 26px;
+  height: 3px;
+  border-radius: 3px;
+  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px);
+  opacity: 0.6;
+  animation: trail-march 0.9s linear infinite;
+}
+
+@keyframes trail-march {
+  to {
+    background-position: 7px 0;
+  }
+}
+
+@keyframes card-in {
+  from {
+    opacity: 0;
+    transform: translateY(28px) scale(0.97);
+  }
+}
+
+@keyframes spine-fill {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+@supports (animation-timeline: view()) {
+  .stop-card {
+    animation: card-in linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
+
+  .day-spine-fill {
+    animation: spine-fill linear both;
+    animation-timeline: view();
+    animation-range: cover 50vh cover calc(100% - 50vh);
+  }
+}
+
 [data-section] {
   scroll-margin-top: 6rem;
 }
@@ -372,5 +469,10 @@ body {
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0s !important;
+  }
+
+  .stop-card,
+  .day-spine-fill {
+    animation: none !important;
   }
 }

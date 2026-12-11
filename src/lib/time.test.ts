@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clockMinutes, formatClock, nextSaturday, parseDuration } from "./time";
+import { clockMinutes, formatClock, formatSpan, nextSaturday, parseDuration } from "./time";
 
 describe("parseDuration", () => {
   it.each([
@@ -42,5 +42,16 @@ describe("formatClock", () => {
     expect(formatClock(-30)).toBe("00:00");
     expect(formatClock(24 * 60 + 15)).toBe("23:59");
     expect(formatClock(24 * 60)).toBe("23:59");
+  });
+});
+
+describe("formatSpan", () => {
+  it.each([
+    [45, "45 min"],
+    [60, "1h"],
+    [90, "1h 30m"],
+    [0, "0 min"],
+  ])("formats %i minutes as %s", (minutes, text) => {
+    expect(formatSpan(minutes)).toBe(text);
   });
 });
