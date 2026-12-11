@@ -12,13 +12,13 @@ export function ClarifyBox({ questions, onAnswer }: Props) {
 
   return (
     <form
-      className="animate-fade-up rounded-2xl border-2 border-marigold/80 bg-paper p-6 shadow-[0_10px_30px_rgb(26_40_54/0.07)]"
+      className="glass animate-rise p-6 ring-2 ring-sun/70"
       onSubmit={(event) => {
         event.preventDefault();
         onAnswer(questions.map((question, i) => ({ question, answer: answers[i] })));
       }}
     >
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Quick clarification</p>
+      <p className="text-xs font-semibold uppercase tracking-wider text-muted">Quick clarification</p>
       <h2 className="mt-1 font-display text-2xl font-bold tracking-tight">A quick question before I plan</h2>
       {questions.map((question, i) => (
         <label key={question} className="mt-4 block">
@@ -28,13 +28,13 @@ export function ClarifyBox({ questions, onAnswer }: Props) {
             value={answers[i]}
             placeholder="Type your answer…"
             onChange={(event) => setAnswers(answers.map((a, j) => (j === i ? event.target.value : a)))}
-            className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 text-sm placeholder:text-ink-soft/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-marigold/50"
+            className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white/70 px-3.5 py-2.5 text-sm placeholder:text-muted/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
           />
         </label>
       ))}
       <button
         type="submit"
-        className="mt-5 rounded-full bg-ink px-6 py-2.5 font-display text-sm font-semibold text-white shadow-xs transition-all hover:bg-ink/90 active:scale-[0.99]"
+        className="mt-5 rounded-full bg-ink px-6 py-2.5 font-display text-sm font-semibold text-white shadow-xs transition-all hover:bg-ink/90 active:scale-[0.97]"
       >
         Answer and plan
       </button>

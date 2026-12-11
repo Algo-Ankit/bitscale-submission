@@ -1,6 +1,8 @@
 "use client";
 
 import type { Preferences } from "@/lib/domain";
+import { moodOf, skyScene } from "@/lib/sky";
+import { clockMinutes } from "@/lib/time";
 import { JsonImport } from "./json-import";
 import { PRESETS } from "./presets";
 
@@ -53,21 +55,21 @@ interface Field {
   name: keyof FormValues;
   label: string;
   placeholder: string;
-  hint?: string;
+  note?: string;
   required?: boolean;
   type?: string;
   span?: boolean;
 }
 
 const WHERE_AND_WHEN: Field[] = [
-  { name: "city", label: "City", placeholder: "e.g. Bangalore, Paris, Tokyo", required: true, span: true },
-  { name: "available_time", label: "Time you have", placeholder: "e.g. 4 hours", required: true },
-  { name: "start_time", label: "Start around", placeholder: "10:00", hint: "Optional", type: "time" },
+  { name: "city", label: "City", placeholder: "Bangalore, Paris, Tokyo…", required: true, span: true },
+  { name: "available_time", label: "Time you have", placeholder: "4 hours", required: true },
+  { name: "start_time", label: "Start around", placeholder: "10:00", type: "time" },
   {
     name: "budget",
     label: "Budget",
-    placeholder: "e.g. 2000",
-    hint: "Per person, local currency",
+    placeholder: "2000",
+    note: "Per person, local currency",
     required: true,
     type: "number",
     span: true,
@@ -75,15 +77,18 @@ const WHERE_AND_WHEN: Field[] = [
 ];
 
 const ABOUT_YOU: Field[] = [
-  { name: "mood", label: "Mood", placeholder: "e.g. Tired but wants something fun" },
-  { name: "interests", label: "Interests", placeholder: "e.g. food, live music, walks", hint: "Separate with commas" },
-  { name: "constraints", label: "Constraints", placeholder: "e.g. vegetarian, avoid crowds", hint: "Separate with commas" },
+  { name: "mood", label: "Mood", placeholder: "Tired but wants something fun", span: true },
+  { name: "interests", label: "Interests", placeholder: "food, live music, walks", note: "Comma separated", span: true },
+  { name: "constraints", label: "Constraints", placeholder: "vegetarian, avoid crowds", note: "Comma separated", span: true },
 ];
+
+const MOODS = ["tired", "chill", "curious", "energetic", "romantic"];
 
 interface Props {
   values: FormValues;
   disabled: boolean;
   onChange(values: FormValues): void;
+  onPreview(values?: FormValues): void;
   onSubmit(): void;
 }
 
@@ -91,14 +96,32 @@ function sameValues(a: FormValues, b: FormValues): boolean {
   return (Object.keys(EMPTY_FORM) as (keyof FormValues)[]).every((key) => a[key] === b[key]);
 }
 
-export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props) {
+function skySwatch(values: FormValues): string {
+  const hour = values.start_time ? clockMinutes(values.start_time) / 60 : 10;
+  const { top, horizon } = skyScene({ hour, mood: moodOf(values.mood) });
+  return `linear-gradient(160deg, ${top}, ${horizon})`;
+}
+
+export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmit }: Props) {
   const hasText = Object.values(values).some((v) => v.trim() !== "");
 
+  const previewProps = (next: FormValues) => ({
+    onPointerEnter: () => onPreview(next),
+    onPointerLeave: () => onPreview(undefined),
+    onFocus: () => onPreview(next),
+    onBlur: () => onPreview(undefined),
+  });
+
   const renderField = (field: Field) => (
-    <label key={field.name} className={field.span ? "col-span-2 block" : "block"}>
-      <span className="flex items-baseline justify-between text-sm font-medium text-ink">
-        <span>{field.label}</span>
-        {field.required && <span className="text-[11px] font-normal text-ink-soft">Required</span>}
+    <label key={field.name} className={`field-cell ${field.span ? "col-span-2" : ""}`}>
+      <span className="field-label flex items-baseline justify-between gap-2">
+        <span className="whitespace-nowrap">
+          {field.label}
+          {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-sun align-middle" />}
+        </span>
+        {field.note && (
+          <span className="truncate font-normal normal-case tracking-normal text-muted/70">{field.note}</span>
+        )}
       </span>
       <input
         name={field.name}
@@ -108,30 +131,30 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
         min={field.type === "number" ? 0 : undefined}
         placeholder={field.placeholder}
         onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-[0.94rem] text-ink placeholder:text-ink-soft/45 transition-colors hover:border-ink/28 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-marigold/50 disabled:bg-haze/50"
+        className="mt-0.5 w-full bg-transparent text-[0.97rem] text-ink placeholder:text-muted/40 focus:outline-none"
       />
-      {field.hint && <span className="mt-1 block text-xs text-ink-soft">{field.hint}</span>}
     </label>
   );
 
   return (
     <form
-      className="rounded-2xl border border-ink/10 bg-paper p-5 shadow-[0_10px_34px_rgb(26_40_54/0.06)] sm:p-6"
+      data-section="Plan"
+      className="glass p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-soft">Start from an example</p>
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Start from an example</p>
         {hasText && (
           <button
             type="button"
             disabled={disabled}
             onClick={() => onChange(EMPTY_FORM)}
-            className="text-xs font-medium text-ink-soft underline decoration-ink/25 underline-offset-2 transition-colors hover:text-ink disabled:opacity-40"
+            className="rounded-full px-2 py-0.5 text-xs font-medium text-muted transition-colors hover:bg-white/60 hover:text-ink disabled:opacity-40"
           >
-            Clear form
+            Clear
           </button>
         )}
       </div>
@@ -146,43 +169,78 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
               disabled={disabled}
               aria-pressed={active}
               onClick={() => onChange(presetValues)}
-              className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors disabled:opacity-50 ${
+              {...previewProps(presetValues)}
+              className={`flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-xs font-medium transition-[color,background-color,box-shadow,transform] active:scale-[0.96] disabled:opacity-50 ${
                 active
-                  ? "border-marigold bg-amber-wash text-ink shadow-2xs"
-                  : "border-ink/10 bg-haze/80 text-ink-soft hover:border-marigold/60 hover:bg-amber-wash/70 hover:text-ink"
+                  ? "bg-white text-ink shadow-[0_0_0_2px_var(--color-sun),0_4px_12px_-4px_rgb(60_40_110/0.3)]"
+                  : "bg-white/40 text-ink-2 hover:bg-white/75 hover:text-ink"
               }`}
             >
+              <span
+                aria-hidden
+                className="size-5 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.8)]"
+                style={{ background: skySwatch(presetValues) }}
+              />
               {preset.label}
             </button>
           );
         })}
       </div>
 
-      <fieldset disabled={disabled} className="mt-5 border-t border-ink/8 pt-5">
-        <legend className="font-display text-sm font-semibold tracking-tight text-ink">Where and when</legend>
-        <div className="mt-2.5 grid grid-cols-2 gap-3">{WHERE_AND_WHEN.map(renderField)}</div>
+      <fieldset disabled={disabled} className="mt-5">
+        <legend className="flex w-full items-center justify-between font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+          Where and when
+          <span className="flex items-center gap-1 normal-case tracking-normal">
+            <span aria-hidden className="size-1.5 rounded-full bg-sun" />
+            required
+          </span>
+        </legend>
+        <div className="field-group mt-2 grid-cols-2">{WHERE_AND_WHEN.map(renderField)}</div>
       </fieldset>
 
-      <fieldset disabled={disabled} className="mt-5 border-t border-ink/8 pt-5">
-        <legend className="font-display text-sm font-semibold tracking-tight text-ink">About you</legend>
-        <div className="mt-2.5 space-y-3">{ABOUT_YOU.map(renderField)}</div>
+      <fieldset disabled={disabled} className="mt-5">
+        <legend className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">About you</legend>
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Quick moods">
+          {MOODS.map((mood) => {
+            const next = { ...values, mood };
+            const active = values.mood.trim().toLowerCase() === mood;
+            return (
+              <button
+                key={mood}
+                type="button"
+                aria-pressed={active}
+                onClick={() => onChange(next)}
+                {...previewProps(next)}
+                className={`rounded-full px-3 py-1 text-xs font-medium transition-[color,background-color,transform] active:scale-[0.94] ${
+                  active ? "bg-ink text-white" : "bg-white/40 text-ink-2 hover:bg-white/75 hover:text-ink"
+                }`}
+              >
+                {mood}
+              </button>
+            );
+          })}
+        </div>
+        <div className="field-group mt-2.5 grid-cols-2">{ABOUT_YOU.map(renderField)}</div>
       </fieldset>
 
       <button
         type="submit"
         disabled={disabled}
-        className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3 font-display text-base font-semibold text-white shadow-[0_6px_18px_rgb(26_40_54/0.2)] transition-all hover:bg-ink/90 active:scale-[0.99] disabled:opacity-60"
+        className="submit-sheen mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3.5 font-display text-base font-semibold text-white shadow-[0_10px_24px_-10px_rgb(29_26_51/0.7)] transition-[background-color,transform,box-shadow] hover:shadow-[0_14px_30px_-10px_rgb(29_26_51/0.8)] active:scale-[0.97] disabled:opacity-60"
       >
         {disabled ? (
           <>
-            <span
-              aria-hidden
-              className="size-4 rounded-full border-2 border-marigold border-t-transparent motion-safe:animate-spin"
-            />
+            <span aria-hidden className="relative grid size-4 place-items-center">
+              <span className="animate-ripple absolute inset-0 rounded-full bg-sun/60" />
+              <span className="size-3 rounded-full bg-sun" />
+            </span>
             Planning your Saturday…
           </>
         ) : (
-          "Plan my Saturday"
+          <>
+            <span aria-hidden className="size-3 rounded-full bg-sun shadow-[0_0_12px_2px_rgb(240_176_44/0.7)]" />
+            Plan my Saturday
+          </>
         )}
       </button>
       <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
