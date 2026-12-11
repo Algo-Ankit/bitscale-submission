@@ -108,7 +108,7 @@ export function Planner() {
     } catch {
       setEvents((previous) => [
         ...previous,
-        { type: "error", message: "Lost the connection to the planner. Check your network and try again." },
+        { type: "error", message: "The planner stopped before it finished. Please try again." },
       ]);
     } finally {
       setRunning(false);
