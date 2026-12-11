@@ -24,7 +24,7 @@ async function runCase(evalCase: EvalCase): Promise<Result> {
   return { evalCase, grades: gradeRun(evalCase, events), seconds: Math.round((Date.now() - started) / 1000) };
 }
 
-const hitQuota = (result: Result) => result.grades.some((g) => g.detail.includes("quota"));
+const hitQuota = (result: Result) => result.grades.some((g) => g.detail.includes("planner is busy"));
 const passed = (result: Result) => result.grades.every((g) => g.pass);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 

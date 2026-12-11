@@ -23,12 +23,12 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
 
   return (
     <section
-      className="animate-fade-up rounded-2xl border border-ink/10 bg-paper p-5 shadow-[0_6px_24px_rgb(26_40_54/0.05)] sm:p-6"
+      className="glass animate-rise p-5 sm:p-6"
       aria-label="Adjust this plan"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h3 className="font-display text-base font-semibold tracking-tight">Adjust this plan</h3>
-        <p className="text-xs text-ink-soft">Re-runs the planner with your tweaks</p>
+        <p className="text-xs text-muted">Re-runs the planner with your tweaks</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
         {suggestions(result).map(({ label, request }) => (
@@ -36,7 +36,7 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
             key={label}
             type="button"
             onClick={() => onRefine(request)}
-            className="rounded-full border border-ink/12 bg-haze/70 px-3.5 py-1.5 text-sm font-medium text-ink transition-colors hover:border-marigold/70 hover:bg-amber-wash"
+            className="rounded-full border border-ink/12 bg-white/35 px-3.5 py-1.5 text-sm font-medium text-ink transition-[background-color,border-color,transform] hover:border-sun/70 hover:bg-white/50 active:scale-[0.97]"
           >
             {label}
           </button>
@@ -57,11 +57,11 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
           onChange={(event) => setText(event.target.value)}
           placeholder="Or say what to change, e.g. start after lunch or add a bookstore"
           aria-label="What to change"
-          className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white px-3.5 py-2 text-sm placeholder:text-ink-soft/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-marigold/50"
+          className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white/70 px-3.5 py-2 text-sm placeholder:text-muted/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
         />
         <button
           type="submit"
-          className="shrink-0 rounded-full bg-ink px-5 py-2 font-display text-sm font-semibold text-white transition-all hover:bg-ink/90 active:scale-[0.99]"
+          className="shrink-0 rounded-full bg-ink px-5 py-2 font-display text-sm font-semibold text-white transition-all hover:bg-ink/90 active:scale-[0.97]"
         >
           Replan
         </button>

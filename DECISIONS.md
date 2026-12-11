@@ -50,7 +50,7 @@ OSM has no prices or crowd data, so the model estimates cost and crowding and sa
 | Unknown / ambiguous city | geocoder returns candidates or a clear error; the agent asks or stops |
 | No matching places / OSM down | search returns an empty list with a note; the agent builds a clearly labelled fallback plan of generic ideas |
 | Invalid plan | `submit_plan` returns issues; the model revises (max 2 rejections, then the plan ships with visible warnings) |
-| Model overloaded (503) or rate-limited (429) | SDK retries up to 4 attempts with exponential backoff |
+| Model overloaded (503) or rate-limited (429) | SDK retries up to 4 attempts with exponential backoff; if it still fails the user sees "The planner is busy right now. Try again in a minute." (see 027) |
 | LLM error / missing key / runaway loop | a single `error` event with a human-readable message; loop capped at 12 steps |
 | Model calls an unknown tool or sends bad arguments | the error goes back to the model as the tool result and it retries |
 
@@ -268,7 +268,108 @@ To prevent zigzagging routes, repetitive café picks, and unrealistic travel gap
 - **DBSCAN clustering + multi-objective scoring + exact TSP (`src/lib/intelligence/cluster-places.ts`):** `rank_neighborhoods` clusters all discovered venues via DBSCAN (`epsKm = 1.8`, `minPts = 2`, singleton fallback), scores pockets on interest/query coverage, OSM prominence, spatial compactness, constraint alignment, and rain suitability, orders up to 6 stops per pocket via exact shortest Hamiltonian path (TSP) to eliminate backtracking, and extracts rejected venue names from refinement/replacement clarifications (`excludeNames`) so repeat runs surface fresh pockets.
 - **Saturday traffic & multimodal routing (`src/lib/intelligence/traffic.ts`, `src/lib/data/route.ts`):** `walkingRoute` fetches OSRM foot + car legs in parallel (`Leg.driveMinutes` with urban fallback); `estimateRideTraffic` applies Saturday time-of-day multipliers (light `<10:30` / `>=21:30`, moderate `10:30–16:30`, heavy `16:30–21:30`) plus rain penalties (`>=60%`). Both `validatePlan` travel gaps and `PlanView` hop cards use these estimates, and when `GOOGLE_MAPS_API_KEY` is configured on the server, `rank_neighborhoods` automatically enriches top-cluster hops with live `duration_in_traffic` via Google Directions while remaining 100% keyless by default.
 
-## 027 — Door-to-door time, local transport modes, and planning from the user's own spot
+## 027 — Most important city wins, and provider errors never reach the user raw
+A live run of the "Tiny budget in Paris" preset resolved `find_city("Paris")` to Paris, Tennessee, and a Gemini 503 showed its raw JSON body in the error box.
+- **City ranking:** candidates were sorted by place size alone, so several same-sized "Paris" cities were ordered by whichever geocoder answered first. `findCities` now sorts by size, then by Nominatim's `importance` score (Photon has none and counts as 0, keeping its own order). The preset also says `Paris, France`.
+- **Error mapping:** `run-agent` builds the error event with `plannerFailureMessage` (`src/lib/errors.ts`): status 429 or 503 gives "The planner is busy right now. Try again in a minute."; anything else gives "The AI planner failed. Please try again." The Gemini-specific 429 rewrite in `gemini.ts` is gone, since one place now owns the wording. The evals runner detects the busy message to wait out a rate limit.
+- **No extra retry:** the SDK already retries 429/503 four times with backoff (004), so a second retry loop in the agent would only add latency inside Vercel's 60 s limit.
+## 028 — "Arc of the day" visual language and motion
+Owner asked for a livelier, more animated frontend in the spirit of their Niyam revamp, reviewed through a
+"Steve Jobs" design critique (a subagent brief). Niyam's lesson was one strong metaphor, one accent and
+motion that shows cause and effect, not its travel theme, so this app gets its own idea: the sun's path
+across one Saturday.
+- **One accent.** Tokens are paper, ink and a single sun yellow, with green, red and rain blue used only
+  for status. The old cream, sand and amber washes, the rainbow budget segments, the Tailwind sky blues
+  and the red map pins are gone. Pins are ink and turn sun on hover; the budget bar is ink shades over a
+  sun-tinted "unspent" track.
+- **The day arc** (`components/day-arc.tsx`) is the only illustration: a sun rises in the hero, rests on
+  the horizon in the empty state, and climbs one notch per finished tool call in the live agent trace,
+  which replaces both the spinner and the grey skeleton. The plan header's sky tint follows the first
+  stop's hour (morning, midday, golden hour, evening).
+- **Type.** Bricolage Grotesque and Figtree stay; Geist Mono is added for every time, cost, duration,
+  tool name and small label, so numbers line up.
+- **Motion** is CSS only (no animation library): headline words rise in a stagger, steps and results
+  land, done ticks stamp on, the timeline rail draws down stop by stop with each time chip stamping as
+  it arrives, the budget bars fill, spend and duration count up, map pins drop in and the route draws.
+  Everything uses transform or opacity (the route uses a dash offset), and `prefers-reduced-motion`
+  turns every animation and transition off so elements rest in their final state.
+- The "How it works" brochure cards and the hero pill were removed; the empty state is the arc and one
+  line.
+
+## 029 — "Sixth day" logo, live sky background and frosted glass
+Owner found 028 too plain and asked to rebuild the frontend piece by piece, starting with a logo and a
+background to sit glass tiles on. Three logo concepts were shown on a preview page; the owner chose
+"Sixth day": seven dots for the week rising in an arc, the sixth a glowing sun, over a horizon line.
+- `components/logo.tsx` draws the mark (dots pop in, the sun's halo breathes); `app/icon.svg` is the
+  same mark as the favicon and replaces the default `favicon.ico`.
+- The background is the sky of the Saturday being planned, not decoration. `lib/sky.ts` (pure, tested)
+  turns an hour, a mood and the forecast into sky colours, a sun position, cloud cover, rain and stars;
+  `components/sky.tsx` renders it fixed behind the page and eases every change.
+  - Form: the start time sets the hour of the sky; the hours you have lay half-hour beads along the
+    sun's arc; the mood text tints it (tired/calm warm, curious/energetic bright, a date rose).
+  - Hovering or focusing an example previews that example's sky before it is chosen.
+  - While the agent works the sun travels across your window and the beads light up as tools finish.
+  - Once a plan arrives the sky uses that city's real sunrise, sunset and hourly forecast, marks each
+    stop on the arc, and follows the stop nearest the middle of the screen as you scroll.
+  The first version (pastel drifting blobs) was dropped as generic; the owner wanted a background that
+  reacts to what is going on in the foreground.
+- Every card is frosted glass (`.glass`: 28px squircle corners, backdrop blur and saturation, white
+  edge highlight, soft lavender shadow); the header is a floating `.glass-pill`, as is the footer.
+- Ink shifts to a deep violet (`#1d1a33`) to sit with the logo and background.
+
+## 030 — Floating section tabs
+Once a plan exists the floating nav pill gains Plan / Itinerary / Map / Budget tabs with a white
+selector that springs between them.
+- Sections opt in with a `data-section` label; `SectionTabs` reads them from the page, so the tabs
+  appear only when there are at least two and follow whatever the planner renders. The rule for which
+  tab is active (last section past a line 35% down the screen, the last one at the bottom of the page)
+  is `lib/sections.ts`, tested.
+- The budget breakdown moved to the end of the itinerary card so the tab order matches page order;
+  the spend summary still sits under the headline.
+- On phones the wordmark and project links give way to the tabs, and the strip keeps the active tab
+  centred.
+
+## 031 — Itinerary as a sun path
+The itinerary reads as the sun's path through the day instead of a plain timeline.
+- A spine runs down the left and fills with warm light as you scroll; each stop's number sits in a
+  small sun coloured by that hour's light from `skyScene` (the same model as the background, with the
+  real forecast), and stays beside its card while you read it.
+- Each stop is its own frosted card: start time large, end and length (`formatSpan`, tested) beside
+  it, cost as an ink pill, and the item costs and "Not for me, swap it" at the foot. Swap shows on
+  hover on desktop and always on touch.
+- Walks between stops are a moving dotted trail with walk time, ride time and traffic.
+- Cards rise and the spine fills with CSS scroll-driven animations (`animation-timeline: view()`),
+  so no scroll JavaScript; browsers without them get a one-off rise and draw. Reduced motion turns
+  both off.
+- The card uses `overflow: clip`, not `hidden`, so the sticky stop numbers work.
+
+## 032 — Live planning view
+While the agent works, the trace card becomes a live view instead of a growing list: a large line
+saying what it is doing now ("Looking for bookshop", "Reading Saturday's forecast, hour by hour")
+with animated dots, a running timer, a shimmering progress bar, and chips that pop in for each
+finding (city, forecast, places found). The step list sits underneath on a connected line with
+filled status dots. When the run ends it folds back into the collapsed "How I planned this" log.
+
+## 033 — Form as grouped cells
+The preferences form follows iOS grouped lists: each group is one frosted panel of cells split by
+hairlines, the label small and uppercase inside each cell. A focused cell turns white with a sun
+ring and a sun-coloured label (the global focus outline is turned off for inputs inside cells, since
+the cell shows focus). Required fields carry a small sun dot, keyed once beside "Where and when".
+- Mood chips (tired, chill, curious, energetic, romantic) fill the mood in one tap and, like the
+  examples, preview their sky on hover or focus.
+- Each example chip shows a small swatch of its own sky from `skyScene`.
+- The submit button carries a glowing sun and a light sweep on hover.
+
+## 034 — Warm map with sun pins
+The map joins the sky look. Esri Topo stays the base (decision 025); a CSS filter warms the tiles
+and a soft vignette sits between tiles and overlays.
+- Pins are the itinerary's numbered suns: `MapStop` carries the stop's light from `lightAt`, the
+  same helper the stop cards use, so a stop's colour matches in both places.
+- The route is a sun-coral line that draws in, then a faint white dash flows along it to show the
+  walking direction.
+- Zoom controls and popups are frosted glass; popups spring open.
+
+## 029 — Door-to-door time, local transport modes, and planning from the user's own spot
 Owner's request: "2 hours" must include getting there, travel should show walk / auto / bike taxi /
 cab like Google Maps, and plans must start where the user actually is (Sector 57, Le Marais,
 Shibuya), not the city centre. Live bug: "a stroll and a cafe" in Gurgaon paired Roots Cafe, which

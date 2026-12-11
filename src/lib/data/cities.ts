@@ -11,6 +11,7 @@ export interface City {
 
 interface Candidate extends City {
   size: number;
+  importance: number;
 }
 
 type CitySource = (query: string, fetchFn: typeof fetch) => Promise<Candidate[]>;
@@ -33,7 +34,7 @@ export async function findCities(query: string, fetchFn: typeof fetch = fetch): 
     }
   }
   if (!answered) throw failure;
-  return distinctPlaces(candidates.sort((a, b) => b.size - a.size))
+  return distinctPlaces(candidates.sort((a, b) => b.size - a.size || b.importance - a.importance))
     .slice(0, MAX_CITIES)
     .map(({ name, label, lat, lon, country_code }) => ({ name, label, lat, lon, ...(country_code && { country_code }) }));
 }
@@ -58,6 +59,7 @@ const nominatim: CitySource = async (query, fetchFn) => {
     lon: Number(r.lon),
     size: sizeOf(r.addresstype),
     country_code: r.address?.country_code,
+    importance: r.importance ?? 0,
   }));
 };
 
@@ -71,6 +73,7 @@ const photon: CitySource = async (query, fetchFn) => {
     lon: geometry.coordinates[0],
     size: sizeOf(p.osm_value),
     country_code: p.countrycode?.toLowerCase(),
+    importance: 0,
   }));
 };
 
@@ -79,6 +82,7 @@ interface NominatimResult {
   display_name: string;
   addresstype: string;
   address?: { country_code?: string };
+  importance?: number;
   lat: string;
   lon: string;
 }

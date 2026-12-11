@@ -19,7 +19,7 @@ export const PRESETS: { label: string; preferences: Preferences }[] = [
   {
     label: "Tiny budget in Paris",
     preferences: {
-      city: "Paris",
+      city: "Paris, France",
       budget: 15,
       available_time: "5 hours",
       mood: "curious and restless",
