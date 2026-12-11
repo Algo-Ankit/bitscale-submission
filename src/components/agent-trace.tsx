@@ -4,6 +4,7 @@ const STEP_LABELS: Record<string, (args: Record<string, unknown>) => string> = {
   find_city: (args) => `Find ${args.city}`,
   get_weather: () => "Check Saturday's forecast",
   search_places: (args) => `Search for “${args.query}”`,
+  rank_neighborhoods: () => "Cluster venues & check Saturday traffic",
   submit_plan: () => "Check budget, time and travel",
   ask_user: () => "Ask you a question",
 };

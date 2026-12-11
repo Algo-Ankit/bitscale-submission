@@ -3,10 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import { type Leg, type Route, walkingRoute } from "@/lib/data/route";
+import type { Weather } from "@/lib/data/weather";
 import type { Place, Plan, PlanCheck } from "@/lib/domain";
-import { clockMinutes } from "@/lib/time";
-import { type StopForecast, stopForecast } from "@/lib/weather-advice";
-import { type MapStop, RouteMap, walkText } from "./route-map";
+import { estimateRideTraffic, type TrafficLevel } from "@/lib/intelligence/traffic";
+import { clockMinutes, formatClock } from "@/lib/time";
+import { hoursDuring, type StopForecast, stopForecast } from "@/lib/weather-advice";
+import { type MapStop, RouteMap } from "./route-map";
 
 type PlanStop = Plan["stops"][number];
 
@@ -142,7 +144,14 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
         <ol>
           {plan.stops.map((stop, i) => (
             <li key={`${i}-${stop.start}-${stop.title}`}>
-              {i > 0 && <Hop previous={plan.stops[i - 1]} next={stop} leg={legBetween(plan.stops[i - 1], stop)} />}
+              {i > 0 && (
+                <Hop
+                  previous={plan.stops[i - 1]}
+                  next={stop}
+                  leg={legBetween(plan.stops[i - 1], stop)}
+                  weather={weather}
+                />
+              )}
               <Stop
                 number={i + 1}
                 stop={stop}
@@ -644,19 +653,69 @@ function NotForMe({ onSubmit }: { onSubmit(reason: string): void }) {
   );
 }
 
-function Hop({ previous, next, leg }: { previous: PlanStop; next: PlanStop; leg?: Leg }) {
+const TRAFFIC_STYLE: Record<TrafficLevel, string> = {
+  light: "border-park/25 bg-park/8 text-park",
+  moderate: "border-marigold/45 bg-amber-wash text-ink",
+  heavy: "border-brick/25 bg-brick/8 text-brick",
+};
+
+function Hop({
+  previous,
+  next,
+  leg,
+  weather,
+}: {
+  previous: PlanStop;
+  next: PlanStop;
+  leg?: Leg;
+  weather?: Weather;
+}) {
   const gap = clockMinutes(next.start) - clockMinutes(previous.end);
-  const walk =
+  const rainChancePct = (() => {
+    if (!weather) return undefined;
+    const windowEnd = gap > 0 ? next.start : formatClock(clockMinutes(previous.end) + 1);
+    const during = hoursDuring(weather.hours, previous.end, windowEnd);
+    return during.length > 0 ? Math.max(...during.map((hour) => hour.rain_chance_pct)) : undefined;
+  })();
+
+  const ride =
     leg && leg.km > 0
-      ? ` · ${walkText(leg)}${leg.minutes > gap ? ", or take a ride to arrive on time" : ""}`
-      : "";
+      ? estimateRideTraffic({
+          km: leg.km,
+          baseDriveMinutes: leg.driveMinutes,
+          departAt: previous.end,
+          rainChancePct,
+        })
+      : undefined;
+
+  const easyWalk = Boolean(leg && leg.km > 0 && leg.minutes <= gap && leg.km <= 1.2);
+  const needsRide = Boolean(leg && leg.km > 0 && leg.minutes > gap);
+
   return (
     <div className={TIMELINE_GRID}>
       <span aria-hidden />
-      <p className="border-l-2 border-dashed border-ink/20 py-3 pl-5 text-xs font-medium text-ink-soft">
-        Travel {previous.end}–{next.start}
-        {walk}
-      </p>
+      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 border-l-2 border-dashed border-ink/20 py-3 pl-5 text-xs font-medium text-ink-soft">
+        <span className="tabular-nums">
+          Travel {previous.end}–{next.start}
+        </span>
+        {leg && leg.km > 0 && ride && (
+          <>
+            <span aria-hidden>·</span>
+            <span className={easyWalk ? "font-semibold text-ink tabular-nums" : "tabular-nums"}>
+              {leg.minutes} min walk ({leg.km} km)
+            </span>
+            <span aria-hidden>·</span>
+            <span className={needsRide ? "font-semibold text-ink tabular-nums" : "tabular-nums"}>
+              {needsRide ? `take a ~${ride.minutes} min ride to arrive on time` : `~${ride.minutes} min ride`}
+            </span>
+            <span
+              className={`inline-block rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight ${TRAFFIC_STYLE[ride.level]}`}
+            >
+              {ride.label}
+            </span>
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -313,4 +313,23 @@ describe("runAgent", () => {
     expect(events.at(-1)).toMatchObject({ type: "plan" });
     expect(seenUrls[0]).toContain("nominatim.openstreetmap.org");
   });
+
+  it("clusters discovered venues and checks Saturday traffic via rank_neighborhoods", async () => {
+    const { client, inputs } = scriptedLlm(
+      ...researchCalls,
+      [{ name: "rank_neighborhoods", args: { depart_at: "10:00" } }],
+      [{ name: "submit_plan", args: planAt("W1", 0) }],
+    );
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+
+    expect(events).toContainEqual({
+      type: "tool_result",
+      name: "rank_neighborhoods",
+      ok: true,
+      summary: "Ranked 1 neighborhood pocket (top: Cubbon Park, 0 km route)",
+    });
+    expect(JSON.stringify(inputs[3])).toContain("Cubbon Park");
+    expect(events.at(-1)).toMatchObject({ type: "plan" });
+  });
 });

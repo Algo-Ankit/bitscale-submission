@@ -1,6 +1,8 @@
 import type { Issue, Place, Plan, PlanCheck } from "./domain";
 import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
+import { rainChanceAt } from "./intelligence/cluster-places";
+import { estimateRideTraffic } from "./intelligence/traffic";
 import { clockMinutes, formatClock } from "./time";
 import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
 
@@ -218,7 +220,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
   });
 }
 
-function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [] }: Rules): Issue[] {
+function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [], weather = [] }: Rules): Issue[] {
   const walkable = LOW_ENERGY_MOOD.test(mood) || WALK_INTEREST.test(interests.join(" "));
   const maxHopKm = walkable ? WALKABLE_MAX_HOP_KM : DEFAULT_MAX_HOP_KM;
   return stops.slice(1).flatMap((stop, i) => {
@@ -235,14 +237,20 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [] 
         },
       ];
     }
-    const needed = roundUpToClockStep(TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM);
+    const rainAtDeparture = rainChanceAt(weather, previous.end);
+    const ride = estimateRideTraffic({ km, departAt: previous.end, rainChancePct: rainAtDeparture });
+    const walkMin = Math.ceil(km * 12);
+    const trafficMin = (km <= 0.8 ? walkMin : Math.min(walkMin, ride.minutes)) + 5;
+    const baseline = TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM;
+    const needed = roundUpToClockStep(Math.max(baseline, trafficMin));
     const gap = clockMinutes(stop.start) - clockMinutes(previous.end);
     if (gap >= needed) return [];
     const earliest = formatClock(clockMinutes(previous.end) + needed);
+    const trafficNote = trafficMin > baseline ? `, ${ride.label.toLowerCase()}` : "";
     return [
       {
         severity: "error",
-        message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km). Allow ${needed} min: start "${stop.title}" at ${earliest} or later.`,
+        message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km${trafficNote}). Allow ${needed} min: start "${stop.title}" at ${earliest} or later.`,
       },
     ];
   });

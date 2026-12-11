@@ -1,9 +1,11 @@
 import { z } from "zod";
 import { findCities } from "../data/cities";
 import { searchPlaces } from "../data/places";
+import { fetchGoogleDirectionsLegs } from "../data/route";
 import { saturdayWeather, type Weather } from "../data/weather";
 import { type Place, type PlanRequest, planSchema } from "../domain";
 import { errorMessage } from "../errors";
+import { clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
 import { moodForStopCount, validatePlan } from "../validate-plan";
 import { weatherAdvice } from "../weather-advice";
 import type { AgentEvent } from "./events";
@@ -14,6 +16,7 @@ export interface AgentContext {
   availableMinutes: number;
   saturday: string;
   places: Map<string, Place>;
+  placeQueries?: Map<string, Set<string>>;
   rejections: number;
   weather?: Weather;
   fetchFn: typeof fetch;
@@ -105,8 +108,65 @@ const searchPlacesTool = defineTool(
   }),
   async ({ query, lat, lon, radius_km }, ctx) => {
     const places = await searchPlaces({ query, near: { lat, lon }, radiusKm: radius_km }, ctx.fetchFn);
-    for (const place of places) ctx.places.set(place.id, place);
+    ctx.placeQueries ??= new Map();
+    const normalizedQuery = query.trim().toLowerCase();
+    for (const place of places) {
+      ctx.places.set(place.id, place);
+      const queries = ctx.placeQueries.get(place.id) ?? new Set<string>();
+      queries.add(normalizedQuery);
+      ctx.placeQueries.set(place.id, queries);
+    }
     return { output: { places }, ok: true, summary: `${places.length} places for "${query}"` };
+  },
+);
+
+const rankNeighborhoods = defineTool(
+  "rank_neighborhoods",
+  "Cluster discovered places into walkable neighborhood pockets (DBSCAN), score by interest coverage, venue prominence, compactness, constraints and weather, find the shortest non-backtracking stop order (TSP), and estimate Saturday walking vs traffic-adjusted ride times.",
+  z.object({
+    depart_at: z
+      .string()
+      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+      .optional()
+      .describe("Planned start time HH:MM for Saturday traffic estimation, e.g. '10:00'"),
+  }),
+  async ({ depart_at }, ctx) => {
+    const departAt = depart_at ?? ctx.request.preferences.start_time ?? "11:00";
+    const clusters = clusterPlaces({
+      places: ctx.places.values(),
+      placeQueries: ctx.placeQueries ?? new Map(),
+      constraints: ctx.request.preferences.constraints,
+      weather: ctx.weather?.hours,
+      departAt,
+      excludeNames: extractExcludedNames(ctx.request.clarifications),
+    });
+
+    const apiKey = process.env.GOOGLE_MAPS_API_KEY;
+    const top = clusters[0];
+    if (apiKey && top && top.recommended_order.length >= 2) {
+      const stops = top.recommended_order
+        .map((s) => ctx.places.get(s.id))
+        .filter((p): p is Place => Boolean(p));
+      const departUnix = Math.floor(Date.parse(`${ctx.saturday}T${departAt}:00Z`) / 1000);
+      const liveLegs = Number.isFinite(departUnix)
+        ? await fetchGoogleDirectionsLegs(stops, Math.max(departUnix, Math.floor(Date.now() / 1000) + 60), apiKey, ctx.fetchFn)
+        : null;
+      if (liveLegs && liveLegs.length === top.hops.length) {
+        top.hops = top.hops.map((hop, i) => {
+          const live = liveLegs[i];
+          const ratio = live.trafficMinutes / Math.max(1, live.durationMinutes);
+          const traffic = ratio >= 1.35 ? "heavy" : ratio >= 1.15 ? "moderate" : "light";
+          const traffic_label = traffic === "heavy" ? "Heavy traffic (live)" : traffic === "moderate" ? "Moderate traffic (live)" : "Light traffic (live)";
+          return { ...hop, km: live.km || hop.km, ride_minutes: Math.max(5, live.trafficMinutes + 4), traffic, traffic_label };
+        });
+      }
+    }
+
+    const summary =
+      clusters.length === 0
+        ? "No places to cluster yet"
+        : `Ranked ${clusters.length} neighborhood pocket${clusters.length === 1 ? "" : "s"} (top: ${clusters[0].label}, ${clusters[0].total_route_km} km route)`;
+    return { output: { depart_at: departAt, clusters }, ok: clusters.length > 0, summary };
   },
 );
 
@@ -145,7 +205,7 @@ const submitPlan = defineTool(
   },
 );
 
-const tools = [findCity, getWeather, searchPlacesTool, submitPlan, askUser];
+const tools = [findCity, getWeather, searchPlacesTool, rankNeighborhoods, submitPlan, askUser];
 
 export const toolSpecs: ToolSpec[] = tools.map((tool) => tool.spec);
 

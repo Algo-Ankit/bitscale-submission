@@ -426,4 +426,25 @@ describe("validatePlan", () => {
     ]);
     expect(energeticAllowed.issues).toEqual([]);
   });
+
+  it("increases required travel allowance during Saturday peak evening traffic and rain", () => {
+    const midtown: Place = { ...cafeNearby, id: "osm:node/22", name: "Evening Cafe", lat: cubbonPark.lat + 0.0216, lon: cubbonPark.lon };
+    const map = new Map([...places, [midtown.id, midtown]]);
+    const rainyEvening = [{ time: "18:00", conditions: "rain", temp_c: 20, rain_chance_pct: 80 }];
+
+    const squeezed = validatePlan(
+      plan([
+        { title: "Gallery", place_id: cafeNearby.id, start: "17:00", end: "18:00" },
+        { title: "Dinner", place_id: midtown.id, start: "18:20", end: "19:00" },
+      ]),
+      { ...rules, availableMinutes: 120, places: map, weather: rainyEvening },
+    );
+
+    expect(squeezed.issues).toEqual([
+      {
+        severity: "error",
+        message: 'Only 20 min to get from "Gallery" to "Dinner" (3.0 km, heavy traffic (rain)). Allow 25 min: start "Dinner" at 18:25 or later.',
+      },
+    ]);
+  });
 });
