@@ -349,3 +349,13 @@ saying what it is doing now ("Looking for bookshop", "Reading Saturday's forecas
 with animated dots, a running timer, a shimmering progress bar, and chips that pop in for each
 finding (city, forecast, places found). The step list sits underneath on a connected line with
 filled status dots. When the run ends it folds back into the collapsed "How I planned this" log.
+
+## 033 — Form as grouped cells
+The preferences form follows iOS grouped lists: each group is one frosted panel of cells split by
+hairlines, the label small and uppercase inside each cell. A focused cell turns white with a sun
+ring and a sun-coloured label (the global focus outline is turned off for inputs inside cells, since
+the cell shows focus). Required fields carry a small sun dot, keyed once beside "Where and when".
+- Mood chips (tired, chill, curious, energetic, romantic) fill the mood in one tap and, like the
+  examples, preview their sky on hover or focus.
+- Each example chip shows a small swatch of its own sky from `skyScene`.
+- The submit button carries a glowing sun and a light sweep on hover.

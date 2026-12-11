@@ -457,6 +457,75 @@ body {
   }
 }
 
+.field-group {
+  display: grid;
+  gap: 1px;
+  overflow: clip;
+  border-radius: 20px;
+  corner-shape: squircle;
+  background: rgb(29 26 51 / 0.08);
+  box-shadow: 0 6px 18px -12px rgb(60 40 110 / 0.3);
+}
+
+.field-cell {
+  display: block;
+  padding: 0.6rem 0.9rem 0.65rem;
+  background: rgb(255 255 255 / 0.62);
+  cursor: text;
+  transition:
+    background-color 200ms ease,
+    box-shadow 200ms ease;
+}
+
+.field-cell:hover {
+  background: rgb(255 255 255 / 0.78);
+}
+
+.field-cell:focus-within {
+  background: #ffffff;
+  box-shadow: inset 0 0 0 2px rgb(240 176 44 / 0.75);
+}
+
+.field-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+  transition: color 200ms ease;
+}
+
+.field-cell input:focus-visible {
+  outline: none;
+}
+
+.field-cell:focus-within .field-label {
+  color: var(--color-sun-deep);
+}
+
+fieldset:disabled .field-cell {
+  background: rgb(255 255 255 / 0.35);
+  cursor: default;
+}
+
+.submit-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.submit-sheen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 30%, rgb(255 255 255 / 0.22) 50%, transparent 70%);
+  translate: -110% 0;
+  transition: translate 700ms var(--ease-out);
+}
+
+.submit-sheen:hover:not(:disabled)::after {
+  translate: 110% 0;
+}
+
 [data-section] {
   scroll-margin-top: 6rem;
 }
