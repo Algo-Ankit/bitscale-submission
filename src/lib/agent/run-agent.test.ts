@@ -341,4 +341,58 @@ describe("runAgent", () => {
     expect(JSON.stringify(inputs[3])).toContain("Cubbon Park");
     expect(events.at(-1)).toMatchObject({ type: "plan" });
   });
+  describe("start point", () => {
+    const askOnly = () => scriptedLlm([{ name: "ask_user", args: { questions: ["Anything else?"] } }]);
+
+    it("plans from the device location without a lookup and says so in the trace and request", async () => {
+      const { client, inputs } = askOnly();
+      const fromDevice = { ...request, preferences: { ...request.preferences, origin: { lat: 12.9719, lon: 77.6412 } } };
+
+      const events = await collect(runAgent(fromDevice, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+
+      expect(events.slice(0, 2)).toEqual([
+        { type: "tool_call", name: "locate_start", args: { origin: "current location" } },
+        { type: "tool_result", name: "locate_start", ok: true, summary: "Starting from your current location" },
+      ]);
+      expect(inputs[0]).toContain("Start point: your current location (lat 12.9719, lon 77.6412)");
+    });
+
+    it("finds a typed area inside the city", async () => {
+      const { client, inputs } = askOnly();
+      const { fetchFn } = fakeFetch([{ display_name: "Indiranagar, Bengaluru East, Bengaluru, Karnataka, India", lat: "12.9719", lon: "77.6412" }]);
+      const fromArea = { ...request, preferences: { ...request.preferences, area: "Indiranagar" } };
+
+      const events = await collect(runAgent(fromArea, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+
+      expect(events[1]).toEqual({
+        type: "tool_result",
+        name: "locate_start",
+        ok: true,
+        summary: "Starting from Indiranagar, Bengaluru East, Bengaluru",
+      });
+      expect(inputs[0]).toContain("Start point: Indiranagar, Bengaluru East, Bengaluru (lat 12.9719, lon 77.6412)");
+    });
+
+    it("falls back to the city centre when the area is unknown", async () => {
+      const { client, inputs } = askOnly();
+      const { fetchFn } = fakeFetch([], { features: [] });
+      const fromArea = { ...request, preferences: { ...request.preferences, area: "Nowhere Lane" } };
+
+      const events = await collect(runAgent(fromArea, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+
+      expect(events[1]).toMatchObject({ name: "locate_start", ok: false, summary: 'Couldn\'t find "Nowhere Lane" in Bangalore; planning around the city centre' });
+      expect(inputs[0]).not.toContain("Start point:");
+    });
+
+    it("returns the start point with the accepted plan", async () => {
+      const plan = planAt("W1", 0);
+      const afterShortTrip = { ...plan, stops: [{ ...plan.stops[0], start: "10:10" }] };
+      const { client } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: afterShortTrip }]);
+      const nearPark = { ...request, preferences: { ...request.preferences, origin: { lat: 12.9763, lon: 77.5929 } } };
+
+      const events = await collect(runAgent(nearPark, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+
+      expect(events.at(-1)).toMatchObject({ type: "plan", start: { label: "your current location", lat: 12.9763, lon: 77.5929 } });
+    });
+  });
 });

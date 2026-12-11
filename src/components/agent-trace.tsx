@@ -7,6 +7,7 @@ import { DayArc } from "./day-arc";
 type Args = Record<string, unknown>;
 
 const STEP_LABELS: Record<string, (args: Args) => string> = {
+  locate_start: (args) => (args.area ? `Find ${args.area}` : "Use your current location"),
   find_city: (args) => `Find ${args.city}`,
   get_weather: () => "Check Saturday's forecast",
   search_places: (args) => `Search for “${args.query}”`,
@@ -16,6 +17,7 @@ const STEP_LABELS: Record<string, (args: Args) => string> = {
 };
 
 const NOW_LABELS: Record<string, (args: Args) => string> = {
+  locate_start: (args) => (args.area ? `Finding ${args.area}` : "Finding where you are"),
   find_city: (args) => `Finding ${args.city} on the map`,
   get_weather: () => "Reading Saturday's forecast, hour by hour",
   search_places: (args) => `Looking for ${args.query}`,

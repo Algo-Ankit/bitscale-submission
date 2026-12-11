@@ -368,3 +368,31 @@ and a soft vignette sits between tiles and overlays.
 - The route is a sun-coral line that draws in, then a faint white dash flows along it to show the
   walking direction.
 - Zoom controls and popups are frosted glass; popups spring open.
+
+## 029 — Door-to-door time, local transport modes, and planning from the user's own spot
+Owner's request: "2 hours" must include getting there, travel should show walk / auto / bike taxi /
+cab like Google Maps, and plans must start where the user actually is (Sector 57, Le Marais,
+Shibuya), not the city centre. Live bug: "a stroll and a cafe" in Gurgaon paired Roots Cafe, which
+sits inside Leisure Valley Park, with a different park 10–15 km away.
+- **Start point resolved in code, not by the model:** preferences take an optional `area` text and
+  an optional `origin` ({lat, lon}) from the browser's "Use my location" (rounded to ~11 m, never
+  stored). Before the model runs, `locateStart` geocodes "area, city" (Nominatim, Photon fallback)
+  or reverse-geocodes the device point into "near Sector 57, Samaspur", and shows it in the trace
+  as `locate_start`. A deterministic step is cheaper and more reliable than asking flash-lite to
+  remember an extra tool. An unknown area falls back to the city centre with a visible note.
+  `Permissions-Policy` now allows `geolocation=(self)`.
+- **Door to door:** with a start point, `validatePlan` adds the trip to the first stop (same travel
+  allowance as between stops) to the plan's minutes, and a start time means "leave home at". The
+  return trip is not counted: people often go on elsewhere after.
+- **Transport modes:** `travelOptions` (pure, tested) turns one hop into walk, bike taxi, auto and
+  cab minutes from the Saturday traffic model (live Google traffic when configured). Autos only in
+  South Asia, bike taxis only where they are common, and no bike taxi when rain is likely; the
+  country code comes from the geocoders. The validator still budgets the cab (or the walk for
+  short hops), so plans stay feasible without a two-wheeler.
+- **Grounded co-location:** venues keep their OSM footprint (`bounds`). Big parks outrank pocket
+  parks in search, `rank_neighborhoods` marks a venue `inside` another (Roots inside Leisure Valley
+  Park), rewards that pair and pockets near the start point, and orders stops from the end nearest
+  the user. Root cause of the bug: OSM geocoders cap category matches, so a 6 km "park" search
+  never returned Leisure Valley Park at all; `search_places` now searches the closest 2 km first
+  and widens only when fewer than 3 venues come back. Verified live: Sector 29, "stroll, cafe",
+  2 hours → Leisure Valley Park then Roots (3-minute walk), including the walk from Sector 29.

@@ -5,7 +5,8 @@ import type { AgentEvent } from "@/lib/agent/events";
 import { type Leg, type Route, walkingRoute } from "@/lib/data/route";
 import type { Weather } from "@/lib/data/weather";
 import type { Place, Plan, PlanCheck } from "@/lib/domain";
-import { estimateRideTraffic, type TrafficLevel } from "@/lib/intelligence/traffic";
+import type { TrafficLevel } from "@/lib/intelligence/traffic";
+import { type TravelOption, travelOptions } from "@/lib/intelligence/travel-modes";
 import { skyScene } from "@/lib/sky";
 import { clockMinutes, formatClock, formatSpan } from "@/lib/time";
 import { hoursDuring, type StopForecast, stopForecast } from "@/lib/weather-advice";
@@ -50,7 +51,7 @@ function lightAt(start: string, weather?: Weather): string {
 }
 
 export function PlanView({ result, budget, city, onFeedback }: Props) {
-  const { plan, check, places, weather } = result;
+  const { plan, check, places, weather, start, country_code: countryCode } = result;
   const mapStops = useMemo(
     () =>
       plan.stops.flatMap((stop): MapStop[] =>
@@ -77,6 +78,22 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
       cancelled = true;
     };
   }, [mapStops, routeKey]);
+
+  const firstPlace = places[plan.stops[0].place_id ?? ""];
+  const startKey = start && firstPlace ? `${start.lat},${start.lon}>${firstPlace.id}` : "";
+  const [loadedStartLeg, setLoadedStartLeg] = useState<{ key: string; leg: Leg }>();
+  const startLeg = loadedStartLeg?.key === startKey ? loadedStartLeg.leg : undefined;
+
+  useEffect(() => {
+    if (!start || !firstPlace) return;
+    let cancelled = false;
+    walkingRoute([start, firstPlace]).then((found) => {
+      if (!cancelled && found.legs[0]) setLoadedStartLeg({ key: startKey, leg: found.legs[0] });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [start, firstPlace, startKey]);
 
   const legBetween = (previous: PlanStop, next: PlanStop) => {
     const i = mapStops.findIndex(({ stop }) => stop === previous);
@@ -168,6 +185,9 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
           <ol className="relative">
           {plan.stops.map((stop, i) => (
             <li key={`${i}-${stop.start}-${stop.title}`}>
+              {i === 0 && start && startLeg && (
+                <StartHop label={start.label} first={stop} leg={startLeg} weather={weather} countryCode={countryCode} />
+              )}
               {i > 0 && (
                 <Hop
                   index={i}
@@ -175,6 +195,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
                   next={stop}
                   leg={legBetween(plan.stops[i - 1], stop)}
                   weather={weather}
+                  countryCode={countryCode}
                 />
               )}
               <Stop
@@ -678,66 +699,139 @@ const TRAFFIC_STYLE: Record<TrafficLevel, string> = {
   heavy: "border-alert/25 bg-alert/8 text-alert",
 };
 
-function Hop({
-  index,
-  previous,
-  next,
-  leg,
-  weather,
-}: {
-  index: number;
-  previous: PlanStop;
-  next: PlanStop;
-  leg?: Leg;
-  weather?: Weather;
-}) {
-  const gap = clockMinutes(next.start) - clockMinutes(previous.end);
-  const rainChancePct = (() => {
-    if (!weather) return undefined;
-    const windowEnd = gap > 0 ? next.start : formatClock(clockMinutes(previous.end) + 1);
-    const during = hoursDuring(weather.hours, previous.end, windowEnd);
-    return during.length > 0 ? Math.max(...during.map((hour) => hour.rain_chance_pct)) : undefined;
-  })();
+const EASY_WALK_KM = 1.2;
 
-  const ride =
-    leg && leg.km > 0
-      ? estimateRideTraffic({
-          km: leg.km,
-          baseDriveMinutes: leg.driveMinutes,
-          departAt: previous.end,
-          rainChancePct,
-        })
-      : undefined;
+function maxRainChance(weather: Weather | undefined, from: string, to: string): number | undefined {
+  if (!weather) return undefined;
+  const windowEnd = clockMinutes(to) > clockMinutes(from) ? to : formatClock(clockMinutes(from) + 1);
+  const during = hoursDuring(weather.hours, from, windowEnd);
+  return during.length > 0 ? Math.max(...during.map((hour) => hour.rain_chance_pct)) : undefined;
+}
 
-  const easyWalk = Boolean(leg && leg.km > 0 && leg.minutes <= gap && leg.km <= 1.2);
-  const needsRide = Boolean(leg && leg.km > 0 && leg.minutes > gap);
+function suggestedOption(options: TravelOption[], km: number, gap?: number): TravelOption {
+  const walk = options[0];
+  if (km <= EASY_WALK_KM && (gap === undefined || walk.minutes <= gap)) return walk;
+  const rides = options.slice(1).sort((a, b) => a.minutes - b.minutes);
+  return rides.find((ride) => gap === undefined || ride.minutes <= gap) ?? rides[0];
+}
 
+function TravelPill({ index, children }: { index: number; children: ReactNode }) {
   return (
     <div className={PATH_GRID}>
       <span aria-hidden />
       <div className="animate-rise py-2.5" style={delayStyle(index * STOP_STAGGER_MS)}>
         <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-white/30 px-3 py-1.5 font-mono text-xs text-muted">
           <span aria-hidden className="trail" />
-          {leg && leg.km > 0 && ride ? (
-            <>
-              <span className={easyWalk ? "font-semibold text-ink tabular-nums" : "tabular-nums"}>
-                {leg.minutes} min walk · {leg.km} km
-              </span>
-              <span aria-hidden className="text-ink/25">/</span>
-              <span className={needsRide ? "font-semibold text-ink tabular-nums" : "tabular-nums"}>
-                {needsRide ? `ride ~${ride.minutes} min to make it` : `~${ride.minutes} min ride`}
-              </span>
-              <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight ${TRAFFIC_STYLE[ride.level]}`}>
-                {ride.label}
-              </span>
-            </>
-          ) : (
-            <span className="tabular-nums">
-              {previous.end} to {next.start}
-            </span>
-          )}
+          {children}
         </div>
       </div>
     </div>
+  );
+}
+
+function TravelModes({
+  leg,
+  departAt,
+  gap,
+  rainChancePct,
+  countryCode,
+  suffix,
+}: {
+  leg: Leg;
+  departAt: string;
+  gap?: number;
+  rainChancePct?: number;
+  countryCode?: string;
+  suffix?(suggested: TravelOption): string;
+}) {
+  const { options, traffic } = travelOptions({
+    km: leg.km,
+    walkMinutes: leg.minutes,
+    baseDriveMinutes: leg.driveMinutes,
+    departAt,
+    rainChancePct,
+    countryCode,
+  });
+  const suggested = suggestedOption(options, leg.km, gap);
+  return (
+    <>
+      <span className="tabular-nums">{leg.km} km</span>
+      {options.map((option) => (
+        <span key={option.mode} className="flex items-center gap-2">
+          <span aria-hidden className="text-ink/25">/</span>
+          <span className={option === suggested ? "font-semibold text-ink tabular-nums" : "tabular-nums"}>
+            {option.label} {option.minutes} min
+          </span>
+        </span>
+      ))}
+      {suffix && <span className="font-semibold text-ink tabular-nums">{suffix(suggested)}</span>}
+      <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium leading-tight ${TRAFFIC_STYLE[traffic.level]}`}>
+        {traffic.label}
+      </span>
+    </>
+  );
+}
+
+function Hop({
+  index,
+  previous,
+  next,
+  leg,
+  weather,
+  countryCode,
+}: {
+  index: number;
+  previous: PlanStop;
+  next: PlanStop;
+  leg?: Leg;
+  weather?: Weather;
+  countryCode?: string;
+}) {
+  return (
+    <TravelPill index={index}>
+      {leg && leg.km > 0 ? (
+        <TravelModes
+          leg={leg}
+          departAt={previous.end}
+          gap={clockMinutes(next.start) - clockMinutes(previous.end)}
+          rainChancePct={maxRainChance(weather, previous.end, next.start)}
+          countryCode={countryCode}
+        />
+      ) : (
+        <span className="tabular-nums">
+          {previous.end} to {next.start}
+        </span>
+      )}
+    </TravelPill>
+  );
+}
+
+function StartHop({
+  label,
+  first,
+  leg,
+  weather,
+  countryCode,
+}: {
+  label: string;
+  first: PlanStop;
+  leg: Leg;
+  weather?: Weather;
+  countryCode?: string;
+}) {
+  const leaveBy = (option: TravelOption) =>
+    `leave by ${formatClock(Math.floor((clockMinutes(first.start) - option.minutes) / 5) * 5)}`;
+  return (
+    <TravelPill index={0}>
+      <span className="text-ink">From {label}</span>
+      <span aria-hidden className="text-ink/25">/</span>
+      <TravelModes
+        leg={leg}
+        departAt={first.start}
+        rainChancePct={maxRainChance(weather, first.start, first.end)}
+        countryCode={countryCode}
+        suffix={leaveBy}
+      />
+    </TravelPill>
   );
 }

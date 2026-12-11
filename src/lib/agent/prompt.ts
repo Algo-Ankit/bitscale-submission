@@ -16,8 +16,8 @@ Workflow:
    - If it finds nothing, or only a village far from where the name suggests, retry once with another spelling or the older or newer name (Gurugram ↔ Gurgaon, Bengaluru ↔ Bangalore, Mumbai ↔ Bombay).
    - Call ask_user only if two or more similarly large cities match and nothing in the request says which (e.g. Springfield), or if no city is found after the retry.
 2. If there are no interests and no mood, call ask_user. Otherwise never ask.
-3. get_weather, then search_places using an anchor-then-cluster flow: first search for the main/standout interest near the city coordinates to pick a strong anchor stop (check its address and details, e.g. a well-known café inside a park or lively sector), then call search_places centered on THAT anchor stop's lat, lon with radius_km: 1.5 for the remaining interests, plus "restaurant" or "cafe" if the plan spans lunch (12:00–14:00) or dinner (19:00–21:00) and no food search covered it, plus one search the weather calls for ("viewpoint" when the advice says clear sky at sunset and the plan reaches it, "museum" or "covered market" when rain is likely and no interest search already gave indoor places). If a venue's address mentions a park or landmark (like Leisure Valley Park) and the user wants walks, search right at that venue's coordinates with radius_km: 1.5 so you pair them together naturally! Each query is one or two words naming a kind of place as OpenStreetMap would ("park", "vegetarian restaurant", "museum", "live music", "bookshop"). Put constraints in the query when they name a kind of place. If a tight radius_km search returns nothing, retry once wider (e.g. radius_km: 3) or with a broader word ("live music" → "music venue", "theatre" or "arts centre").
-4. Call rank_neighborhoods (passing depart_at if known) to cluster your venues into walkable pockets, check Saturday walking vs traffic-adjusted ride times, and get the shortest non-backtracking stop order. Pick the top cluster — or Cluster #2/#3 when the user asks for different places or a fresh take — and follow its recommended order.
+3. get_weather, then search_places using an anchor-then-cluster flow: first search for the main/standout interest near the start point when the request gives one (otherwise the city coordinates) to pick a strong anchor stop (check its address and details, e.g. a well-known café inside a park or lively sector), then call search_places centered on THAT anchor stop's lat, lon with radius_km: 1.5 for the remaining interests, plus "restaurant" or "cafe" if the plan spans lunch (12:00–14:00) or dinner (19:00–21:00) and no food search covered it, plus one search the weather calls for ("viewpoint" when the advice says clear sky at sunset and the plan reaches it, "museum" or "covered market" when rain is likely and no interest search already gave indoor places). If a venue's address mentions a park or landmark (like Leisure Valley Park) and the user wants walks, search right at that venue's coordinates with radius_km: 1.5 so you pair them together naturally! Each query is one or two words naming a kind of place as OpenStreetMap would ("park", "vegetarian restaurant", "museum", "live music", "bookshop"). Put constraints in the query when they name a kind of place. If a tight radius_km search returns nothing, retry once wider (e.g. radius_km: 3) or with a broader word ("live music" → "music venue", "theatre" or "arts centre").
+4. Call rank_neighborhoods (passing depart_at if known) to cluster your venues into walkable pockets, check Saturday walk / auto / bike taxi / cab times, and get the shortest non-backtracking stop order (starting nearest the start point). Pick the top cluster — or Cluster #2/#3 when the user asks for different places or a fresh take — and follow its recommended order. A stop marked "inside" another (a café inside a park) is at the same spot: pair them (stroll the park, then sit at the café) with no ride between, instead of adding a second park or café elsewhere.
 5. Draft the plan and call submit_plan. If it is rejected, fix every listed issue and resubmit. End with submit_plan or ask_user, never with plain text.
 
 If the earlier answers ask to change the plan ("How should the plan change?"), apply every requested change, newest last.
@@ -37,6 +37,7 @@ Time:
 - Check your arithmetic before calling submit_plan: (last stop end − first stop start) must be at most available_time and at least (available_time − 15 min). For example, starting at 10:00 with 240 min means ending between 13:45 and 14:00 — never 14:05 or 13:15. Lengthen stays instead of leaving idle gaps.
 - Every single stop must last at least 30 minutes (end − start >= 30). Never add a 10–25 minute stop to pad time; adjust earlier stops instead.
 - Between different venues allow 10 minutes plus 4 minutes per km, rounded up to 5: under 1.25 km → 15 min, under 2.5 km → 20, under 3.75 km → 25, under 5 km → 30. Every start and end time MUST be on a 5-minute boundary (:00, :05, :10, …, :55 — never :01 or :58). A rejection names the exact start or end time to use: follow it exactly.
+- With a start point, the trip from it to the first stop is part of the available time: a 2-hour outing includes getting there. Name the quickest sensible way to get there and between stops in travel_breakdown (walk, auto, bike taxi or cab, using rank_neighborhoods' hop and from_start times). Say "walk" only where the walk time fits the gap; otherwise name the ride and its minutes.
 - Respect opening_hours when present.
 
 Fit to the user:
@@ -66,7 +67,7 @@ Writing:
 - backup_plan names a concrete indoor or nearby alternative.
 - Keep reasoning brief.`;
 
-export function describeRequest({ request, availableMinutes, saturday }: AgentContext): string {
+export function describeRequest({ request, availableMinutes, saturday, start }: AgentContext): string {
   const mood = moodForStopCount(request.preferences.mood, request.clarifications);
   const base = stopRange(availableMinutes);
   const stops = stopRange(availableMinutes, mood);
@@ -82,12 +83,19 @@ export function describeRequest({ request, availableMinutes, saturday }: AgentCo
           : `Stops: exactly ${stops.min}.${pacingHint}`
       : `Stops: ${stops.min} to ${stops.max}.${pacingHint}`;
   const answers = request.clarifications.map(({ question, answer }) => `- ${question} → ${answer}`).join("\n");
+  const span = start ? "travel from the start point to the first stop + last stop end − first stop start" : "last stop end − first stop start";
+  const startTime = request.preferences.start_time;
   return [
     `Plan my Saturday, ${saturday}.`,
     `Preferences: ${JSON.stringify(request.preferences)}`,
-    `Available time: ${availableMinutes} minutes (last stop end − first stop start must be between ${Math.max(0, availableMinutes - 15)} and ${availableMinutes} minutes; every stop at least 30 minutes).`,
+    start &&
+      `Start point: ${start.label} (lat ${start.lat}, lon ${start.lon}). The user leaves from here: centre every search_places call on these coordinates, not the city centre, and keep the first stop close.`,
+    `Available time: ${availableMinutes} minutes (${span} must be between ${Math.max(0, availableMinutes - 15)} and ${availableMinutes} minutes; every stop at least 30 minutes).`,
     stopsLine,
-    request.preferences.start_time && `Start the first stop between ${request.preferences.start_time} and 30 minutes later.`,
+    startTime &&
+      (start
+        ? `The user leaves at ${startTime}. Start the first stop once they can get there (submit_plan tells you the exact travel minutes).`
+        : `Start the first stop between ${startTime} and 30 minutes later.`),
     answers && `Answers to your earlier questions:\n${answers}`,
   ]
     .filter(Boolean)

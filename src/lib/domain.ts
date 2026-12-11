@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { parseDuration } from "./time";
 
+const BAD_LOCATION = "Your location must be valid coordinates.";
+
 export const preferencesSchema = z.object({
   city: z.string().trim().min(1, "Tell us which city you're in."),
   budget: z.number().positive("Budget must be more than zero."),
@@ -16,6 +18,19 @@ export const preferencesSchema = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Give the start time as HH:MM, e.g. 10:00.")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  area: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120, "Keep the area short, e.g. 'Sector 57'.")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  origin: z
+    .object({
+      lat: z.number().min(-90, BAD_LOCATION).max(90, BAD_LOCATION),
+      lon: z.number().min(-180, BAD_LOCATION).max(180, BAD_LOCATION),
+    })
+    .optional(),
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
@@ -77,7 +92,22 @@ export interface Place {
   lon: number;
   distance_km: number;
   address?: string;
+  bounds?: Bounds;
   details: Record<string, string>;
+}
+
+export interface Bounds {
+  south: number;
+  north: number;
+  west: number;
+  east: number;
+}
+
+export interface StartPoint {
+  label: string;
+  lat: number;
+  lon: number;
+  country_code?: string;
 }
 
 export interface Issue {

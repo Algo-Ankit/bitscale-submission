@@ -1,9 +1,15 @@
 import type { HourForecast } from "../data/weather";
-import type { Place } from "../domain";
+import type { Bounds, Place } from "../domain";
 import { distanceKm } from "../geo";
 import { clockMinutes } from "../time";
 import { LIKELY_RAIN_PCT } from "../weather-advice";
-import { estimateRideTraffic, type TrafficLevel } from "./traffic";
+import type { TrafficLevel } from "./traffic";
+import { type TravelOption, travelOptions } from "./travel-modes";
+
+interface Point {
+  lat: number;
+  lon: number;
+}
 
 export interface ClusterOptions {
   places: Iterable<Place>;
@@ -12,6 +18,8 @@ export interface ClusterOptions {
   weather?: HourForecast[];
   departAt?: string;
   excludeNames?: string[];
+  origin?: Point;
+  countryCode?: string;
   epsKm?: number;
   minPts?: number;
   maxClusters?: number;
@@ -23,6 +31,7 @@ export interface RankedStop {
   name: string;
   category: string;
   address?: string;
+  inside?: string;
   queries: string[];
 }
 
@@ -30,8 +39,7 @@ export interface ClusterHop {
   from_id: string;
   to_id: string;
   km: number;
-  walk_minutes: number;
-  ride_minutes: number;
+  options: TravelOption[];
   traffic: TrafficLevel;
   traffic_label: string;
 }
@@ -45,13 +53,19 @@ export interface NeighborhoodCluster {
   covered_queries: string[];
   recommended_order: RankedStop[];
   hops: ClusterHop[];
+  from_start?: { km: number; options: TravelOption[] };
 }
 
 const DEFAULT_EPS_KM = 1.8;
 const DEFAULT_MIN_PTS = 2;
 const DEFAULT_MAX_CLUSTERS = 3;
 const DEFAULT_MAX_STOPS = 6;
-const WALK_MIN_PER_KM = 12;
+const PAIR_BONUS = 15;
+const ORIGIN_WEIGHT = 20;
+const ORIGIN_REACH_KM = 8;
+const PICK_PAIR_BONUS = 8;
+const PICK_CLOSENESS_WEIGHT = 6;
+const PICK_NEARBY_KM = 4;
 const RICH_TAG_KEYS = [
   "wikidata",
   "wikipedia",
@@ -98,6 +112,8 @@ export function clusterPlaces({
   weather = [],
   departAt = "11:00",
   excludeNames = [],
+  origin,
+  countryCode,
   epsKm = DEFAULT_EPS_KM,
   minPts = DEFAULT_MIN_PTS,
   maxClusters = DEFAULT_MAX_CLUSTERS,
@@ -135,8 +151,8 @@ export function clusterPlaces({
   }
 
   const scored = groups.map((group) => {
-    const selected = selectCandidates(group, placeQueries, constraintSpec, maxStopsPerCluster);
-    const ordered = shortestPathOrder(selected);
+    const selected = selectCandidates(group, placeQueries, constraintSpec, maxStopsPerCluster, origin);
+    const ordered = shortestPathOrder(selected, origin);
     const diameter = clusterDiameter(ordered);
     const covered = new Set<string>();
     for (const place of ordered) {
@@ -151,23 +167,18 @@ export function clusterPlaces({
       constraintSpec,
       rainLikely,
       excludedPenalty: ordered.some(isExcluded) ? 25 : 0,
+      pairBonus: hasColocatedPair(ordered, placeQueries) ? PAIR_BONUS : 0,
+      originKm: origin && Math.min(...ordered.map((place) => distanceKm(origin, place))),
     });
 
+    const travel = (km: number) => travelOptions({ km, departAt, rainChancePct: departRainPct, countryCode });
     const hops: ClusterHop[] = ordered.slice(1).map((to, i) => {
       const from = ordered[i];
       const km = round2(distanceKm(from, to));
-      const walk_minutes = Math.max(1, Math.round(km * WALK_MIN_PER_KM));
-      const ride = estimateRideTraffic({ km, departAt, rainChancePct: departRainPct });
-      return {
-        from_id: from.id,
-        to_id: to.id,
-        km,
-        walk_minutes,
-        ride_minutes: ride.minutes,
-        traffic: ride.level,
-        traffic_label: ride.label,
-      };
+      const { options, traffic } = travel(km);
+      return { from_id: from.id, to_id: to.id, km, options, traffic: traffic.level, traffic_label: traffic.label };
     });
+    const startKm = origin && round2(distanceKm(origin, ordered[0]));
 
     const totalRouteKm = round2(hops.reduce((sum, hop) => sum + hop.km, 0));
     return {
@@ -177,14 +188,19 @@ export function clusterPlaces({
       diameter_km: round2(diameter),
       total_route_km: totalRouteKm,
       covered_queries: [...covered],
-      recommended_order: ordered.map((place) => ({
-        id: place.id,
-        name: place.name,
-        category: place.category,
-        ...(place.address ? { address: place.address } : {}),
-        queries: [...(placeQueries.get(place.id) ?? [])],
-      })),
+      recommended_order: ordered.map((place) => {
+        const host = enclosingPlace(place, ordered);
+        return {
+          id: place.id,
+          name: place.name,
+          category: place.category,
+          ...(place.address ? { address: place.address } : {}),
+          ...(host ? { inside: host.name } : {}),
+          queries: [...(placeQueries.get(place.id) ?? [])],
+        };
+      }),
       hops,
+      ...(startKm !== undefined && { from_start: { km: startKm, options: travel(startKm).options } }),
     };
   });
 
@@ -268,6 +284,7 @@ function selectCandidates(
   placeQueries: ReadonlyMap<string, ReadonlySet<string>>,
   spec: ConstraintSpec,
   limit: number,
+  origin?: Point,
 ): Place[] {
   if (group.length <= limit) return group;
   const chosen: Place[] = [];
@@ -282,7 +299,9 @@ function selectCandidates(
       const queries = placeQueries.get(place.id) ?? new Set<string>();
       let newQueries = 0;
       for (const q of queries) if (!covered.has(q)) newQueries++;
-      const value = newQueries * 10 + placeQuality(place, placeQueries, spec);
+      const paired = group.some((other) => enclosingPlace(place, [other]) || enclosingPlace(other, [place]));
+      const closeness = origin ? Math.max(0, 1 - distanceKm(origin, place) / PICK_NEARBY_KM) * PICK_CLOSENESS_WEIGHT : 0;
+      const value = newQueries * 10 + placeQuality(place, placeQueries, spec) + (paired ? PICK_PAIR_BONUS : 0) + closeness;
       if (value > bestValue) {
         bestValue = value;
         bestIdx = i;
@@ -295,10 +314,10 @@ function selectCandidates(
   return chosen;
 }
 
-export function shortestPathOrder(places: Place[]): Place[] {
+export function shortestPathOrder(places: Place[], origin?: Point): Place[] {
   const n = places.length;
   if (n <= 1) return places;
-  if (n === 2) return preferDirection(places);
+  if (n === 2) return preferDirection(places, origin);
 
   const dist: number[][] = Array.from({ length: n }, (_, i) =>
     Array.from({ length: n }, (_, j) => (i === j ? 0 : distanceKm(places[i], places[j]))),
@@ -328,12 +347,16 @@ export function shortestPathOrder(places: Place[]): Place[] {
   }
 
   dfs(0, 0);
-  return preferDirection(bestPath.map((i) => places[i]));
+  return preferDirection(
+    bestPath.map((i) => places[i]),
+    origin,
+  );
 }
 
-function preferDirection(order: Place[]): Place[] {
+function preferDirection(order: Place[], origin?: Point): Place[] {
   const first = order[0];
   const last = order[order.length - 1];
+  if (origin) return distanceKm(origin, last) < distanceKm(origin, first) ? [...order].reverse() : order;
   const scoreStart = (p: Place) => (MORNING_CATEGORIES.has(p.category) ? 1 : 0) + prominence(p);
   return scoreStart(last) > scoreStart(first) ? [...order].reverse() : order;
 }
@@ -346,6 +369,8 @@ function scoreCluster({
   constraintSpec,
   rainLikely,
   excludedPenalty,
+  pairBonus,
+  originKm,
 }: {
   places: Place[];
   coveredCount: number;
@@ -354,6 +379,8 @@ function scoreCluster({
   constraintSpec: ConstraintSpec;
   rainLikely: boolean;
   excludedPenalty: number;
+  pairBonus: number;
+  originKm?: number;
 }): number {
   const coverageScore = (totalQueries > 0 ? coveredCount / totalQueries : 1) * 45;
   const meanProminence = places.reduce((sum, p) => sum + prominence(p), 0) / places.length;
@@ -369,8 +396,27 @@ function scoreCluster({
     weatherScore = allOutdoor ? -15 : hasIndoor ? 5 : 0;
   }
 
-  const total = coverageScore + prominenceScore + compactnessScore + constraintScore + weatherScore - excludedPenalty;
+  const originScore = originKm === undefined ? 0 : Math.max(0, 1 - originKm / ORIGIN_REACH_KM) * ORIGIN_WEIGHT;
+  const total =
+    coverageScore + prominenceScore + compactnessScore + constraintScore + weatherScore + pairBonus + originScore - excludedPenalty;
   return round2(Math.max(0, total));
+}
+
+function enclosingPlace(place: Place, others: Place[]): Place | undefined {
+  return others.find((other) => other !== place && other.bounds && contains(other.bounds, place));
+}
+
+function contains({ south, north, west, east }: Bounds, { lat, lon }: Point): boolean {
+  return lat >= south && lat <= north && lon >= west && lon <= east;
+}
+
+function hasColocatedPair(places: Place[], placeQueries: ReadonlyMap<string, ReadonlySet<string>>): boolean {
+  return places.some((place) => {
+    const host = enclosingPlace(place, places);
+    if (!host) return false;
+    const queries = new Set([...(placeQueries.get(place.id) ?? []), ...(placeQueries.get(host.id) ?? [])]);
+    return queries.size >= 2;
+  });
 }
 
 function prominence(place: Place): number {

@@ -62,7 +62,7 @@ jobs:
           echo "$ROOT_HEADERS" | grep -iq '^x-content-type-options:[[:space:]]*nosniff'
           echo "$ROOT_HEADERS" | grep -iq '^x-frame-options:[[:space:]]*deny'
           echo "$ROOT_HEADERS" | grep -iq '^referrer-policy:[[:space:]]*strict-origin-when-cross-origin'
-          echo "$ROOT_HEADERS" | grep -iq '^permissions-policy:[[:space:]]*camera=(), microphone=(), geolocation=()'
+          echo "$ROOT_HEADERS" | grep -iq '^permissions-policy:[[:space:]]*camera=(), microphone=(), geolocation=(self)'
           echo "$ROOT_HEADERS" | grep -iq '^strict-transport-security:[[:space:]]*max-age=63072000; includeSubDomains; preload'
 
           HEALTH_BODY=$(curl -sfD /tmp/health-headers.txt http://127.0.0.1:3000/api/health)

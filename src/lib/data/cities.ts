@@ -6,6 +6,7 @@ export interface City {
   label: string;
   lat: number;
   lon: number;
+  country_code?: string;
 }
 
 interface Candidate extends City {
@@ -35,7 +36,7 @@ export async function findCities(query: string, fetchFn: typeof fetch = fetch): 
   if (!answered) throw failure;
   return distinctPlaces(candidates.sort((a, b) => b.size - a.size || b.importance - a.importance))
     .slice(0, MAX_CITIES)
-    .map(({ name, label, lat, lon }) => ({ name, label, lat, lon }));
+    .map(({ name, label, lat, lon, country_code }) => ({ name, label, lat, lon, ...(country_code && { country_code }) }));
 }
 
 function distinctPlaces(candidates: Candidate[]): Candidate[] {
@@ -47,7 +48,7 @@ function distinctPlaces(candidates: Candidate[]): Candidate[] {
 const sizeOf = (kind: string) => SIZE[kind] ?? 1;
 
 const nominatim: CitySource = async (query, fetchFn) => {
-  const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "3", featureType: "settlement", "accept-language": "en" });
+  const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "3", featureType: "settlement", addressdetails: "1", "accept-language": "en" });
   const delay = waitForNominatim();
   if (delay) await delay;
   const results = await fetchJson<NominatimResult[]>(fetchFn, "Geocoder", `https://nominatim.openstreetmap.org/search?${params}`);
@@ -57,6 +58,7 @@ const nominatim: CitySource = async (query, fetchFn) => {
     lat: Number(r.lat),
     lon: Number(r.lon),
     size: sizeOf(r.addresstype),
+    country_code: r.address?.country_code,
     importance: r.importance ?? 0,
   }));
 };
@@ -70,6 +72,7 @@ const photon: CitySource = async (query, fetchFn) => {
     lat: geometry.coordinates[1],
     lon: geometry.coordinates[0],
     size: sizeOf(p.osm_value),
+    country_code: p.countrycode?.toLowerCase(),
     importance: 0,
   }));
 };
@@ -78,6 +81,7 @@ interface NominatimResult {
   name: string;
   display_name: string;
   addresstype: string;
+  address?: { country_code?: string };
   importance?: number;
   lat: string;
   lon: string;
@@ -86,6 +90,6 @@ interface NominatimResult {
 interface PhotonResponse {
   features: {
     geometry: { coordinates: [number, number] };
-    properties: { name: string; osm_value: string; state?: string; country?: string };
+    properties: { name: string; osm_value: string; state?: string; country?: string; countrycode?: string };
   }[];
 }

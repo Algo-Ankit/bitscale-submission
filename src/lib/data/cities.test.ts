@@ -120,4 +120,17 @@ describe("findCities", () => {
     expect(photonCalledWhileNominatimPending).toBe(true);
     expect(cities).toHaveLength(1);
   });
+  it("keeps the country code so the planner can offer local transport", async () => {
+    const { fetchFn } = fakeFetch([{ ...nominatimBengaluru, address: { country_code: "in" } }], noPhotonResults);
+
+    expect((await findCities("Bangalore", fetchFn))[0].country_code).toBe("in");
+  });
+
+  it("reads the country code from Photon too", async () => {
+    const { fetchFn } = fakeFetch(503, {
+      features: [{ ...photonBengaluru, properties: { ...photonBengaluru.properties, countrycode: "IN" } }],
+    });
+
+    expect((await findCities("Bangalore", fetchFn))[0].country_code).toBe("in");
+  });
 });
