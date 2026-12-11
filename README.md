@@ -58,11 +58,18 @@ npm run dev                  # http://localhost:3000
 `GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, chosen for latency; see [DECISIONS.md](DECISIONS.md) 008).
 
 ```bash
-npm test         # 97 tests: planning rules, data adapters, agent loop, API route, eval graders
+npm run typecheck
 npm run lint
+npm test         # 99 tests: planning rules, data adapters, agent loop, API routes, eval graders
 npm run build
 npm run eval     # runs 17 real requests through the agent and grades them (about 12 min on the free quota)
 ```
+
+### CI, evals & health check
+
+- **CI (`.github/workflows/ci.yml`):** runs `typecheck`, `lint`, `test`, and `build` on Node 22 for every push and PR to `main`.
+- **Manual evals (`.github/workflows/evals.yml`):** `workflow_dispatch` runner using the `GEMINI_API_KEY` repository secret (with an optional `case_id` input) that uploads `evals/REPORT.md` as an artifact on full-suite runs.
+- **Health check (`GET /api/health`):** returns `{ ok: true, configured: <boolean> }` with `Cache-Control: no-store` to verify server readiness without exposing secrets.
 
 
 ## Project layout

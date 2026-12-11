@@ -1,0 +1,58 @@
+name: Agent Evals
+
+on:
+  workflow_dispatch:
+    inputs:
+      case_id:
+        description: Optional eval case id (leave blank to run the full suite)
+        required: false
+        type: string
+
+concurrency:
+  group: agent-evals
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Verify Gemini API key secret
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          if [ -z "$GEMINI_API_KEY" ]; then
+            echo "::error::GEMINI_API_KEY repository secret is not set. Configure it in Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Run evals
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          CASE_ID: ${{ inputs.case_id }}
+        run: |
+          if [ -n "$CASE_ID" ]; then
+            npx tsx evals/run.ts "$CASE_ID"
+          else
+            npx tsx evals/run.ts
+          fi
+
+      - name: Upload eval report
+        if: always() && inputs.case_id == '' && hashFiles('evals/REPORT.md') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: eval-report
+          path: evals/REPORT.md
+          if-no-files-found: ignore
