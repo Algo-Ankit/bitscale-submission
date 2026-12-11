@@ -233,6 +233,7 @@ Owner asked for transparent cost estimates ("how does the budget add up?"), insi
 - **Harder correctness rules:** `validatePlan` now rejects duplicate `place_id`s and outright rejects venues explicitly tagged `wheelchair=no`, `diet:vegetarian=no`, or `diet:vegan=no` even if `why` says "check ahead". Duration errors name the exact target end clock time, and `MAX_REJECTIONS` / `MAX_STEPS` rise to 3 / 14 so small arithmetic revisions succeed instead of shipping broken.
 - **Clock & sunset fixes:** `formatClock` clamps to `[00:00, 23:59]` (preventing `"24:15"` / `"-1:-30"`), late-night `start_time` windows clamp at `23:55`, and `adviceAtSunset` matches exact-hour sunsets (e.g. `18:00`) and early/polar sunsets before `00:30`.
 - **Evals:** added `cost breakdown`, `start time`, and `replaces rejected stop` grader checks plus `start-time`, `budget-breakdown`, and `not-for-me` cases (17 cases total).
+- **Follow-up eval fix:** `stopRange(availableMinutes, mood)` enforces mood-specific stop counts and `timelineIssues` reports exact deficit math for `< 30 min` stops, taking the targeted evals to 5/5 pass.
 
 ## 021 — Latency optimizations & Dec 11 model re-benchmark
 - **Parallel research:** `findCities` now queries Nominatim and Photon concurrently (`Promise.allSettled`), and `runAgent` executes multi-call read-only research turns (`find_city`, `get_weather`, `search_places`) in parallel while preserving `tool_call → tool_result` event ordering and Nominatim's 1 s throttle.
