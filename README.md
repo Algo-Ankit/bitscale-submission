@@ -58,23 +58,7 @@ npm run lint
 npm run build
 ```
 
-## Project layout
 
-```
-src/lib/time.ts, geo.ts, validate-plan.ts   pure planning rules
-src/lib/data/                               Nominatim, Photon, Open-Meteo adapters
-src/lib/agent/                              agent loop, tools, prompt, Gemini adapter, LlmClient port
-src/lib/plan-handler.ts                     streaming API handler (wired up in src/app/api/plan/route.ts)
-src/components/                             form, live trace, plan timeline, clarify box
-```
-
-The agent depends on a small `LlmClient` interface, not on Gemini, so tests drive it with a scripted fake and another provider needs only one new adapter file.
-
-## How I used AI tools
-
-I built this with Claude Code as a pair programmer: it proposed the architecture, wrote code test-first at the seams I approved, and probed the real APIs (catching that one geocoder puts "Bangalore" in Pakistan, and that Overpass was down). I made the product calls: provider, model after a latency benchmark, stack, test seams and doc layout. Every decision is logged in [DECISIONS.md](DECISIONS.md).
-
-## Known limitations
 
 - OpenStreetMap has no prices or crowd data, so costs and crowding are the model's estimates. Venue tags are often sparse; untagged places carry a "check the menu" note.
 - The fastest model is less consistent than larger ones: one run may plan 2 stops, the next 3. The rules above keep each plan feasible and honest.
