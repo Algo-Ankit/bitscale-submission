@@ -16,7 +16,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
 
@@ -26,7 +26,46 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm audit --omit=dev --audit-level=high
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
       - run: npm run build
+
+      - name: Production server smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx next start -H 127.0.0.1 -p 3000 > /tmp/next-start.log 2>&1 &
+          SERVER_PID=$!
+          trap 'kill "$SERVER_PID" 2>/dev/null || true; wait "$SERVER_PID" 2>/dev/null || true' EXIT
+
+          READY=0
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3000/api/health > /dev/null; then
+              READY=1
+              break
+            fi
+            if ! kill -0 "$SERVER_PID" 2>/dev/null; then
+              cat /tmp/next-start.log
+              exit 1
+            fi
+            sleep 1
+          done
+          if [ "$READY" -ne 1 ]; then
+            echo "Server failed to become ready within 30s"
+            cat /tmp/next-start.log
+            exit 1
+          fi
+
+          ROOT_HEADERS=$(curl -sfI http://127.0.0.1:3000/)
+          echo "$ROOT_HEADERS" | grep -iq '^x-content-type-options:[[:space:]]*nosniff'
+          echo "$ROOT_HEADERS" | grep -iq '^x-frame-options:[[:space:]]*deny'
+          echo "$ROOT_HEADERS" | grep -iq '^referrer-policy:[[:space:]]*strict-origin-when-cross-origin'
+          echo "$ROOT_HEADERS" | grep -iq '^permissions-policy:[[:space:]]*camera=(), microphone=(), geolocation=()'
+          echo "$ROOT_HEADERS" | grep -iq '^strict-transport-security:[[:space:]]*max-age=63072000; includeSubDomains; preload'
+
+          HEALTH_BODY=$(curl -sfD /tmp/health-headers.txt http://127.0.0.1:3000/api/health)
+          echo "$HEALTH_BODY" | grep -q '"ok":true'
+          grep -iq '^cache-control:.*no-store' /tmp/health-headers.txt
+          grep -iq '^x-content-type-options:[[:space:]]*nosniff' /tmp/health-headers.txt
