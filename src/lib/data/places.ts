@@ -1,6 +1,6 @@
 import type { Place } from "../domain";
 import { distanceKm } from "../geo";
-import { fetchJson } from "./http";
+import { fetchJson, waitForNominatim } from "./http";
 
 interface Point {
   lat: number;
@@ -18,19 +18,25 @@ export async function searchPlaces(
   { query, near }: { query: string; near: Point },
   fetchFn: typeof fetch = fetch,
 ): Promise<Place[]> {
+  let anySourceAnswered = false;
   for (const source of [nominatim, photon]) {
     try {
-      const found = await source(query, near, fetchFn);
-      return found
-        .filter((place) => place.name)
-        .map((place) => ({ ...place, distance_km: Math.round(distanceKm(near, place) * 100) / 100 }))
-        .sort((a, b) => a.distance_km - b.distance_km)
-        .slice(0, MAX_RESULTS);
+      const named = (await source(query, near, fetchFn)).filter((place) => place.name);
+      anySourceAnswered = true;
+      if (named.length > 0) return nearestFirst(named, near);
     } catch {
       continue;
     }
   }
+  if (anySourceAnswered) return [];
   throw new Error("Place search unavailable");
+}
+
+function nearestFirst(places: FoundPlace[], near: Point): Place[] {
+  return places
+    .map((place) => ({ ...place, distance_km: Math.round(distanceKm(near, place) * 100) / 100 }))
+    .sort((a, b) => a.distance_km - b.distance_km)
+    .slice(0, MAX_RESULTS);
 }
 
 const nominatim: PlaceSource = async (query, near, fetchFn) => {
@@ -42,6 +48,7 @@ const nominatim: PlaceSource = async (query, near, fetchFn) => {
     bounded: "1",
     viewbox: [near.lon - SEARCH_RADIUS_DEG, near.lat + SEARCH_RADIUS_DEG, near.lon + SEARCH_RADIUS_DEG, near.lat - SEARCH_RADIUS_DEG].join(","),
   });
+  await waitForNominatim();
   const results = await fetchJson<NominatimPlace[]>(fetchFn, "Nominatim", `https://nominatim.openstreetmap.org/search?${params}`);
   return results.map((r) => ({
     id: osmId(r.osm_type, r.osm_id),

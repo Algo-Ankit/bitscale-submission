@@ -1,36 +1,75 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Saturday Planner
 
-## Getting Started
+An AI agent that plans a Saturday around your city, budget, time, mood, interests and constraints, using **real places** from OpenStreetMap and the **real forecast** for the coming Saturday.
 
-First, run the development server:
+**Live app:** _added after deploy_
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+Try the three presets on the page: a tired vegetarian foodie in Bangalore (the assignment's example), a vague request that makes the agent ask questions, and a tiny budget in rainy Paris.
+
+## How it works
+
+```
+Browser ──POST /api/plan──▶ Agent loop (Gemini decides which tool to call next)
+   ▲                           │
+   │   NDJSON event stream     ├─ find_city      → Nominatim (OpenStreetMap)
+   └───────────────────────────┤  get_weather    → Open-Meteo, coming Saturday
+     thought / tool_call /     ├─ search_places  → Nominatim with OSM tags, Photon fallback
+     tool_result / plan /      ├─ submit_plan    → deterministic checks, rejects bad plans
+     clarify / error           └─ ask_user       → 1–2 clarifying questions, ends the run
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+- **The model plans, code verifies.** `submit_plan` checks the budget (up to 10% over is allowed but flagged), the time window, overlapping stops, travel time between venues (10 min + 4 min/km) and that every venue came from a search. A failing plan goes back to the model with the exact issues; after two rejections it ships with the issues shown to the user.
+- **Every stop says why it fits you**, quoting your mood, interests and constraints. Trade-offs and a backup plan are part of the plan's schema, so the model can't skip them.
+- **Venue facts are shown, not just claimed:** OSM tags such as `diet:vegetarian=only`, cuisine and opening hours appear next to each stop.
+- **The live trace** shows each tool call and its result as it happens.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Failure handling
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+| Situation | What happens |
+|---|---|
+| Vague request or ambiguous city ("Springfield") | The agent asks 1–2 questions; your answers re-run the plan |
+| No matching venues, or the place services are down | A fallback plan of general ideas, clearly marked "no verified venue" |
+| Plan breaks budget, time or travel rules | Rejected with reasons; the model revises it |
+| Model overloaded or rate-limited | Automatic retries with backoff |
+| Model error, missing API key, endless loop | One readable error message; the loop stops after 12 steps |
+| Invalid input (e.g. time "a while") | 400 with a message saying how to fix it |
 
-## Learn More
+## Run locally
 
-To learn more about Next.js, take a look at the following resources:
+Requires Node 20+ and a free Gemini API key from https://aistudio.google.com/apikey.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm install
+cp .env.example .env.local   # then set GEMINI_API_KEY
+npm run dev                  # http://localhost:3000
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, chosen for latency; see [DECISIONS.md](DECISIONS.md) 008).
 
-## Deploy on Vercel
+```bash
+npm test         # 40 tests: planning rules, data adapters, agent loop, API route
+npm run lint
+npm run build
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Project layout
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+```
+src/lib/time.ts, geo.ts, validate-plan.ts   pure planning rules
+src/lib/data/                               Nominatim, Photon, Open-Meteo adapters
+src/lib/agent/                              agent loop, tools, prompt, Gemini adapter, LlmClient port
+src/lib/plan-handler.ts                     streaming API handler (wired up in src/app/api/plan/route.ts)
+src/components/                             form, live trace, plan timeline, clarify box
+```
+
+The agent depends on a small `LlmClient` interface, not on Gemini, so tests drive it with a scripted fake and another provider needs only one new adapter file.
+
+## How I used AI tools
+
+I built this with Claude Code as a pair programmer: it proposed the architecture, wrote code test-first at the seams I approved, and probed the real APIs (catching that one geocoder puts "Bangalore" in Pakistan, and that Overpass was down). I made the product calls: provider, model after a latency benchmark, stack, test seams and doc layout. Every decision is logged in [DECISIONS.md](DECISIONS.md).
+
+## Known limitations
+
+- OpenStreetMap has no prices or crowd data, so costs and crowding are the model's estimates. Venue tags are often sparse; untagged places carry a "check the menu" note.
+- The fastest model is less consistent than larger ones: one run may plan 2 stops, the next 3. The rules above keep each plan feasible and honest.
+- Nominatim allows 1 request per second, which adds about a second per extra search.

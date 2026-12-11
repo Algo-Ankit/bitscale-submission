@@ -54,7 +54,7 @@ const genericPlan = (): Plan => ({ ...planAt("W1", 0), stops: [{ ...planAt("W1",
 
 function planAt(placeId: string, estimated_cost: number): Plan {
   return {
-    title: "Green and slow",
+    headline: "Green and slow",
     summary: "Gentle walk for a tired day.",
     stops: [{ place_id: placeId, title: "Walk in Cubbon Park", start: "10:00", end: "11:30", estimated_cost, why: "You like walks" }],
     travel_cost: 100,

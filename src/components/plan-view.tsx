@@ -8,7 +8,7 @@ export function PlanView({ result, budget }: { result: PlanEvent; budget: number
   const { plan, check, places } = result;
   return (
     <article className="rounded-3xl bg-white p-6 sm:p-8">
-      <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">{plan.title}</h2>
+      <h2 className="font-display text-3xl font-bold leading-tight sm:text-4xl">{plan.headline}</h2>
       <p className="mt-3 max-w-prose text-lg text-ink-soft">{plan.summary}</p>
 
       <dl className="mt-6 flex flex-wrap gap-x-8 gap-y-2">
@@ -95,10 +95,32 @@ function Stop({ stop, place }: { stop: Plan["stops"][number]; place?: Place }) {
             "General idea, no verified venue"
           )}
         </p>
+        {place && <PlaceFacts details={place.details} />}
         <p className="mt-2">{stop.why}</p>
         <p className="mt-1 text-sm font-medium tabular-nums">Spend about {stop.estimated_cost}</p>
       </div>
     </div>
+  );
+}
+
+const FACT_LABELS: Record<string, (value: string) => string> = {
+  "diet:vegetarian": (v) => (v === "only" ? "Vegetarian only" : "Vegetarian options"),
+  "diet:vegan": (v) => (v === "only" ? "Vegan only" : "Vegan options"),
+  cuisine: (v) => v.replaceAll(";", ", ").replaceAll("_", " "),
+  opening_hours: (v) => `Hours: ${v}`,
+};
+
+function PlaceFacts({ details }: { details: Record<string, string> }) {
+  const facts = Object.entries(details).flatMap(([key, value]) => FACT_LABELS[key]?.(value) ?? []);
+  if (facts.length === 0) return null;
+  return (
+    <ul className="mt-2 flex flex-wrap gap-1.5 text-xs" aria-label="From OpenStreetMap">
+      {facts.map((fact) => (
+        <li key={fact} className="rounded-full bg-park/10 px-2 py-0.5 text-park">
+          {fact}
+        </li>
+      ))}
+    </ul>
   );
 }
 

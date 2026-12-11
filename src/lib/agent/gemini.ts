@@ -1,16 +1,17 @@
 import { GoogleGenAI, type Part } from "@google/genai";
 import type { LlmClient, ToolResult } from "./llm";
 
-const DEFAULT_MODEL = "gemini-3.8-flash";
+const DEFAULT_MODEL = "gemini-3.5-flash-lite";
+const RETRY = { attempts: 4, initialDelay: 1, maxDelay: 6 };
 
 export function geminiFromEnv(): LlmClient {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error("The server is missing GEMINI_API_KEY.");
-  return geminiClient(apiKey, process.env.GEMINI_MODEL ?? DEFAULT_MODEL);
+  return geminiClient(apiKey, process.env.GEMINI_MODEL || DEFAULT_MODEL);
 }
 
 function geminiClient(apiKey: string, model: string): LlmClient {
-  const ai = new GoogleGenAI({ apiKey });
+  const ai = new GoogleGenAI({ apiKey, httpOptions: { retryOptions: RETRY } });
   return {
     startSession(system, tools) {
       const chat = ai.chats.create({

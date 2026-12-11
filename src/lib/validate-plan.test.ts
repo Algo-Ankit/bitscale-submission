@@ -17,7 +17,7 @@ const places = new Map([cubbonPark, cafeNearby].map((p) => [p.id, p]));
 
 function plan(stops: Partial<Plan["stops"][number]>[], travel_cost = 100): Plan {
   return {
-    title: "Slow Saturday",
+    headline: "Slow Saturday",
     summary: "Easy and green.",
     travel_cost,
     tradeoffs: [],

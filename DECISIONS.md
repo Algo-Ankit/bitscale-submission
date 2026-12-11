@@ -1,6 +1,18 @@
 # Decision log
 
-Short, dated records of the choices behind this build. Newest last.
+Short records of the choices behind this build (December 2026). Newest last.
+
+## Decisions made by the project owner
+| Question | Owner's decision |
+|---|---|
+| Which LLM? | Gemini, because a free-tier key lets reviewers test at no cost (a Claude key needs paid credits) |
+| Which model? | Try `gemini-4-hydrogen`; if latency is poor, choose the lowest-latency model (see 008) |
+| Stack and hosting | Next.js on Vercel |
+| What to test | All four proposed seams: planning rules, data adapters, agent loop, API route |
+| Where docs live | Commit `DECISIONS.md`; keep `CLAUDE.md`, `AGENTS.md` and `docs/tickets/` local (gitignored) |
+| Code style | Simple, readable, SOLID, no dead code, no speculative abstractions |
+
+Everything below was decided during the build and is open to change.
 
 ## 001 — Model-driven agent loop, deterministic guardrails
 The LLM decides which tools to call and in what order; every fact it uses comes from a tool.
@@ -10,7 +22,7 @@ TypeScript by `submit_plan`, which rejects a bad plan and tells the model what t
 Splitting the two makes the plan both fun and trustworthy, and makes the critical logic testable.
 
 ## 002 — Gemini, behind a provider-neutral `LlmClient`
-The hosted demo runs on Gemini (`gemini-3.8-flash`, overridable with `GEMINI_MODEL`)
+The hosted demo runs on Gemini (model choice in 008, overridable with `GEMINI_MODEL`)
 because its free tier lets reviewers test without cost. The agent depends only on the
 `LlmClient` interface (`startSession → send`), so swapping in Claude or another model is one adapter.
 A chat *session* (not a stateless call) is the seam because Gemini 3 must receive its own
@@ -25,6 +37,9 @@ thought signatures back during tool calling; the SDK chat object keeps them.
   which brings `diet:vegetarian`, cuisine and opening hours. Photon is the fallback source.
   Overpass was the first choice but its public servers timed out / errored during the build and
   now ask automated clients to self-host, so it was dropped.
+- Nominatim's usage policy allows 1 request per second, so calls are spaced 1 s apart, and an
+  empty or failed Nominatim answer falls through to Photon. During testing, unthrottled bursts
+  returned empty results for Springfield, Illinois.
 **Why:** real venues beat mocks (bonus criterion) and keyless APIs mean zero setup for reviewers.
 OSM has no prices or crowd data, so the model estimates cost and crowding and says so.
 
@@ -35,7 +50,9 @@ OSM has no prices or crowd data, so the model estimates cost and crowding and sa
 | Unknown / ambiguous city | geocoder returns candidates or a clear error; the agent asks or stops |
 | No matching places / OSM down | search returns an empty list with a note; the agent builds a clearly labelled fallback plan of generic ideas |
 | Invalid plan | `submit_plan` returns issues; the model revises (max 2 rejections, then the plan ships with visible warnings) |
+| Model overloaded (503) or rate-limited (429) | SDK retries up to 4 attempts with exponential backoff |
 | LLM error / missing key / runaway loop | a single `error` event with a human-readable message; loop capped at 12 steps |
+| Model calls an unknown tool or sends bad arguments | the error goes back to the model as the tool result and it retries |
 
 ## 005 — Streaming NDJSON trace
 `POST /api/plan` streams one JSON event per line (`thought`, `tool_call`, `tool_result`,
@@ -49,3 +66,30 @@ preferences plus the question/answer pairs. Simpler to host on serverless, nothi
 ## 007 — Tests at four agreed seams (TDD)
 Deterministic planning rules, data adapters (with a fake `fetch`), the agent loop (with a scripted
 fake `LlmClient`), and the API route. No tests against internals; no real network in tests.
+
+## 008 — Model: `gemini-3.5-flash-lite`, chosen by measurement
+Same tool-calling request, free-tier key, Dec 11 2026:
+
+| Model | Latency per call | Notes |
+|---|---|---|
+| `gemini-4-hydrogen` | 31–34 s | owner's first choice; a full plan (~6 calls) would take ~3 min and exceed Vercel's 60 s limit; 503 "high demand" on retry |
+| `gemini-3.8-flash` | 13–26 s | 503 "high demand" on retry |
+| `gemini-4-neon`, `gemini-4-carbon` | – | no free-tier quota (429) |
+| `gemini-3.5-flash-lite` | 0.4–0.8 s | reliable |
+
+A full Bangalore plan now takes about 9–15 s end to end. Flash-lite is less consistent than
+larger models (one run may plan 2 stops, the next 3), which the guardrails in 001 and the
+prompt rules contain: plans must fit budget, time and travel, use real places, and state
+trade-offs honestly.
+
+## 009 — Prompt tuned on live runs
+Changes driven by observed output, not guesses:
+- "Search at least once for every interest" and "retry once with a broader word": music was
+  dropped after `"music cafe"` returned nothing.
+- "Use at least three quarters of the available time": the first plan used 2 of 4 hours.
+- "Call a place vegetarian only if its OSM tags or name say so": an untagged cafe was called
+  vegetarian. The UI also shows each venue's OSM facts (diet, cuisine, hours) so users can check.
+- "Only places a visitor can walk into": a music school was suggested.
+- "Tradeoffs must be true": a plan claimed it was over budget when it was not.
+- Renamed the plan's `title` to `headline`: the model kept omitting it, likely confusing it with
+  each stop's `title`, which cost a wasted round trip on almost every run.

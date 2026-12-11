@@ -23,7 +23,7 @@ export type PlanRequest = z.infer<typeof planRequestSchema>;
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM");
 
 export const planSchema = z.object({
-  title: z.string().describe("Catchy plan title"),
+  headline: z.string().describe("Catchy name for the whole day, e.g. 'Slow greens and filter coffee'"),
   summary: z.string().describe("Two sentences on why this plan fits the user's mood and constraints"),
   stops: z
     .array(

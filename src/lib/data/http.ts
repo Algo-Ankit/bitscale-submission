@@ -10,3 +10,13 @@ export async function fetchJson<T>(fetchFn: typeof fetch, service: string, url: 
   if (!response.ok) throw new Error(`${service} responded ${response.status}`);
   return response.json() as Promise<T>;
 }
+
+const NOMINATIM_INTERVAL_MS = process.env.NODE_ENV === "test" ? 0 : 1000;
+let nextNominatimSlot = 0;
+
+export async function waitForNominatim(): Promise<void> {
+  const now = Date.now();
+  const wait = Math.max(0, nextNominatimSlot - now);
+  nextNominatimSlot = now + wait + NOMINATIM_INTERVAL_MS;
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait));
+}

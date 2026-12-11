@@ -51,6 +51,20 @@ describe("searchPlaces", () => {
     expect(urls[1]).toContain("photon.komoot.io");
   });
 
+  it("tries Photon when Nominatim finds nothing", async () => {
+    const { fetchFn } = fakeFetch([], photonResults);
+
+    const places = await searchPlaces({ query: "park", near: center }, fetchFn);
+
+    expect(places.map((p) => p.name)).toEqual(["Cubbon Park"]);
+  });
+
+  it("returns no places when every source finds nothing", async () => {
+    const { fetchFn } = fakeFetch([], { features: [] });
+
+    expect(await searchPlaces({ query: "ice rink", near: center }, fetchFn)).toEqual([]);
+  });
+
   it("throws when every place source fails", async () => {
     const { fetchFn } = fakeFetch(503, 503);
 
