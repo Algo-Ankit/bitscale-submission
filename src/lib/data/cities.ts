@@ -15,7 +15,7 @@ interface NominatimResult {
 }
 
 export async function findCities(query: string, fetchFn: typeof fetch = fetch): Promise<City[]> {
-  const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "3", featureType: "city", "accept-language": "en" });
+  const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "3", featureType: "settlement", "accept-language": "en" });
   await waitForNominatim();
   const results = await fetchJson<NominatimResult[]>(
     fetchFn,

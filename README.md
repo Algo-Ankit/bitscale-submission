@@ -2,9 +2,14 @@
 
 An AI agent that plans a Saturday around your city, budget, time, mood, interests and constraints, using **real places** from OpenStreetMap and the **real forecast** for the coming Saturday.
 
-**Live app:** _added after deploy_
+**Live app:** https://saturday-planner-chi.vercel.app
 
-Try the three presets on the page: a tired vegetarian foodie in Bangalore (the assignment's example), a vague request that makes the agent ask questions, and a tiny budget in rainy Paris.
+Try the three presets on the page: a tired vegetarian foodie in Bangalore (the assignment's example), a vague request that makes the agent ask questions, and a tiny budget in rainy Paris. You can also paste the assignment's JSON with "Paste JSON instead", or call the API directly:
+
+```bash
+curl -N https://saturday-planner-chi.vercel.app/api/plan -H "Content-Type: application/json" \
+  -d '{"city":"Bangalore","budget":2000,"available_time":"4 hours","mood":"tired but wants to do something fun","interests":["food","music","walks"],"constraints":["vegetarian","avoid crowded places"]}'
+```
 
 ## How it works
 
@@ -47,7 +52,7 @@ npm run dev                  # http://localhost:3000
 `GEMINI_MODEL` is optional (default `gemini-3.5-flash-lite`, chosen for latency; see [DECISIONS.md](DECISIONS.md) 008).
 
 ```bash
-npm test         # 40 tests: planning rules, data adapters, agent loop, API route
+npm test         # 41 tests: planning rules, data adapters, agent loop, API route
 npm run lint
 npm run build
 ```

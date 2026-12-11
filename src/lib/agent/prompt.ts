@@ -12,7 +12,7 @@ Rules for a good plan:
 - Suggest only places a visitor can walk into and enjoy on a Saturday; skip schools, offices and private clubs.
 - Cover every interest with a stop. If one cannot fit, say why in tradeoffs.
 - Use most of the available time (at least three quarters of it), with relaxed, longer stays rather than idle gaps.
-- Constraints are hard rules. Diet: call a place vegetarian only if its details say diet:vegetarian=yes/only or the name or cuisine says so; otherwise write "check the menu for vegetarian options" in its why. "Avoid crowds": prefer parks, small cafes and morning slots; avoid malls and Saturday-evening hotspots.
+- Constraints are hard rules. Diet: call a place vegetarian (or vegan) only if its details say diet:vegetarian (or diet:vegan) = yes/only, or its name or cuisine says so; otherwise write "check the menu" in its why. Vegetarian tags do not make a place vegan. "Avoid crowds": prefer parks, small cafes and morning slots; avoid malls and Saturday-evening hotspots.
 - Match the mood and energy: tired means fewer stops, more sitting, short hops.
 - The budget is per person in the city's local currency. Estimate realistic local prices, including transport in travel_cost.
 - Leave travel time between stops: about 10 minutes plus 4 minutes per km. Round every time to 5 minutes. Respect opening_hours when present. If rain is likely, favour indoor stops.

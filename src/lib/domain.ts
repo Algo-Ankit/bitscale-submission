@@ -14,10 +14,15 @@ export const preferencesSchema = z.object({
 });
 export type Preferences = z.infer<typeof preferencesSchema>;
 
-export const planRequestSchema = z.object({
-  preferences: preferencesSchema,
-  clarifications: z.array(z.object({ question: z.string(), answer: z.string().trim().min(1) })).max(4).default([]),
-});
+const isBarePreferences = (body: unknown) => typeof body === "object" && body !== null && !("preferences" in body);
+
+export const planRequestSchema = z.preprocess(
+  (body) => (isBarePreferences(body) ? { preferences: body } : body),
+  z.object({
+    preferences: preferencesSchema,
+    clarifications: z.array(z.object({ question: z.string(), answer: z.string().trim().min(1) })).max(4).default([]),
+  }),
+);
 export type PlanRequest = z.infer<typeof planRequestSchema>;
 
 const clockTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Use 24h HH:MM");

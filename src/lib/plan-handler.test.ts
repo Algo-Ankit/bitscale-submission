@@ -27,6 +27,12 @@ describe("POST /api/plan", () => {
     expect(lines.map((event) => event.type)).toEqual(["tool_call", "tool_result", "clarify"]);
   });
 
+  it("accepts the assignment's raw preferences JSON without a wrapper", async () => {
+    const response = await planHandler(deps)(post(validBody.preferences));
+
+    expect(response.status).toBe(200);
+  });
+
   it("rejects invalid preferences with a readable message", async () => {
     const response = await planHandler(deps)(post({ preferences: { ...validBody.preferences, available_time: "a while" } }));
 

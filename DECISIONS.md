@@ -93,3 +93,11 @@ Changes driven by observed output, not guesses:
 - "Tradeoffs must be true": a plan claimed it was over budget when it was not.
 - Renamed the plan's `title` to `headline`: the model kept omitting it, likely confusing it with
   each stop's `title`, which cost a wasted round trip on almost every run.
+
+## 010 — Accept the assignment's JSON as-is; find towns, not just cities
+- `POST /api/plan` accepts the bare preferences object from the brief as well as
+  `{ preferences, clarifications }`, and the form has "Paste JSON instead", so reviewers can use
+  the brief's exact input.
+- The city lookup uses Nominatim `featureType=settlement` instead of `city`: a live test with
+  Longyearbyen (a town) returned "no city found". `settlement` still resolves Bengaluru and the three
+  Springfields correctly.

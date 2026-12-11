@@ -1,6 +1,7 @@
 "use client";
 
 import type { Preferences } from "@/lib/domain";
+import { JsonImport } from "./json-import";
 import { PRESETS } from "./presets";
 
 export interface FormValues {
@@ -60,6 +61,7 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
           </button>
         ))}
       </div>
+      <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
 
       <div className="mt-6 space-y-4">
         {FIELDS.map((field) => (
