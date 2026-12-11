@@ -4,9 +4,10 @@
   --color-paper: #fbf8f1;
   --color-paper-2: #f3eee3;
   --color-line: #e6dfd0;
-  --color-ink: #1c2430;
-  --color-ink-2: #3d4654;
-  --color-muted: #5f6876;
+  --color-ink: #1d1a33;
+  --color-ink-2: #3f3b5c;
+  --color-muted: #57536f;
+  --color-dusk: #a99ccf;
   --color-sun: #f0b02c;
   --color-sun-deep: #8a5a00;
   --color-ok: #2f6b4f;
@@ -26,9 +27,173 @@
 }
 
 body {
-  background-color: var(--color-paper);
+  background: linear-gradient(160deg, #fbefe6 0%, #f3e6f2 55%, #e6eefb 100%) fixed;
   color: var(--color-ink);
   font-family: var(--font-sans);
+}
+
+.aurora {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.aurora > span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  will-change: transform;
+  animation: var(--drift) ease-in-out infinite alternate;
+}
+
+.aurora > span:nth-child(1) {
+  --drift: drift-1 26s;
+  width: 52vw;
+  height: 52vw;
+  left: -12vw;
+  top: -18vw;
+  opacity: 0.8;
+  background: radial-gradient(circle at 40% 40%, #ffc58f, #ff9a76 60%, transparent 72%);
+}
+
+.aurora > span:nth-child(2) {
+  --drift: drift-2 32s;
+  width: 46vw;
+  height: 46vw;
+  right: -10vw;
+  top: -8vw;
+  opacity: 0.75;
+  background: radial-gradient(circle, #b9a2ff, #9d86ff 55%, transparent 72%);
+}
+
+.aurora > span:nth-child(3) {
+  --drift: drift-3 36s;
+  width: 50vw;
+  height: 50vw;
+  left: 18vw;
+  bottom: -26vw;
+  opacity: 0.75;
+  background: radial-gradient(circle, #8fd3ff, #6fb8ff 55%, transparent 72%);
+}
+
+.aurora > span:nth-child(4) {
+  --drift: drift-4 28s;
+  width: 34vw;
+  height: 34vw;
+  right: 8vw;
+  bottom: -6vw;
+  opacity: 0.6;
+  background: radial-gradient(circle, #ffe08a, #ffc65c 55%, transparent 72%);
+}
+
+.aurora > span:nth-child(5) {
+  --drift: drift-5 40s;
+  width: 30vw;
+  height: 30vw;
+  left: 30vw;
+  top: 12vw;
+  opacity: 0.45;
+  background: radial-gradient(circle, #ff9fb3, #ff7f9e 55%, transparent 72%);
+}
+
+.aurora::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: 0.16;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+@keyframes drift-1 {
+  to {
+    transform: translate(14vw, 10vw) scale(1.12);
+  }
+}
+
+@keyframes drift-2 {
+  to {
+    transform: translate(-16vw, 12vw) scale(0.9);
+  }
+}
+
+@keyframes drift-3 {
+  to {
+    transform: translate(-10vw, -14vw) scale(1.15);
+  }
+}
+
+@keyframes drift-4 {
+  to {
+    transform: translate(-18vw, -10vw) scale(1.2);
+  }
+}
+
+@keyframes drift-5 {
+  to {
+    transform: translate(12vw, 14vw) scale(0.85);
+  }
+}
+
+.glass {
+  background: rgb(255 255 255 / 0.46);
+  -webkit-backdrop-filter: blur(28px) saturate(170%);
+  backdrop-filter: blur(28px) saturate(170%);
+  border: 1px solid rgb(255 255 255 / 0.7);
+  border-radius: 28px;
+  corner-shape: squircle;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.8),
+    0 1px 2px rgb(40 30 80 / 0.06),
+    0 18px 50px -12px rgb(60 40 110 / 0.22);
+}
+
+.glass-pill {
+  background: rgb(255 255 255 / 0.5);
+  -webkit-backdrop-filter: blur(24px) saturate(180%);
+  backdrop-filter: blur(24px) saturate(180%);
+  border: 1px solid rgb(255 255 255 / 0.75);
+  border-radius: 9999px;
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.85),
+    0 10px 30px -10px rgb(60 40 110 / 0.3);
+}
+
+.logo-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-pop 520ms cubic-bezier(0.34, 1.6, 0.5, 1) both;
+}
+
+.logo-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: logo-halo 3.2s ease-in-out infinite;
+}
+
+.animate-float {
+  animation: float 7s ease-in-out infinite;
+}
+
+@keyframes float {
+  50% {
+    transform: translateY(-12px) rotate(-2deg);
+  }
+}
+
+@keyframes logo-pop {
+  from {
+    transform: scale(0);
+  }
+}
+
+@keyframes logo-halo {
+  50% {
+    transform: scale(1.2);
+    opacity: 0.12;
+  }
 }
 
 :focus-visible {
@@ -37,7 +202,7 @@ body {
 }
 
 .sky-band {
-  background: linear-gradient(180deg, var(--sky, var(--color-paper-2)) 0%, transparent 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--sky, var(--color-paper-2)) 70%, transparent) 0%, transparent 100%);
 }
 
 @keyframes rise {

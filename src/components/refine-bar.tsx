@@ -23,7 +23,7 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
 
   return (
     <section
-      className="animate-rise rounded-2xl border border-ink/10 bg-paper p-5 shadow-[0_6px_24px_rgb(28_36_48/0.05)] sm:p-6"
+      className="glass animate-rise p-5 sm:p-6"
       aria-label="Adjust this plan"
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -36,7 +36,7 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
             key={label}
             type="button"
             onClick={() => onRefine(request)}
-            className="rounded-full border border-ink/12 bg-paper-2/70 px-3.5 py-1.5 text-sm font-medium text-ink transition-[background-color,border-color,transform] hover:border-sun/70 hover:bg-paper-2 active:scale-[0.97]"
+            className="rounded-full border border-ink/12 bg-white/35 px-3.5 py-1.5 text-sm font-medium text-ink transition-[background-color,border-color,transform] hover:border-sun/70 hover:bg-white/50 active:scale-[0.97]"
           >
             {label}
           </button>
@@ -57,7 +57,7 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
           onChange={(event) => setText(event.target.value)}
           placeholder="Or say what to change, e.g. start after lunch or add a bookstore"
           aria-label="What to change"
-          className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white px-3.5 py-2 text-sm placeholder:text-muted/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
+          className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white/70 px-3.5 py-2 text-sm placeholder:text-muted/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
         />
         <button
           type="submit"

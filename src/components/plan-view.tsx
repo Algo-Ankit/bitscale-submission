@@ -82,7 +82,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
   const externalMap = mapStops.length > 0 ? mapsLink(mapStops, city) : undefined;
 
   return (
-    <article className="animate-rise overflow-hidden rounded-2xl border border-ink/10 bg-paper shadow-[0_14px_42px_rgb(28_36_48/0.07)]">
+    <article className="glass animate-rise overflow-hidden">
       <header
         className="sky-band p-6 sm:p-8"
         style={{ "--sky": skyFor(plan.stops[0]?.start) } as CSSProperties}
@@ -96,7 +96,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
         </p>
       </header>
 
-      <div className="border-y border-ink/10 bg-paper-2/55">
+      <div className="border-y border-ink/10 bg-white/35">
         <dl className="grid grid-cols-1 divide-y divide-ink/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Stat
             label="Estimated spend"
@@ -148,7 +148,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
                 className={`rounded-xl border px-4 py-2.5 text-sm ${
                   issue.severity === "error"
                     ? "border-alert/25 bg-alert/8 text-alert"
-                    : "border-sun/40 bg-paper-2 text-ink"
+                    : "border-sun/40 bg-white/50 text-ink"
                 }`}
               >
                 {issue.message}
@@ -202,14 +202,14 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
             {route ? (
               <RouteMap stops={mapStops} route={route} city={city} />
             ) : (
-              <div className="h-96 rounded-xl border border-ink/10 bg-paper-2 motion-safe:animate-pulse" />
+              <div className="h-96 rounded-xl border border-ink/10 bg-white/50 motion-safe:animate-pulse" />
             )}
           </section>
         )}
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {plan.tradeoffs.length > 0 && (
-            <section className="rounded-xl border border-ink/10 bg-white/80 p-5">
+            <section className="rounded-xl border border-ink/10 bg-white/45 p-5">
               <h3 className="font-display text-base font-semibold tracking-tight">Trade-offs I made</h3>
               <ul className="mt-2.5 list-disc space-y-1.5 pl-5 text-sm leading-relaxed text-muted">
                 {plan.tradeoffs.map((tradeoff) => (
@@ -220,7 +220,7 @@ export function PlanView({ result, budget, city, onFeedback }: Props) {
               </ul>
             </section>
           )}
-          <section className="rounded-xl border border-ink/8 bg-paper-2/75 p-5">
+          <section className="rounded-xl border border-ink/8 bg-white/35 p-5">
             <h3 className="font-display text-base font-semibold tracking-tight">If plans change</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink">{plan.backup_plan}</p>
           </section>
@@ -258,8 +258,8 @@ function BudgetProof({
   ].filter((segment) => segment.amount > 0);
 
   return (
-    <details open className="group border-t border-ink/10 bg-paper/75">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm select-none hover:bg-paper-2/50 sm:px-8">
+    <details open className="group border-t border-ink/10 bg-white/20">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm select-none hover:bg-white/35 sm:px-8">
         <span className="flex items-center gap-2 font-display font-semibold text-ink">
           <span aria-hidden className="size-2 rounded-full bg-ok" />
           How this budget adds up
@@ -278,7 +278,7 @@ function BudgetProof({
         </span>
       </summary>
 
-      <div className="border-t border-ink/8 bg-white/80 px-4 py-4 sm:px-8">
+      <div className="border-t border-ink/8 bg-white/45 px-4 py-4 sm:px-8">
         {segments.length > 0 && (
           <div className="mb-4">
             <div
@@ -322,7 +322,7 @@ function BudgetProof({
               <li key={`${i}-${stop.title}`} className="flex items-start justify-between gap-4 py-2.5 first:pt-0">
                 <div className="min-w-0">
                   <p className="font-medium text-ink">
-                    <span className="mr-1.5 inline-grid size-5 place-items-center rounded-full bg-paper-2 font-display text-[11px] font-bold text-ink">
+                    <span className="mr-1.5 inline-grid size-5 place-items-center rounded-full bg-white/50 font-display text-[11px] font-bold text-ink">
                       {i + 1}
                     </span>
                     {stop.title}
@@ -372,7 +372,7 @@ function BudgetProof({
         </div>
 
         {plan.budget_note && (
-          <p className="mt-3 rounded-lg bg-paper-2/70 px-3 py-2 text-xs leading-relaxed text-muted">
+          <p className="mt-3 rounded-lg bg-white/35 px-3 py-2 text-xs leading-relaxed text-muted">
             <strong className="font-semibold text-ink">Estimate note:</strong> {plan.budget_note}
           </p>
         )}
@@ -463,7 +463,7 @@ interface StopProps {
 const FORECAST_STYLE: Record<StopForecast["tone"], string> = {
   rain: "bg-rain/10 text-rain border-rain/25",
   showers: "bg-rain/5 text-rain border-rain/15",
-  dry: "bg-paper-2 text-muted border-line",
+  dry: "bg-white/50 text-muted border-line",
   sunset: "bg-sun/15 text-sun-deep border-sun/40",
 };
 
@@ -495,7 +495,7 @@ function Stop({ index, stop, place, city, forecast, onFeedback }: StopProps) {
         <div className="animate-rise" style={delayStyle(arrives + 80)}>
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
           <h4 className="font-display text-lg font-semibold tracking-tight sm:text-xl">{stop.title}</h4>
-          <span className="rounded-full bg-paper-2 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-ink">
+          <span className="rounded-full bg-white/50 px-2.5 py-0.5 font-mono text-xs font-semibold tabular-nums text-ink">
             {stop.estimated_cost === 0 ? "Free" : `~${stop.estimated_cost}`}
           </span>
         </div>
@@ -527,7 +527,7 @@ function Stop({ index, stop, place, city, forecast, onFeedback }: StopProps) {
             {breakdown.map((entry, idx) => (
               <li
                 key={`${entry.item}-${idx}`}
-                className="rounded-md border border-line bg-white px-2 py-0.5 font-mono tabular-nums"
+                className="rounded-md border border-line bg-white/70 px-2 py-0.5 font-mono tabular-nums"
               >
                 {entry.item} · <strong className="font-semibold text-ink">{entry.amount === 0 ? "Free" : entry.amount}</strong>
               </li>
@@ -549,7 +549,7 @@ function Stop({ index, stop, place, city, forecast, onFeedback }: StopProps) {
         <p className="mt-2.5 text-[0.94rem] leading-relaxed text-ink/95">{stop.why}</p>
 
         {hasInsiderTips && (
-          <div className="mt-3 space-y-2 rounded-xl border border-line bg-paper-2 px-3.5 py-3 text-sm">
+          <div className="mt-3 space-y-2 rounded-xl border border-line bg-white/50 px-3.5 py-3 text-sm">
             {famousFor && (
               <p className="leading-relaxed text-ink">
                 <span className="mr-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Known for</span>
@@ -562,7 +562,7 @@ function Stop({ index, stop, place, city, forecast, onFeedback }: StopProps) {
                 {mustTry.map((item, idx) => (
                   <span
                     key={`${item}-${idx}`}
-                    className="rounded-full border border-line bg-white px-2.5 py-0.5 text-xs font-medium text-ink"
+                    className="rounded-full border border-line bg-white/70 px-2.5 py-0.5 text-xs font-medium text-ink"
                   >
                     {item}
                   </span>
@@ -638,7 +638,7 @@ function NotForMe({ onSubmit }: { onSubmit(reason: string): void }) {
         onChange={(event) => setReason(event.target.value)}
         placeholder="What didn't you like? (optional)"
         aria-label="What didn't you like about this stop?"
-        className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white px-3 py-1.5 text-sm placeholder:text-muted/45 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
+        className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white/70 px-3 py-1.5 text-sm placeholder:text-muted/45 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
       />
       <button
         type="submit"

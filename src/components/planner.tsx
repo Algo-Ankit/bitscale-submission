@@ -84,7 +84,7 @@ export function Planner() {
       </div>
       <div ref={results} className="min-w-0 scroll-mt-20 space-y-5">
         {events.length === 0 && !running && (
-          <section className="animate-rise flex flex-col items-center rounded-2xl border border-dashed border-line bg-paper/70 px-6 py-12 text-center [--delay:300ms] sm:py-16">
+          <section className="glass animate-rise flex flex-col items-center px-6 py-12 text-center [--delay:300ms] sm:py-16">
             <DayArc progress={0} className="w-44" />
             <h2 className="mt-5 font-display text-2xl font-bold tracking-tight">Your Saturday rises here</h2>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
@@ -116,7 +116,7 @@ export function Planner() {
         {outcome?.type === "error" && (
           <div
             role="alert"
-            className="animate-rise flex items-start gap-3 rounded-2xl border border-alert/25 bg-alert/8 p-5 text-sm text-alert"
+            className="glass animate-rise flex items-start gap-3 !bg-alert/10 p-5 text-sm text-alert"
           >
             <span aria-hidden className="mt-0.5 font-bold">
               !

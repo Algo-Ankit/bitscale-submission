@@ -108,7 +108,7 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
         min={field.type === "number" ? 0 : undefined}
         placeholder={field.placeholder}
         onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-[0.94rem] text-ink placeholder:text-muted/45 transition-colors hover:border-ink/28 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50 disabled:bg-paper-2/50"
+        className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white/70 px-3.5 py-2.5 text-[0.94rem] text-ink placeholder:text-muted/45 transition-colors hover:border-ink/28 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50 disabled:bg-white/35"
       />
       {field.hint && <span className="mt-1 block text-xs text-muted">{field.hint}</span>}
     </label>
@@ -116,7 +116,7 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
 
   return (
     <form
-      className="rounded-2xl border border-ink/10 bg-paper p-5 shadow-[0_10px_34px_rgb(28_36_48/0.06)] sm:p-6"
+      className="glass p-5 sm:p-6"
       onSubmit={(event) => {
         event.preventDefault();
         onSubmit();
@@ -148,8 +148,8 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
               onClick={() => onChange(presetValues)}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition-[color,background-color,border-color,transform] active:scale-[0.97] disabled:opacity-50 ${
                 active
-                  ? "border-sun bg-paper-2 text-ink shadow-2xs"
-                  : "border-ink/10 bg-paper-2/80 text-muted hover:border-sun/60 hover:bg-paper-2/70 hover:text-ink"
+                  ? "border-sun bg-white text-ink shadow-xs"
+                  : "border-ink/10 bg-white/35 text-muted hover:border-sun/60 hover:bg-white/35 hover:text-ink"
               }`}
             >
               {preset.label}

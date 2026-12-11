@@ -295,3 +295,15 @@ across one Saturday.
   turns every animation and transition off so elements rest in their final state.
 - The "How it works" brochure cards and the hero pill were removed; the empty state is the arc and one
   line.
+
+## 029 — "Sixth day" logo, aurora background and frosted glass
+Owner found 027 too plain and asked to rebuild the frontend piece by piece, starting with a logo and a
+background to sit glass tiles on. Three logo concepts were shown on a preview page; the owner chose
+"Sixth day": seven dots for the week rising in an arc, the sixth a glowing sun, over a horizon line.
+- `components/logo.tsx` draws the mark (dots pop in, the sun's halo breathes); `app/icon.svg` is the
+  same mark as the favicon and replaces the default `favicon.ico`.
+- The page sits on a CSS-only aurora: five blurred peach, coral, lavender, sky and butter blobs drifting
+  on 26–40 s loops under a light film grain. No image is downloaded.
+- Every card is frosted glass (`.glass`: 28px squircle corners, backdrop blur and saturation, white
+  edge highlight, soft lavender shadow); the header is a floating `.glass-pill`, as is the footer.
+- Ink shifts to a deep violet (`#1d1a33`) to sit with the logo and background.

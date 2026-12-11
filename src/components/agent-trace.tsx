@@ -51,13 +51,13 @@ export function AgentTrace({ events, running, seconds }: { events: AgentEvent[];
     <details
       key={running ? "live" : "done"}
       open={running}
-      className="animate-rise group overflow-hidden rounded-2xl border border-line bg-paper shadow-[0_8px_28px_rgb(28_36_48/0.05)] transition-colors hover:border-ink/15"
+      className="glass animate-rise group overflow-hidden"
     >
       <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-3.5 select-none">
         <DayArc progress={dayProgress(steps, running, events)} live={running} className="w-20 shrink-0" />
         <span className="font-display text-[1.05rem] font-semibold tracking-tight">{title}</span>
         {meta && (
-          <span className="rounded-full bg-paper-2 px-2.5 py-0.5 font-mono text-xs tabular-nums text-muted">{meta}</span>
+          <span className="rounded-full bg-white/50 px-2.5 py-0.5 font-mono text-xs tabular-nums text-muted">{meta}</span>
         )}
         <span
           aria-hidden
@@ -66,7 +66,7 @@ export function AgentTrace({ events, running, seconds }: { events: AgentEvent[];
           ›
         </span>
       </summary>
-      <ol className="space-y-3 border-t border-line bg-white/50 px-5 py-4" aria-live="polite">
+      <ol className="space-y-3 border-t border-white/60 bg-white/25 px-5 py-4" aria-live="polite">
         {steps.length === 0 && running && <li className="animate-rise text-sm text-muted">Waking the planner…</li>}
         {steps.map((step, i) => (
           <li key={i} className="animate-rise grid grid-cols-[1.25rem_1fr] gap-x-3 text-sm [--rise:6px]">
@@ -74,7 +74,7 @@ export function AgentTrace({ events, running, seconds }: { events: AgentEvent[];
             <div className="min-w-0">
               <p className="flex flex-wrap items-baseline gap-1.5 font-medium text-ink">
                 <span>{step.label}</span>
-                <code className="rounded bg-paper-2 px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted">
+                <code className="rounded bg-white/50 px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted">
                   {step.tool}
                 </code>
               </p>

@@ -1,5 +1,6 @@
+import Link from "next/link";
 import type { CSSProperties } from "react";
-import { DayArc } from "@/components/day-arc";
+import { LogoMark } from "@/components/logo";
 import { Planner } from "@/components/planner";
 import { RiseWords } from "@/components/rise-words";
 
@@ -9,17 +10,23 @@ const HEADLINE = "Plan a Saturday that fits how you actually feel.";
 export default function Home() {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-0 z-20 border-b border-line bg-paper/80 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 py-3.5 sm:px-6">
-          <div className="flex items-center gap-2.5">
-            <span aria-hidden className="size-4 rounded-full bg-sun shadow-[0_0_0_4px_rgb(240_176_44/0.24)]" />
-            <span className="font-display text-lg font-bold tracking-tight">Saturday Planner</span>
-          </div>
-          <nav aria-label="Project links" className="flex items-center gap-5 text-sm font-medium text-muted">
-            <a className="transition-colors hover:text-ink" href={`${REPO}#how-it-works`}>
+      <header className="sticky top-4 z-20 px-4">
+        <div className="glass-pill animate-rise mx-auto flex w-full max-w-2xl items-center justify-between gap-3 py-1.5 pr-1.5 pl-2.5">
+          <Link href="/" className="flex items-center gap-2 rounded-full pr-2">
+            <LogoMark animated className="size-8 drop-shadow-[0_4px_10px_rgb(60_40_110/0.25)]" />
+            <span className="font-display text-[1.05rem] font-bold tracking-tight">saturday</span>
+          </Link>
+          <nav aria-label="Project links" className="flex items-center gap-1 text-sm font-medium text-ink-2">
+            <a
+              className="rounded-full px-3.5 py-2 transition-[background-color,color,transform] hover:bg-white/70 hover:text-ink active:scale-[0.96]"
+              href={`${REPO}#how-it-works`}
+            >
               How it works
             </a>
-            <a className="transition-colors hover:text-ink" href={REPO}>
+            <a
+              className="rounded-full bg-ink px-4 py-2 text-white shadow-[0_6px_16px_-6px_rgb(29_26_51/0.6)] transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.96]"
+              href={REPO}
+            >
               Source
             </a>
           </nav>
@@ -27,8 +34,8 @@ export default function Home() {
       </header>
 
       <main className="flex-1">
-        <section className="sky-band [--sky:#fff4dc]">
-          <div className="mx-auto flex max-w-6xl items-end justify-between gap-8 px-4 pt-10 pb-8 sm:px-6 lg:pt-14">
+        <section>
+          <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-4 pt-12 pb-10 sm:px-6 lg:pt-16">
             <div className="max-w-3xl">
               <h1 className="font-display text-4xl font-extrabold leading-[1.04] tracking-tight sm:text-5xl lg:text-6xl">
                 <RiseWords text={HEADLINE} />
@@ -41,7 +48,9 @@ export default function Home() {
                 hour-by-hour forecast, and lays out a day it has checked against every limit you gave it.
               </p>
             </div>
-            <DayArc progress={0.32} rising className="hidden w-56 shrink-0 md:block lg:w-64" />
+            <div className="animate-float hidden shrink-0 md:block">
+              <LogoMark animated className="size-40 drop-shadow-[0_28px_40px_rgb(60_40_110/0.3)] lg:size-48" />
+            </div>
           </div>
         </section>
 
@@ -50,7 +59,7 @@ export default function Home() {
         </div>
       </main>
 
-      <footer className="mt-10 border-t border-line bg-paper-2/60 py-6 text-center text-xs text-muted">
+      <footer className="glass-pill mx-auto mt-6 mb-8 w-fit max-w-[calc(100%-2rem)] px-5 py-2.5 text-center text-xs text-ink-2">
         Places ©{" "}
         <a className="underline decoration-ink/30 underline-offset-2 hover:text-ink" href="https://www.openstreetmap.org/copyright">
           OpenStreetMap contributors

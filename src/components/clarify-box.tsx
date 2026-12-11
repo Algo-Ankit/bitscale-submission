@@ -12,7 +12,7 @@ export function ClarifyBox({ questions, onAnswer }: Props) {
 
   return (
     <form
-      className="animate-rise rounded-2xl border-2 border-sun/80 bg-paper p-6 shadow-[0_10px_30px_rgb(28_36_48/0.07)]"
+      className="glass animate-rise p-6 ring-2 ring-sun/70"
       onSubmit={(event) => {
         event.preventDefault();
         onAnswer(questions.map((question, i) => ({ question, answer: answers[i] })));
@@ -28,7 +28,7 @@ export function ClarifyBox({ questions, onAnswer }: Props) {
             value={answers[i]}
             placeholder="Type your answer…"
             onChange={(event) => setAnswers(answers.map((a, j) => (j === i ? event.target.value : a)))}
-            className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white px-3.5 py-2.5 text-sm placeholder:text-muted/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
+            className="mt-1.5 w-full rounded-xl border border-ink/15 bg-white/70 px-3.5 py-2.5 text-sm placeholder:text-muted/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
           />
         </label>
       ))}
