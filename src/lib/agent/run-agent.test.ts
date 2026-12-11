@@ -235,12 +235,21 @@ describe("runAgent", () => {
     ]);
   });
 
-  it("turns a model failure into a readable error event", async () => {
-    const { client } = scriptedLlm(new Error("quota exceeded"));
+  it.each([503, 429])("tells the user the planner is busy when the provider answers %i", async (status) => {
+    const rawProviderBody = '{"error":{"code":503,"message":"This model is currently experiencing high demand"}}';
+    const { client } = scriptedLlm(Object.assign(new Error(rawProviderBody), { status }));
 
     const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
 
-    expect(events).toEqual([{ type: "error", message: "The AI planner failed: quota exceeded" }]);
+    expect(events).toEqual([{ type: "error", message: "The planner is busy right now. Try again in a minute." }]);
+  });
+
+  it("turns any other model failure into a short generic error without provider details", async () => {
+    const { client } = scriptedLlm(new Error('{"error":{"code":500,"message":"internal"}}'));
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+
+    expect(events).toEqual([{ type: "error", message: "The AI planner failed. Please try again." }]);
   });
 
   it("reports a failing tool to the agent so it can fall back instead of crashing", async () => {

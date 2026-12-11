@@ -50,7 +50,7 @@ OSM has no prices or crowd data, so the model estimates cost and crowding and sa
 | Unknown / ambiguous city | geocoder returns candidates or a clear error; the agent asks or stops |
 | No matching places / OSM down | search returns an empty list with a note; the agent builds a clearly labelled fallback plan of generic ideas |
 | Invalid plan | `submit_plan` returns issues; the model revises (max 2 rejections, then the plan ships with visible warnings) |
-| Model overloaded (503) or rate-limited (429) | SDK retries up to 4 attempts with exponential backoff |
+| Model overloaded (503) or rate-limited (429) | SDK retries up to 4 attempts with exponential backoff; if it still fails the user sees "The planner is busy right now. Try again in a minute." (see 027) |
 | LLM error / missing key / runaway loop | a single `error` event with a human-readable message; loop capped at 12 steps |
 | Model calls an unknown tool or sends bad arguments | the error goes back to the model as the tool result and it retries |
 
@@ -267,3 +267,9 @@ Screenshot and venue-link audit on live plans exposed three remaining quality ga
 To prevent zigzagging routes, repetitive café picks, and unrealistic travel gaps across Saturday peak hours:
 - **DBSCAN clustering + multi-objective scoring + exact TSP (`src/lib/intelligence/cluster-places.ts`):** `rank_neighborhoods` clusters all discovered venues via DBSCAN (`epsKm = 1.8`, `minPts = 2`, singleton fallback), scores pockets on interest/query coverage, OSM prominence, spatial compactness, constraint alignment, and rain suitability, orders up to 6 stops per pocket via exact shortest Hamiltonian path (TSP) to eliminate backtracking, and extracts rejected venue names from refinement/replacement clarifications (`excludeNames`) so repeat runs surface fresh pockets.
 - **Saturday traffic & multimodal routing (`src/lib/intelligence/traffic.ts`, `src/lib/data/route.ts`):** `walkingRoute` fetches OSRM foot + car legs in parallel (`Leg.driveMinutes` with urban fallback); `estimateRideTraffic` applies Saturday time-of-day multipliers (light `<10:30` / `>=21:30`, moderate `10:30–16:30`, heavy `16:30–21:30`) plus rain penalties (`>=60%`). Both `validatePlan` travel gaps and `PlanView` hop cards use these estimates, and when `GOOGLE_MAPS_API_KEY` is configured on the server, `rank_neighborhoods` automatically enriches top-cluster hops with live `duration_in_traffic` via Google Directions while remaining 100% keyless by default.
+
+## 027 � Most important city wins, and provider errors never reach the user raw
+A live run of the "Tiny budget in Paris" preset resolved `find_city("Paris")` to Paris, Tennessee, and a Gemini 503 showed its raw JSON body in the error box.
+- **City ranking:** candidates were sorted by place size alone, so several same-sized "Paris" cities were ordered by whichever geocoder answered first. `findCities` now sorts by size, then by Nominatim's `importance` score (Photon has none and counts as 0, keeping its own order). The preset also says `Paris, France`.
+- **Error mapping:** `run-agent` builds the error event with `plannerFailureMessage` (`src/lib/errors.ts`): status 429 or 503 gives "The planner is busy right now. Try again in a minute."; anything else gives "The AI planner failed. Please try again." The Gemini-specific 429 rewrite in `gemini.ts` is gone, since one place now owns the wording. The evals runner detects the busy message to wait out a rate limit.
+- **No extra retry:** the SDK already retries 429/503 four times with backoff (004), so a second retry loop in the agent would only add latency inside Vercel's 60 s limit.

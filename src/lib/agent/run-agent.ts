@@ -1,5 +1,5 @@
 import type { PlanRequest } from "../domain";
-import { errorMessage } from "../errors";
+import { plannerFailureMessage } from "../errors";
 import { nextSaturday, parseDuration } from "../time";
 import type { AgentEvent } from "./events";
 import type { LlmClient, LlmReply, ToolResult } from "./llm";
@@ -33,7 +33,7 @@ export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGen
     try {
       reply = await session.send(input);
     } catch (error) {
-      yield { type: "error", message: `The AI planner failed: ${errorMessage(error)}` };
+      yield { type: "error", message: plannerFailureMessage(error) };
       return;
     }
     for (const text of reply.thoughts) yield { type: "thought", text };
