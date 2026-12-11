@@ -2,6 +2,12 @@ import { clockMinutes } from "../time";
 
 export type TrafficLevel = "light" | "moderate" | "heavy";
 
+export interface SaturdayTraffic {
+  multiplier: number;
+  level: TrafficLevel;
+  label: string;
+}
+
 export interface RideEstimate {
   minutes: number;
   level: TrafficLevel;
@@ -18,12 +24,13 @@ export interface RideTrafficInput {
 const MORNING_LIGHT_END = 10 * 60 + 30;
 const AFTERNOON_MODERATE_END = 16 * 60 + 30;
 const EVENING_HEAVY_END = 21 * 60 + 30;
-const URBAN_MIN_PER_KM = 2.75;
-const PICKUP_OVERHEAD_MIN = 4;
-const RAIN_THRESHOLD_PCT = 60;
+export const URBAN_DRIVE_MIN_PER_KM = 2.75;
+export const PICKUP_OVERHEAD_MIN = 4;
+export const RAIN_THRESHOLD_PCT = 60;
 const RAIN_MULTIPLIER = 0.25;
+const LABELS: Record<TrafficLevel, string> = { light: "Light traffic", moderate: "Moderate traffic", heavy: "Heavy traffic" };
 
-export function estimateRideTraffic({ km, baseDriveMinutes, departAt, rainChancePct = 0 }: RideTrafficInput): RideEstimate {
+export function saturdayTraffic(departAt: string, rainChancePct = 0): SaturdayTraffic {
   const departMin = clockMinutes(departAt);
   let multiplier: number;
   let level: TrafficLevel;
@@ -45,11 +52,16 @@ export function estimateRideTraffic({ km, baseDriveMinutes, departAt, rainChance
     if (level === "light") level = "moderate";
     else if (level === "moderate") level = "heavy";
   }
+  return { multiplier, level, label: rainy ? `${LABELS[level]} (rain)` : LABELS[level] };
+}
 
-  const baseDrive = baseDriveMinutes ?? km * URBAN_MIN_PER_KM;
-  const rawMinutes = Math.ceil(baseDrive * multiplier + PICKUP_OVERHEAD_MIN);
-  const minutes = km > 0.2 ? Math.max(5, rawMinutes) : Math.max(1, rawMinutes);
-  const baseLabel = level === "light" ? "Light traffic" : level === "moderate" ? "Moderate traffic" : "Heavy traffic";
+export function estimateRideTraffic({ km, baseDriveMinutes, departAt, rainChancePct = 0 }: RideTrafficInput): RideEstimate {
+  const { multiplier, level, label } = saturdayTraffic(departAt, rainChancePct);
+  const baseDrive = baseDriveMinutes ?? km * URBAN_DRIVE_MIN_PER_KM;
+  return { minutes: rideMinutes(km, baseDrive * multiplier + PICKUP_OVERHEAD_MIN), level, label };
+}
 
-  return { minutes, level, label: rainy ? `${baseLabel} (rain)` : baseLabel };
+export function rideMinutes(km: number, rawMinutes: number): number {
+  const minutes = Math.ceil(rawMinutes);
+  return km > 0.2 ? Math.max(5, minutes) : Math.max(1, minutes);
 }

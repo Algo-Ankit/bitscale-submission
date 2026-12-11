@@ -39,6 +39,80 @@ describe("clusterPlaces", () => {
     expect(ranked[1].label).toBe("Old Gurgaon");
   });
 
+  it("pairs a cafe inside a park with that park instead of a richer pocket across town", () => {
+    const leisureValley = place("P1", "Leisure Valley Park", "park", 28.4689, 77.0664, {
+      bounds: { south: 28.467, north: 28.4714, west: 77.063, east: 77.0692 },
+    });
+    const roots = place("C1", "Roots", "cafe", 28.4695, 77.0683);
+    const rich = { wikidata: "Q2", website: "https://example.com", opening_hours: "08:00-20:00" };
+    const farPark = place("P2", "Aravalli Biodiversity Park", "park", 28.49, 77.15, { details: rich });
+    const farCafe = place("C2", "Hill Brew", "cafe", 28.493, 77.153, { details: rich });
+    const queries = new Map([
+      ["P1", new Set(["park"])],
+      ["C1", new Set(["cafe"])],
+      ["P2", new Set(["park"])],
+      ["C2", new Set(["cafe"])],
+    ]);
+
+    const [top] = clusterPlaces({ places: [farPark, farCafe, leisureValley, roots], placeQueries: queries });
+
+    expect(top.recommended_order.map((stop) => stop.name).sort()).toEqual(["Leisure Valley Park", "Roots"]);
+    expect(top.recommended_order.find((stop) => stop.name === "Roots")?.inside).toBe("Leisure Valley Park");
+  });
+
+  it("picks the co-located pair near the start when one pocket has more venues than the day needs", () => {
+    const leisureValley = place("P1", "Leisure Valley Park", "park", 28.4689, 77.0664, {
+      bounds: { south: 28.467, north: 28.4714, west: 77.063, east: 77.0692 },
+    });
+    const roots = place("C1", "Roots", "cafe", 28.4695, 77.0683);
+    const rich = { website: "https://example.com", opening_hours: "08:00-20:00", cuisine: "coffee" };
+    const cafes = [
+      place("C2", "Third Wave", "cafe", 28.4675, 77.0815, { details: rich }),
+      place("C3", "Blue Tokai", "cafe", 28.468, 77.082, { details: rich }),
+      place("C4", "Starbucks", "cafe", 28.4685, 77.0825, { details: rich }),
+    ];
+    const queries = new Map([["P1", new Set(["park"])], ...[roots, ...cafes].map((cafe) => [cafe.id, new Set(["cafe"])] as const)]);
+
+    const [top] = clusterPlaces({
+      places: [...cafes, roots, leisureValley],
+      placeQueries: queries,
+      origin: { lat: 28.4669, lon: 77.0671 },
+      maxStopsPerCluster: 2,
+    });
+
+    expect(top.recommended_order.map((stop) => stop.name)).toEqual(["Leisure Valley Park", "Roots"]);
+  });
+
+  it("prefers the pocket nearest the user's start point and begins with its closest stop", () => {
+    const west = [place("W1", "West Park", "park", 28.47, 77.0), place("W2", "West Cafe", "cafe", 28.471, 77.004)];
+    const east = [place("E1", "East Park", "park", 28.47, 77.1), place("E2", "East Cafe", "cafe", 28.471, 77.104)];
+    const queries = new Map([
+      ["W1", new Set(["park"])],
+      ["W2", new Set(["cafe"])],
+      ["E1", new Set(["park"])],
+      ["E2", new Set(["cafe"])],
+    ]);
+    const origin = { lat: 28.471, lon: 77.106 };
+
+    const [top] = clusterPlaces({ places: [...west, ...east], placeQueries: queries, origin });
+
+    expect(top.recommended_order.map((stop) => stop.id)).toEqual(["E2", "E1"]);
+    expect(top.from_start?.km).toBeCloseTo(0.2, 1);
+  });
+
+  it("gives every hop walk and local ride times", () => {
+    const a = place("A", "Park", "park", 28.47, 77.0);
+    const b = place("B", "Cafe", "cafe", 28.47, 77.015);
+    const queries = new Map([
+      ["A", new Set(["park"])],
+      ["B", new Set(["cafe"])],
+    ]);
+
+    const [top] = clusterPlaces({ places: [a, b], placeQueries: queries, countryCode: "in", departAt: "12:00" });
+
+    expect(top.hops[0].options.map((option) => option.mode)).toEqual(["walk", "bike_taxi", "auto", "cab"]);
+  });
+
   it("computes the exact shortest non-backtracking TSP path order", () => {
     const a = place("1", "West", "cafe", 12.97, 77.58);
     const b = place("2", "Middle", "restaurant", 12.97, 77.59);

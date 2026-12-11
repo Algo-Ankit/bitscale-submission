@@ -1,4 +1,4 @@
-import type { Issue, Place, Plan, PlanCheck } from "./domain";
+import type { Issue, Place, Plan, PlanCheck, StartPoint } from "./domain";
 import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
@@ -15,11 +15,15 @@ interface Rules {
   interests?: string[];
   startTime?: string;
   weather?: HourForecast[];
+  origin?: StartPoint;
 }
 
 const BUDGET_TOLERANCE = 1.1;
 const TRAVEL_BUFFER_MINUTES = 10;
 const CITY_MINUTES_PER_KM = 4;
+const WALK_MINUTES_PER_KM = 12;
+const WALK_ONLY_KM = 0.8;
+const TRAFFIC_BUFFER_MINUTES = 5;
 const UNUSED_MINUTES_ALLOWED = 15;
 const MAX_MINUTES_PER_STOP = 90;
 const MIN_MINUTES_PER_STOP = 60;
@@ -51,15 +55,16 @@ const OUTDOOR_CATEGORIES = new Set([
 export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
   const { stops } = plan;
   const total_cost = stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
-  const total_minutes = clockMinutes(stops[stops.length - 1].end) - clockMinutes(stops[0].start);
+  const firstLeg = firstLegMinutes(stops[0], rules);
+  const total_minutes = clockMinutes(stops[stops.length - 1].end) - clockMinutes(stops[0].start) + firstLeg;
   return {
     total_cost,
     total_minutes,
     issues: [
       ...budgetIssues(total_cost, rules.budget),
       ...costBreakdownIssues(stops),
-      ...durationIssues(stops, total_minutes, rules.availableMinutes),
-      ...startIssues(stops[0].start, rules.startTime),
+      ...durationIssues(stops, total_minutes, rules.availableMinutes, firstLeg),
+      ...startIssues(stops[0], rules.startTime, firstLeg),
       ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
       ...placeIssues(stops, rules.places),
@@ -105,16 +110,24 @@ function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
   });
 }
 
-function durationIssues(stops: Plan["stops"], minutes: number, available: number): Issue[] {
-  const firstStart = stops[0].start;
+function firstLegMinutes(first: Plan["stops"][number], { origin, places, startTime, weather = [] }: Rules): number {
+  const place = first.place_id && places.get(first.place_id);
+  if (!origin || !place) return 0;
+  return travelAllowance(distanceKm(origin, place), startTime ?? first.start, weather).minutes;
+}
+
+function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): Issue[] {
   const lastEnd = stops[stops.length - 1].end;
-  const startMin = clockMinutes(firstStart);
+  const startMin = clockMinutes(stops[0].start) - firstLeg;
+  const from = formatClock(startMin);
+  const span =
+    firstLeg > 0 ? `leave ${from}, ${firstLeg} min to reach "${stops[0].title}", last stop ends ${lastEnd}` : `${from}–${lastEnd}`;
   const maxEnd = formatClock(startMin + available);
   if (minutes > available) {
     return [
       {
         severity: "error",
-        message: `Plan spans ${minutes} min (${firstStart}–${lastEnd}) but the user only has ${available} min. End the last stop by ${maxEnd} (trim ${minutes - available} min).`,
+        message: `Plan spans ${minutes} min (${span}) but the user only has ${available} min. End the last stop by ${maxEnd} (trim ${minutes - available} min).`,
       },
     ];
   }
@@ -124,7 +137,7 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
     return [
       {
         severity: "error",
-        message: `Plan spans ${minutes} min (${firstStart}–${lastEnd}) but the user has ${available} min. Extend stops so the last stop ends between ${minEnd} and ${maxEnd} (add at least ${shortfall} min).`,
+        message: `Plan spans ${minutes} min (${span}) but the user has ${available} min. Extend stops so the last stop ends between ${minEnd} and ${maxEnd} (add at least ${shortfall} min).`,
       },
     ];
   }
@@ -154,16 +167,20 @@ function stopCountIssues(count: number, available: number, mood?: string): Issue
   return [{ severity: "error", message: `Plan has ${count} stops but ${available} min${reason} needs ${needed}. ${fix}` }];
 }
 
-function startIssues(firstStart: string, wanted?: string): Issue[] {
+function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number): Issue[] {
   if (!wanted) return [];
-  const early = clockMinutes(wanted);
+  const early = Math.min(clockMinutes(wanted) + firstLeg, LAST_CLOCK_SLOT);
   const latest = Math.max(early, Math.min(early + START_WINDOW_MINUTES, LAST_CLOCK_SLOT));
-  const actual = clockMinutes(firstStart);
+  const actual = clockMinutes(first.start);
   if (actual >= early && actual <= latest) return [];
+  const reason =
+    firstLeg > 0
+      ? `The user leaves around ${wanted} and needs ${firstLeg} min to reach "${first.title}".`
+      : `The user wants to start around ${wanted}.`;
   return [
     {
       severity: "error",
-      message: `The user wants to start around ${wanted}. Start the first stop between ${wanted} and ${formatClock(latest)}.`,
+      message: `${reason} Start the first stop between ${formatClock(early)} and ${formatClock(latest)}.`,
     },
   ];
 }
@@ -237,16 +254,10 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
         },
       ];
     }
-    const rainAtDeparture = rainChanceAt(weather, previous.end);
-    const ride = estimateRideTraffic({ km, departAt: previous.end, rainChancePct: rainAtDeparture });
-    const walkMin = Math.ceil(km * 12);
-    const trafficMin = (km <= 0.8 ? walkMin : Math.min(walkMin, ride.minutes)) + 5;
-    const baseline = TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM;
-    const needed = roundUpToClockStep(Math.max(baseline, trafficMin));
+    const { minutes: needed, trafficNote } = travelAllowance(km, previous.end, weather);
     const gap = clockMinutes(stop.start) - clockMinutes(previous.end);
     if (gap >= needed) return [];
     const earliest = formatClock(clockMinutes(previous.end) + needed);
-    const trafficNote = trafficMin > baseline ? `, ${ride.label.toLowerCase()}` : "";
     return [
       {
         severity: "error",
@@ -254,6 +265,17 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
       },
     ];
   });
+}
+
+function travelAllowance(km: number, departAt: string, weather: HourForecast[]): { minutes: number; trafficNote: string } {
+  const ride = estimateRideTraffic({ km, departAt, rainChancePct: rainChanceAt(weather, departAt) });
+  const walkMin = Math.ceil(km * WALK_MINUTES_PER_KM);
+  const trafficMin = (km <= WALK_ONLY_KM ? walkMin : Math.min(walkMin, ride.minutes)) + TRAFFIC_BUFFER_MINUTES;
+  const baseline = TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM;
+  return {
+    minutes: roundUpToClockStep(Math.max(baseline, trafficMin)),
+    trafficNote: trafficMin > baseline ? `, ${ride.label.toLowerCase()}` : "",
+  };
 }
 
 const roundUpToClockStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES;

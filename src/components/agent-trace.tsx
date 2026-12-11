@@ -1,6 +1,7 @@
 import type { AgentEvent } from "@/lib/agent/events";
 
 const STEP_LABELS: Record<string, (args: Record<string, unknown>) => string> = {
+  locate_start: (args) => (args.area ? `Find ${args.area}` : "Use your current location"),
   find_city: (args) => `Find ${args.city}`,
   get_weather: () => "Check Saturday's forecast",
   search_places: (args) => `Search for “${args.query}”`,

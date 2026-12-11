@@ -1,4 +1,4 @@
-import type { Place } from "../domain";
+import type { Bounds, Place } from "../domain";
 import { distanceKm } from "../geo";
 import { fetchJson, waitForNominatim } from "./http";
 
@@ -18,6 +18,11 @@ const MIN_RADIUS_KM = 0.5;
 const MAX_RADIUS_KM = 10;
 const KM_PER_LAT_DEG = 111;
 const MAX_RESULTS = 8;
+const NEARBY_RADIUS_KM = 2;
+const ENOUGH_NEARBY = 3;
+const MIN_FOOTPRINT_KM = 0.05;
+const FOOTPRINT_BONUS_PER_KM = 6;
+const MAX_FOOTPRINT_BONUS_KM = 4;
 const DETAIL_KEYS = [
   "cuisine",
   "diet:vegetarian",
@@ -119,6 +124,17 @@ export async function searchPlaces(
   throw new Error("Place search unavailable");
 }
 
+export async function searchNearbyFirst(
+  { query, near, radiusKm }: { query: string; near: Point; radiusKm?: number },
+  fetchFn: typeof fetch = fetch,
+): Promise<Place[]> {
+  if (clampRadiusKm(radiusKm) > NEARBY_RADIUS_KM) {
+    const nearby = await searchPlaces({ query, near, radiusKm: NEARBY_RADIUS_KM }, fetchFn).catch(() => []);
+    if (nearby.length >= ENOUGH_NEARBY) return nearby;
+  }
+  return searchPlaces({ query, near, radiusKm }, fetchFn);
+}
+
 function isVisitorVenue(place: FoundPlace): boolean {
   if (!isMeaningfulName(place.name)) return false;
   if (place.osmClass && !VISITOR_CLASSES.has(place.osmClass)) return false;
@@ -155,7 +171,26 @@ function prominenceBonusKm(place: FoundPlace): number {
   if (d.cuisine) bonus += 0.3;
   if (d["diet:vegetarian"] || d["diet:vegan"]) bonus += 0.25;
   if (d.outdoor_seating || d.wheelchair) bonus += 0.2;
+  if (place.bounds) bonus += Math.min(MAX_FOOTPRINT_BONUS_KM, Math.sqrt(footprintKm2(place.bounds)) * FOOTPRINT_BONUS_PER_KM);
   return bonus;
+}
+
+function footprintKm({ south, north, west, east }: Bounds): { heightKm: number; widthKm: number } {
+  const heightKm = (north - south) * KM_PER_LAT_DEG;
+  const widthKm = (east - west) * KM_PER_LAT_DEG * Math.cos((((north + south) / 2) * Math.PI) / 180);
+  return { heightKm, widthKm };
+}
+
+function footprintKm2(bounds: Bounds): number {
+  const { heightKm, widthKm } = footprintKm(bounds);
+  return heightKm * widthKm;
+}
+
+function areaBounds(south: number, north: number, west: number, east: number): Bounds | undefined {
+  const bounds = { south, north, west, east };
+  if (![south, north, west, east].every(Number.isFinite)) return undefined;
+  const { heightKm, widthKm } = footprintKm(bounds);
+  return heightKm >= MIN_FOOTPRINT_KM && widthKm >= MIN_FOOTPRINT_KM ? bounds : undefined;
 }
 
 function rankPlaces(places: FoundPlace[], near: Point): Place[] {
@@ -175,6 +210,7 @@ function rankPlaces(places: FoundPlace[], near: Point): Place[] {
       lon: place.lon,
       distance_km,
       ...(place.address && { address: place.address }),
+      ...(place.bounds && { bounds: place.bounds }),
       details: place.details,
     }));
 }
@@ -206,6 +242,7 @@ const nominatim: PlaceSource = async (query, near, radiusKm, fetchFn) => {
       lat: Number(r.lat),
       lon: Number(r.lon),
       ...(address && { address }),
+      bounds: r.boundingbox && areaBounds(...(r.boundingbox.map(Number) as [number, number, number, number])),
       details: pickDetails(r.extratags ?? {}),
     };
   });
@@ -232,6 +269,7 @@ const photon: PlaceSource = async (query, near, radiusKm, fetchFn) => {
       lat: geometry.coordinates[1],
       lon: geometry.coordinates[0],
       ...(address && { address }),
+      bounds: p.extent && areaBounds(p.extent[3], p.extent[1], p.extent[0], p.extent[2]),
       details: {},
     };
   });
@@ -281,12 +319,22 @@ interface NominatimPlace {
   lat: string;
   lon: string;
   address?: NominatimAddress;
+  boundingbox?: [south: string, north: string, west: string, east: string];
   extratags: Record<string, string> | null;
 }
 
 interface PhotonResponse {
   features: {
-    properties: { osm_type: string; osm_id: number; osm_key?: string; osm_value: string; name?: string; street?: string; district?: string };
+    properties: {
+      osm_type: string;
+      osm_id: number;
+      osm_key?: string;
+      osm_value: string;
+      name?: string;
+      street?: string;
+      district?: string;
+      extent?: [west: number, north: number, east: number, south: number];
+    };
     geometry: { coordinates: [lon: number, lat: number] };
   }[];
 }

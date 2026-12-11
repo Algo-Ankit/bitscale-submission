@@ -4,7 +4,7 @@ import { nextSaturday, parseDuration } from "../time";
 import type { AgentEvent } from "./events";
 import type { LlmClient, LlmReply, ToolResult } from "./llm";
 import { SYSTEM_PROMPT, describeRequest } from "./prompt";
-import { type AgentContext, runTool, toolSpecs } from "./tools";
+import { type AgentContext, locateStart, runTool, toolSpecs } from "./tools";
 
 export interface AgentDeps {
   llm: LlmClient;
@@ -25,6 +25,13 @@ export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGen
     rejections: 0,
     fetchFn: deps.fetchFn,
   };
+  const { area, origin } = request.preferences;
+  if (area || origin) {
+    yield { type: "tool_call", name: "locate_start", args: origin ? { origin: "current location" } : { area } };
+    const located = await locateStart(ctx);
+    yield { type: "tool_result", name: "locate_start", ok: located.ok, summary: located.summary };
+  }
+
   const session = deps.llm.startSession(SYSTEM_PROMPT, toolSpecs);
   let input: string | ToolResult[] = describeRequest(ctx);
 

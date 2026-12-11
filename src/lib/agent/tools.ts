@@ -1,11 +1,13 @@
 import { z } from "zod";
+import { describeLocation, findArea } from "../data/area";
 import { findCities } from "../data/cities";
-import { searchPlaces } from "../data/places";
-import { fetchGoogleDirectionsLegs } from "../data/route";
+import { searchNearbyFirst } from "../data/places";
+import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg } from "../data/route";
 import { saturdayWeather, type Weather } from "../data/weather";
-import { type Place, type PlanRequest, planSchema } from "../domain";
+import { type Place, type PlanRequest, planSchema, type StartPoint } from "../domain";
 import { errorMessage } from "../errors";
-import { clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
+import { type ClusterHop, clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
+import { travelOptions } from "../intelligence/travel-modes";
 import { moodForStopCount, validatePlan } from "../validate-plan";
 import { weatherAdvice } from "../weather-advice";
 import type { AgentEvent } from "./events";
@@ -19,6 +21,8 @@ export interface AgentContext {
   placeQueries?: Map<string, Set<string>>;
   rejections: number;
   weather?: Weather;
+  start?: StartPoint;
+  countryCode?: string;
   fetchFn: typeof fetch;
 }
 
@@ -68,6 +72,7 @@ const findCity = defineTool(
   z.object({ city: z.string() }),
   async ({ city }, ctx) => {
     const cities = await findCities(city, ctx.fetchFn);
+    if (cities[0]?.country_code) ctx.countryCode = cities[0].country_code;
     const summary =
       cities.length === 0
         ? `No city found for "${city}"`
@@ -95,7 +100,7 @@ const getWeather = defineTool(
 
 const searchPlacesTool = defineTool(
   "search_places",
-  "Find real places of one kind near the coordinates (default ~6 km; pass radius_km 1.5-2 around an anchor stop to keep the day walkable), nearest first, from OpenStreetMap.",
+  "Find real places of one kind near the coordinates, from OpenStreetMap: the closest 2 km first, widening to radius_km (default 6) only when little is nearby. Big parks rank above pocket parks.",
   z.object({
     query: z.string().describe('One or two words naming a kind of place, e.g. "vegetarian restaurant"'),
     ...coordinates,
@@ -107,7 +112,7 @@ const searchPlacesTool = defineTool(
       .describe("Search radius in km; use 1.5-2 when searching around an already-chosen stop to keep the day walkable"),
   }),
   async ({ query, lat, lon, radius_km }, ctx) => {
-    const places = await searchPlaces({ query, near: { lat, lon }, radiusKm: radius_km }, ctx.fetchFn);
+    const places = await searchNearbyFirst({ query, near: { lat, lon }, radiusKm: radius_km }, ctx.fetchFn);
     ctx.placeQueries ??= new Map();
     const normalizedQuery = query.trim().toLowerCase();
     for (const place of places) {
@@ -139,6 +144,8 @@ const rankNeighborhoods = defineTool(
       weather: ctx.weather?.hours,
       departAt,
       excludeNames: extractExcludedNames(ctx.request.clarifications),
+      origin: ctx.start,
+      countryCode: ctx.countryCode,
     });
 
     const apiKey = process.env.GOOGLE_MAPS_API_KEY;
@@ -152,13 +159,7 @@ const rankNeighborhoods = defineTool(
         ? await fetchGoogleDirectionsLegs(stops, Math.max(departUnix, Math.floor(Date.now() / 1000) + 60), apiKey, ctx.fetchFn)
         : null;
       if (liveLegs && liveLegs.length === top.hops.length) {
-        top.hops = top.hops.map((hop, i) => {
-          const live = liveLegs[i];
-          const ratio = live.trafficMinutes / Math.max(1, live.durationMinutes);
-          const traffic = ratio >= 1.35 ? "heavy" : ratio >= 1.15 ? "moderate" : "light";
-          const traffic_label = traffic === "heavy" ? "Heavy traffic (live)" : traffic === "moderate" ? "Moderate traffic (live)" : "Light traffic (live)";
-          return { ...hop, km: live.km || hop.km, ride_minutes: Math.max(5, live.trafficMinutes + 4), traffic, traffic_label };
-        });
+        top.hops = top.hops.map((hop, i) => withLiveTraffic(hop, liveLegs[i], departAt, ctx.countryCode));
       }
     }
 
@@ -169,6 +170,19 @@ const rankNeighborhoods = defineTool(
     return { output: { depart_at: departAt, clusters }, ok: clusters.length > 0, summary };
   },
 );
+
+function withLiveTraffic(hop: ClusterHop, live: GoogleTrafficLeg, departAt: string, countryCode?: string): ClusterHop {
+  const km = live.km || hop.km;
+  const { options, traffic } = travelOptions({
+    km,
+    departAt,
+    baseDriveMinutes: live.durationMinutes,
+    liveTrafficRatio: live.trafficMinutes / Math.max(1, live.durationMinutes),
+    walkMinutes: hop.options.find((option) => option.mode === "walk")?.minutes,
+    countryCode,
+  });
+  return { ...hop, km, options, traffic: traffic.level, traffic_label: traffic.label };
+}
 
 const submitPlan = defineTool(
   "submit_plan",
@@ -184,6 +198,7 @@ const submitPlan = defineTool(
       interests: ctx.request.preferences.interests,
       startTime: ctx.request.preferences.start_time,
       weather: ctx.weather?.hours,
+      origin: ctx.start,
     });
     const errors = check.issues.filter((issue) => issue.severity === "error").map((issue) => issue.message);
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {
@@ -200,7 +215,15 @@ const submitPlan = defineTool(
       output: { accepted: true, check },
       ok: true,
       summary: `Plan accepted: ${check.total_cost} total, ${check.total_minutes} min`,
-      final: { type: "plan", plan, check, places, weather: ctx.weather },
+      final: {
+        type: "plan",
+        plan,
+        check,
+        places,
+        weather: ctx.weather,
+        ...(ctx.start && { start: ctx.start }),
+        ...(ctx.countryCode && { country_code: ctx.countryCode }),
+      },
     };
   },
 );
@@ -208,6 +231,15 @@ const submitPlan = defineTool(
 const tools = [findCity, getWeather, searchPlacesTool, rankNeighborhoods, submitPlan, askUser];
 
 export const toolSpecs: ToolSpec[] = tools.map((tool) => tool.spec);
+
+export async function locateStart(ctx: AgentContext): Promise<ToolOutcome> {
+  const { city, area, origin } = ctx.request.preferences;
+  const found = origin ? await describeLocation(origin, ctx.fetchFn) : area ? await findArea(area, city, ctx.fetchFn) : undefined;
+  if (!found) return failure(`Couldn't find "${area}" in ${city}; planning around the city centre`);
+  ctx.start = found;
+  ctx.countryCode ??= found.country_code;
+  return { output: { start: found }, ok: true, summary: `Starting from ${found.label}` };
+}
 
 export async function runTool(call: ToolCall, ctx: AgentContext): Promise<ToolOutcome> {
   const tool = tools.find((t) => t.spec.name === call.name);

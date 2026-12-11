@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import type { Preferences } from "@/lib/domain";
 import { JsonImport } from "./json-import";
 import { PRESETS } from "./presets";
 
 export interface FormValues {
   city: string;
+  area: string;
+  origin: string;
   budget: string;
   available_time: string;
   mood: string;
@@ -16,6 +19,8 @@ export interface FormValues {
 
 export const EMPTY_FORM: FormValues = {
   city: "",
+  area: "",
+  origin: "",
   budget: "",
   available_time: "",
   mood: "",
@@ -31,8 +36,18 @@ export function toFormValues(p: Preferences): FormValues {
     interests: p.interests.join(", "),
     constraints: p.constraints.join(", "),
     start_time: p.start_time ?? "",
+    area: p.area ?? "",
+    origin: p.origin ? `${p.origin.lat},${p.origin.lon}` : "",
   };
 }
+
+function parseOrigin(text: string): Preferences["origin"] {
+  const [lat, lon] = text.split(",").map(Number);
+  return text && Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : undefined;
+}
+
+const COORDINATE_DECIMALS = 4;
+const roundCoordinate = (value: number) => Number(value.toFixed(COORDINATE_DECIMALS));
 
 export function toPreferences(v: FormValues): Preferences {
   const list = (text: string) =>
@@ -46,6 +61,8 @@ export function toPreferences(v: FormValues): Preferences {
     interests: list(v.interests),
     constraints: list(v.constraints),
     start_time: v.start_time || undefined,
+    area: v.area.trim() || undefined,
+    origin: parseOrigin(v.origin),
   };
 }
 
@@ -59,8 +76,11 @@ interface Field {
   span?: boolean;
 }
 
-const WHERE_AND_WHEN: Field[] = [
+const WHERE: Field[] = [
   { name: "city", label: "City", placeholder: "e.g. Bangalore, Paris, Tokyo", required: true, span: true },
+];
+
+const WHEN: Field[] = [
   { name: "available_time", label: "Time you have", placeholder: "e.g. 4 hours", required: true },
   { name: "start_time", label: "Start around", placeholder: "10:00", hint: "Optional", type: "time" },
   {
@@ -160,7 +180,11 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
 
       <fieldset disabled={disabled} className="mt-5 border-t border-ink/8 pt-5">
         <legend className="font-display text-sm font-semibold tracking-tight text-ink">Where and when</legend>
-        <div className="mt-2.5 grid grid-cols-2 gap-3">{WHERE_AND_WHEN.map(renderField)}</div>
+        <div className="mt-2.5 grid grid-cols-2 gap-3">
+          {WHERE.map(renderField)}
+          <StartingPoint values={values} onChange={onChange} />
+          {WHEN.map(renderField)}
+        </div>
       </fieldset>
 
       <fieldset disabled={disabled} className="mt-5 border-t border-ink/8 pt-5">
@@ -187,5 +211,71 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
       </button>
       <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
     </form>
+  );
+}
+
+type LocateState = { status: "idle" } | { status: "locating" } | { status: "error"; message: string };
+
+function StartingPoint({ values, onChange }: { values: FormValues; onChange(values: FormValues): void }) {
+  const [locate, setLocate] = useState<LocateState>({ status: "idle" });
+  const usingDevice = values.origin !== "";
+
+  function useMyLocation() {
+    if (!navigator.geolocation) {
+      setLocate({ status: "error", message: "This browser can't share your location. Type your area instead." });
+      return;
+    }
+    setLocate({ status: "locating" });
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        setLocate({ status: "idle" });
+        onChange({ ...values, origin: `${roundCoordinate(coords.latitude)},${roundCoordinate(coords.longitude)}` });
+      },
+      () => setLocate({ status: "error", message: "Couldn't get your location. Allow it in the browser or type your area." }),
+      { enableHighAccuracy: true, timeout: 10_000, maximumAge: 300_000 },
+    );
+  }
+
+  return (
+    <div className="col-span-2">
+      <label className="block">
+        <span className="flex items-baseline justify-between text-sm font-medium text-ink">
+          <span>Starting from</span>
+          <span className="text-[11px] font-normal text-ink-soft">Optional</span>
+        </span>
+        <input
+          name="area"
+          value={values.area}
+          placeholder="e.g. Sector 57, Indiranagar, Le Marais"
+          onChange={(event) => onChange({ ...values, area: event.target.value })}
+          className="mt-1.5 w-full rounded-xl border border-ink/14 bg-white px-3.5 py-2.5 text-[0.94rem] text-ink placeholder:text-ink-soft/45 transition-colors hover:border-ink/28 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-marigold/50 disabled:bg-haze/50"
+        />
+      </label>
+      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
+        {usingDevice ? (
+          <>
+            <span className="font-medium text-park">Using your current location</span>
+            <button
+              type="button"
+              onClick={() => onChange({ ...values, origin: "" })}
+              className="underline decoration-ink/25 underline-offset-2 hover:text-ink"
+            >
+              Stop using it
+            </button>
+          </>
+        ) : (
+          <button
+            type="button"
+            onClick={useMyLocation}
+            disabled={locate.status === "locating"}
+            className="font-medium text-ink underline decoration-marigold underline-offset-2 hover:decoration-ink disabled:opacity-60"
+          >
+            {locate.status === "locating" ? "Finding you…" : "Use my location"}
+          </button>
+        )}
+        <span>Stops stay near here, and getting there counts in your time.</span>
+      </div>
+      {locate.status === "error" && <p className="mt-1 text-xs text-brick">{locate.message}</p>}
+    </div>
   );
 }

@@ -50,4 +50,18 @@ describe("POST /api/plan", () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "The server is missing GEMINI_API_KEY." });
   });
+  it("accepts an area and a device location", async () => {
+    const response = await planHandler(deps)(
+      post({ preferences: { ...validBody.preferences, area: "Sector 57", origin: { lat: 28.42, lon: 77.08 } } }),
+    );
+
+    expect(response.status).toBe(200);
+  });
+
+  it("rejects a location that is not on Earth", async () => {
+    const response = await planHandler(deps)(post({ preferences: { ...validBody.preferences, origin: { lat: 120, lon: 77 } } }));
+
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "Your location must be valid coordinates." });
+  });
 });

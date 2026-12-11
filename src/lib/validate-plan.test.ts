@@ -447,4 +447,43 @@ describe("validatePlan", () => {
       },
     ]);
   });
+  describe("with a start point", () => {
+    const home = { lat: cubbonPark.lat + 0.0216, lon: cubbonPark.lon, label: "Home" };
+    const fromHome = { ...rules, origin: home };
+
+    it("counts the trip to the first stop inside the available time", () => {
+      const check = validatePlan(plan([{ title: "Park", place_id: cubbonPark.id, start: "10:00", end: "11:00" }]), fromHome);
+
+      expect(check.total_minutes).toBe(80);
+      expect(check.issues).toEqual([
+        {
+          severity: "error",
+          message:
+            'Plan spans 80 min (leave 09:40, 20 min to reach "Park", last stop ends 11:00) but the user only has 60 min. End the last stop by 10:40 (trim 20 min).',
+        },
+      ]);
+    });
+
+    it("accepts a plan whose first stop starts after the trip from the start time", () => {
+      const check = validatePlan(plan([{ title: "Park", place_id: cubbonPark.id, start: "10:20", end: "11:00" }]), {
+        ...fromHome,
+        startTime: "10:00",
+      });
+
+      expect(check.issues).toEqual([]);
+      expect(check.total_minutes).toBe(60);
+    });
+
+    it("rejects a first stop that starts before the user can get there", () => {
+      const check = validatePlan(plan([{ title: "Park", place_id: cubbonPark.id, start: "10:05", end: "11:00" }]), {
+        ...fromHome,
+        startTime: "10:00",
+      });
+
+      expect(check.issues).toContainEqual({
+        severity: "error",
+        message: 'The user leaves around 10:00 and needs 20 min to reach "Park". Start the first stop between 10:20 and 10:50.',
+      });
+    });
+  });
 });

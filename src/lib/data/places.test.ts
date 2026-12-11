@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeFetch } from "./fake-fetch";
-import { searchPlaces } from "./places";
+import { searchNearbyFirst, searchPlaces } from "./places";
 
 const center = { lat: 12.9768, lon: 77.5901 };
 
@@ -233,5 +233,82 @@ describe("searchPlaces", () => {
     const { fetchFn } = fakeFetch(503, 503);
 
     await expect(searchPlaces({ query: "park", near: center }, fetchFn)).rejects.toThrow("Place search unavailable");
+  });
+  it("keeps a venue's footprint and ranks a big park above a nearer pocket park", async () => {
+    const near = { lat: 28.4646, lon: 77.03 };
+    const { fetchFn } = fakeFetch([
+      {
+        osm_type: "way",
+        osm_id: 1,
+        name: "Pocket Park",
+        type: "park",
+        lat: "28.4700",
+        lon: "77.0300",
+        boundingbox: ["28.4698", "28.4702", "77.0298", "77.0302"],
+        extratags: null,
+      },
+      {
+        osm_type: "way",
+        osm_id: 2,
+        name: "Leisure Valley Park",
+        type: "park",
+        lat: "28.4689",
+        lon: "77.0664",
+        boundingbox: ["28.4670", "28.4714", "77.0630", "77.0692"],
+        extratags: null,
+      },
+      {
+        osm_type: "node",
+        osm_id: 3,
+        name: "Roots",
+        type: "cafe",
+        lat: "28.4695",
+        lon: "77.0683",
+        boundingbox: ["28.46944", "28.46954", "77.06826", "77.06836"],
+        extratags: null,
+      },
+    ]);
+
+    const places = await searchPlaces({ query: "park", near }, fetchFn);
+    const byName = Object.fromEntries(places.map((place) => [place.name, place]));
+
+    expect(places[0].name).toBe("Leisure Valley Park");
+    expect(byName["Leisure Valley Park"].bounds).toEqual({ south: 28.467, north: 28.4714, west: 77.063, east: 77.0692 });
+    expect(byName.Roots.bounds).toBeUndefined();
+  });
+});
+
+describe("searchNearbyFirst", () => {
+  const venue = (id: number, name: string, lat: string) => ({ osm_type: "node", osm_id: id, name, type: "cafe", lat, lon: "77.5901", extratags: null });
+  const viewboxHalfKm = (url: string) => {
+    const [, top, , bottom] = new URL(url).searchParams.get("viewbox")!.split(",").map(Number);
+    return ((top - bottom) / 2) * 111;
+  };
+
+  it("keeps the close search when it finds enough venues", async () => {
+    const close = [venue(1, "Alpha Cafe", "12.977"), venue(2, "Beta Cafe", "12.978"), venue(3, "Gamma Cafe", "12.979")];
+    const { fetchFn, urls } = fakeFetch(close);
+
+    const places = await searchNearbyFirst({ query: "cafe", near: center, radiusKm: 6 }, fetchFn);
+
+    expect(places).toHaveLength(3);
+    expect(urls).toHaveLength(1);
+    expect(viewboxHalfKm(urls[0])).toBeCloseTo(2, 5);
+  });
+
+  it("widens to the requested radius when the close search is sparse", async () => {
+    const { fetchFn, urls } = fakeFetch([venue(1, "Alpha Cafe", "12.977")], nominatimResults);
+
+    await searchNearbyFirst({ query: "cafe", near: center, radiusKm: 6 }, fetchFn);
+
+    expect(urls.map(viewboxHalfKm).map((km) => Math.round(km))).toEqual([2, 6]);
+  });
+
+  it("searches once when the requested radius is already small", async () => {
+    const { fetchFn, urls } = fakeFetch(nominatimResults);
+
+    await searchNearbyFirst({ query: "cafe", near: center, radiusKm: 1.5 }, fetchFn);
+
+    expect(urls).toHaveLength(1);
   });
 });

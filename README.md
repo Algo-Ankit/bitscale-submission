@@ -33,6 +33,8 @@ Browser ──POST /api/plan──▶ Agent loop (Gemini decides which tool to c
 - **Weather-aware:** the hourly forecast and sunset shape the plan. Rain hours get museums, galleries and covered places; a clear sunset gets a view that suits the mood. Each stop shows its own forecast, and outdoor stops in rainy hours are rejected in code.
 - **Interactive tabbed map:** numbered pins; tap one to switch between **Photos & Info** (multi-photo Wikimedia Commons gallery, what it's known for, walk to next stop) and **Menu & Costs** (what to try, itemized cost receipt, OSM venue facts, and menu/Google Maps links). Travel lines show walking time and distance, and the route opens in Google Maps.
 - **Start around:** optionally pick when the day starts.
+- **Starting from:** type an area ("Sector 57", "Le Marais") or tap **Use my location**. Stops are searched around that spot, venues inside one another (a café inside a park) are paired, and the trip to the first stop counts inside your available time.
+- **Walk, auto, bike taxi or cab:** every travel line shows each mode's minutes under Saturday traffic (autos and bike taxis only where they are common, no bike taxi in rain), with the quickest one that fits highlighted.
 
 ### Failure handling
 
