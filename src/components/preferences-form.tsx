@@ -84,6 +84,7 @@ interface Props {
   values: FormValues;
   disabled: boolean;
   onChange(values: FormValues): void;
+  onPreview(values?: FormValues): void;
   onSubmit(): void;
 }
 
@@ -91,7 +92,7 @@ function sameValues(a: FormValues, b: FormValues): boolean {
   return (Object.keys(EMPTY_FORM) as (keyof FormValues)[]).every((key) => a[key] === b[key]);
 }
 
-export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props) {
+export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmit }: Props) {
   const hasText = Object.values(values).some((v) => v.trim() !== "");
 
   const renderField = (field: Field) => (
@@ -146,6 +147,10 @@ export function PreferencesForm({ values, disabled, onChange, onSubmit }: Props)
               disabled={disabled}
               aria-pressed={active}
               onClick={() => onChange(presetValues)}
+              onPointerEnter={() => onPreview(presetValues)}
+              onPointerLeave={() => onPreview(undefined)}
+              onFocus={() => onPreview(presetValues)}
+              onBlur={() => onPreview(undefined)}
               className={`rounded-full border px-3 py-1 text-xs font-medium transition-[color,background-color,border-color,transform] active:scale-[0.97] disabled:opacity-50 ${
                 active
                   ? "border-sun bg-white text-ink shadow-xs"

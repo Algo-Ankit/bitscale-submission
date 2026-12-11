@@ -14,16 +14,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable} antialiased`}>
-      <body className="selection:bg-sun/35 selection:text-ink">
-        <div aria-hidden className="aurora">
-          <span />
-          <span />
-          <span />
-          <span />
-          <span />
-        </div>
-        {children}
-      </body>
+      <body className="selection:bg-sun/35 selection:text-ink">{children}</body>
     </html>
   );
 }

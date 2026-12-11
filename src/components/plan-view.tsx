@@ -478,7 +478,7 @@ function Stop({ index, stop, place, city, forecast, onFeedback }: StopProps) {
   const arrives = index * STOP_STAGGER_MS;
 
   return (
-    <div className={TIMELINE_GRID}>
+    <div className={TIMELINE_GRID} data-sky-time={stop.start}>
       <div className="pt-0.5 text-right">
         <span
           className="animate-stamp inline-block rounded-lg bg-sun px-2.5 py-1 font-mono text-base font-semibold tabular-nums text-ink shadow-2xs sm:text-lg"

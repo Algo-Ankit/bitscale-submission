@@ -34,10 +34,9 @@ function toSteps(events: AgentEvent[]): Step[] {
   return steps;
 }
 
-function dayProgress(steps: Step[], running: boolean, events: AgentEvent[]): number {
-  if (!running && events.at(-1)?.type === "plan") return 1;
-  const finished = steps.filter((step) => step.result).length;
-  return 1 - 0.8 ** finished;
+export function planningProgress(events: AgentEvent[]): number {
+  if (events.at(-1)?.type === "plan") return 1;
+  return 1 - 0.8 ** events.filter((event) => event.type === "tool_result").length;
 }
 
 export function AgentTrace({ events, running, seconds }: { events: AgentEvent[]; running: boolean; seconds?: number }) {
@@ -54,7 +53,7 @@ export function AgentTrace({ events, running, seconds }: { events: AgentEvent[];
       className="glass animate-rise group overflow-hidden"
     >
       <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-3.5 select-none">
-        <DayArc progress={dayProgress(steps, running, events)} live={running} className="w-20 shrink-0" />
+        <DayArc progress={planningProgress(events)} live={running} className="w-20 shrink-0" />
         <span className="font-display text-[1.05rem] font-semibold tracking-tight">{title}</span>
         {meta && (
           <span className="rounded-full bg-white/50 px-2.5 py-0.5 font-mono text-xs tabular-nums text-muted">{meta}</span>

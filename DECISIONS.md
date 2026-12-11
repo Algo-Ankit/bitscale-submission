@@ -296,14 +296,23 @@ across one Saturday.
 - The "How it works" brochure cards and the hero pill were removed; the empty state is the arc and one
   line.
 
-## 029 — "Sixth day" logo, aurora background and frosted glass
-Owner found 027 too plain and asked to rebuild the frontend piece by piece, starting with a logo and a
+## 029 — "Sixth day" logo, live sky background and frosted glass
+Owner found 028 too plain and asked to rebuild the frontend piece by piece, starting with a logo and a
 background to sit glass tiles on. Three logo concepts were shown on a preview page; the owner chose
 "Sixth day": seven dots for the week rising in an arc, the sixth a glowing sun, over a horizon line.
 - `components/logo.tsx` draws the mark (dots pop in, the sun's halo breathes); `app/icon.svg` is the
   same mark as the favicon and replaces the default `favicon.ico`.
-- The page sits on a CSS-only aurora: five blurred peach, coral, lavender, sky and butter blobs drifting
-  on 26–40 s loops under a light film grain. No image is downloaded.
+- The background is the sky of the Saturday being planned, not decoration. `lib/sky.ts` (pure, tested)
+  turns an hour, a mood and the forecast into sky colours, a sun position, cloud cover, rain and stars;
+  `components/sky.tsx` renders it fixed behind the page and eases every change.
+  - Form: the start time sets the hour of the sky; the hours you have lay half-hour beads along the
+    sun's arc; the mood text tints it (tired/calm warm, curious/energetic bright, a date rose).
+  - Hovering or focusing an example previews that example's sky before it is chosen.
+  - While the agent works the sun travels across your window and the beads light up as tools finish.
+  - Once a plan arrives the sky uses that city's real sunrise, sunset and hourly forecast, marks each
+    stop on the arc, and follows the stop nearest the middle of the screen as you scroll.
+  The first version (pastel drifting blobs) was dropped as generic; the owner wanted a background that
+  reacts to what is going on in the foreground.
 - Every card is frosted glass (`.glass`: 28px squircle corners, backdrop blur and saturation, white
   edge highlight, soft lavender shadow); the header is a floating `.glass-pill`, as is the footer.
 - Ink shifts to a deep violet (`#1d1a33`) to sit with the logo and background.

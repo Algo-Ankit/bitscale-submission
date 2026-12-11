@@ -4,16 +4,20 @@ import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
 import { readNdjson } from "@/lib/read-ndjson";
-import { AgentTrace } from "./agent-trace";
+import { moodOf } from "@/lib/sky";
+import { clockMinutes, parseDuration } from "@/lib/time";
+import { AgentTrace, planningProgress } from "./agent-trace";
 import { ClarifyBox } from "./clarify-box";
 import { DayArc } from "./day-arc";
 import { PlanView, type StopFeedback } from "./plan-view";
 import { EMPTY_FORM, type FormValues, PreferencesForm, toPreferences } from "./preferences-form";
 import { RefineBar } from "./refine-bar";
+import { Sky, type SkyProps } from "./sky";
 
 type Clarifications = PlanRequest["clarifications"];
 
 const MAX_ANSWERS = 6;
+const DEFAULT_START_HOUR = 10;
 const REFINE_QUESTION = "How should the plan change?";
 
 function replaceRequest({ stop, place, reason }: StopFeedback): string {
@@ -30,8 +34,46 @@ function httpErrorMessage(status: number): string {
   return `Server error (${status}). Please try again.`;
 }
 
+interface DayWish {
+  mood: string;
+  start_time?: string;
+  available_time: string;
+}
+
+function skyFor(wish: DayWish, events: AgentEvent[], running: boolean): SkyProps {
+  const mood = moodOf(wish.mood);
+  const outcome = events.at(-1);
+  if (outcome?.type === "plan") {
+    const { stops } = outcome.plan;
+    const marks = stops.map((stop) => clockMinutes(stop.start) / 60);
+    const last = stops.at(-1);
+    return {
+      hour: marks[0] ?? DEFAULT_START_HOUR,
+      mood,
+      weather: outcome.weather,
+      window: last ? { from: marks[0], to: clockMinutes(last.end) / 60 } : undefined,
+      marks,
+      lit: 1,
+      followStops: true,
+    };
+  }
+  const from = wish.start_time ? clockMinutes(wish.start_time) / 60 : DEFAULT_START_HOUR;
+  const minutes = parseDuration(wish.available_time);
+  const span = minutes ? { from, to: from + minutes / 60 } : undefined;
+  const progress = running ? planningProgress(events) : 0;
+  return {
+    hour: span ? from + (span.to - from) * progress : from,
+    mood,
+    window: span,
+    marks: [],
+    lit: progress,
+    followStops: false,
+  };
+}
+
 export function Planner() {
   const [form, setForm] = useState<FormValues>(EMPTY_FORM);
+  const [preview, setPreview] = useState<FormValues>();
   const [events, setEvents] = useState<AgentEvent[]>([]);
   const [running, setRunning] = useState(false);
   const [request, setRequest] = useState<PlanRequest>();
@@ -77,10 +119,19 @@ export function Planner() {
   const answer = (more: Clarifications) =>
     request && plan(request.preferences, [...request.clarifications, ...more].slice(-MAX_ANSWERS));
 
+  const wish = (running || events.length > 0) && request ? request.preferences : (preview ?? form);
+
   return (
     <div className="grid gap-6 lg:grid-cols-[24rem_1fr] lg:items-start lg:gap-8">
+      <Sky {...skyFor(wish, events, running)} />
       <div className="lg:sticky lg:top-20">
-        <PreferencesForm values={form} disabled={running} onChange={setForm} onSubmit={() => plan(toPreferences(form), [])} />
+        <PreferencesForm
+          values={form}
+          disabled={running}
+          onChange={setForm}
+          onPreview={setPreview}
+          onSubmit={() => plan(toPreferences(form), [])}
+        />
       </div>
       <div ref={results} className="min-w-0 scroll-mt-20 space-y-5">
         {events.length === 0 && !running && (
