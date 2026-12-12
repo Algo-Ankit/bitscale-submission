@@ -8,7 +8,7 @@ const askingLlm: AgentDeps["llm"] = {
   }),
 };
 
-const deps = (): AgentDeps => ({ llm: askingLlm, fetchFn: fetch, today: new Date("2026-12-09") });
+const deps = (): AgentDeps => ({ llm: askingLlm, fetchFn: fetch, today: new Date("2026-12-09"), lookAhead: false });
 
 const validBody = {
   preferences: { city: "Bangalore", budget: 2000, available_time: "4 hours", mood: "", interests: [], constraints: [] },

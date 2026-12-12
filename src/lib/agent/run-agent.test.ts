@@ -113,11 +113,42 @@ const researchCalls: ToolCall[][] = [
   ],
 ];
 
+describe("runAgent looking up the city and weather first", () => {
+  it("does both lookups before the model's first turn and hands it the results", async () => {
+    const { client, inputs } = scriptedLlm(
+      [{ name: "search_places", args: { query: "park", lat: 12.9768, lon: 77.5901 } }],
+      [{ name: "submit_plan", args: planAt("W1", 0) }],
+    );
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+
+    expect(events.slice(0, 4)).toEqual([
+      { type: "tool_call", name: "find_city", args: { city: "Bangalore" } },
+      { type: "tool_result", name: "find_city", ok: true, summary: "Found Bengaluru, Karnataka, India" },
+      { type: "tool_call", name: "get_weather", args: { lat: 12.9768, lon: 77.5901 } },
+      { type: "tool_result", name: "get_weather", ok: true, summary: "Saturday 2026-12-12: clear sky, 16-29°C, 5% rain, sunset 17:52" },
+    ]);
+    expect(inputs).toHaveLength(2);
+    expect(String(inputs[0])).toContain("Already looked up for you:");
+    expect(String(inputs[0])).toContain('"sunset":"17:52"');
+    expect(events.at(-1)?.type).toBe("plan");
+  });
+
+  it("skips the weather and leaves the city to the model when the lookup fails", async () => {
+    const { client, inputs } = scriptedLlm([{ name: "ask_user", args: { questions: ["Which city?"] } }]);
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+
+    expect(events.filter((e) => e.type === "tool_call").map((e) => (e as { name: string }).name)).toEqual(["find_city", "ask_user"]);
+    expect(String(inputs[0])).not.toContain("get_weather");
+  });
+});
+
 describe("runAgent", () => {
   it("researches with tools and returns the accepted plan with its places", async () => {
     const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }]);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events.filter((e) => e.type === "tool_result")).toEqual([
       { type: "tool_result", name: "find_city", ok: true, summary: "Found Bengaluru, Karnataka, India" },
@@ -161,7 +192,7 @@ describe("runAgent", () => {
     }) as typeof fetch;
 
     const { client } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }]);
-    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(searchStartedWhileWeatherInFlight).toBe(true);
     const trace = events.filter((e) => e.type === "tool_call" || e.type === "tool_result").map((e) => `${e.type}:${e.name}`);
@@ -180,7 +211,7 @@ describe("runAgent", () => {
   it("rejects a park walk planned for hours when rain is likely", async () => {
     const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }], [{ name: "submit_plan", args: planAt("W1", 0) }]);
 
-    await collect(runAgent(request, { llm: client, fetchFn: routedFetch(forecastWithRainChance(70)), today: new Date("2026-12-09") }));
+    await collect(runAgent(request, { llm: client, fetchFn: routedFetch(forecastWithRainChance(70)), today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(JSON.stringify(inputs[3])).toContain("outdoors while rain is likely (70% at 10:00)");
   });
@@ -193,7 +224,7 @@ describe("runAgent", () => {
       [{ name: "submit_plan", args: planAt("W1", 0) }],
     );
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events).toContainEqual({
       type: "tool_result",
@@ -214,7 +245,7 @@ describe("runAgent", () => {
     const overBudget = { name: "submit_plan", args: planAt("W1", 5000) };
     const { client } = scriptedLlm(...researchCalls, [overBudget], [overBudget], [overBudget], [overBudget]);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events.at(-1)).toMatchObject({
       type: "plan",
@@ -225,7 +256,7 @@ describe("runAgent", () => {
   it("stops and asks the user when the agent needs clarification", async () => {
     const { client } = scriptedLlm([{ name: "ask_user", args: { questions: ["Which Springfield?"] } }]);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events).toEqual([
       { type: "thought", text: "thinking..." },
@@ -239,7 +270,7 @@ describe("runAgent", () => {
     const rawProviderBody = '{"error":{"code":503,"message":"This model is currently experiencing high demand"}}';
     const { client } = scriptedLlm(Object.assign(new Error(rawProviderBody), { status }));
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events).toEqual([{ type: "error", message: "The planner is busy right now. Try again in a minute." }]);
   });
@@ -247,7 +278,7 @@ describe("runAgent", () => {
   it("turns any other model failure into a short generic error without provider details", async () => {
     const { client } = scriptedLlm(new Error('{"error":{"code":500,"message":"internal"}}'));
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events).toEqual([{ type: "error", message: "The AI planner failed. Please try again." }]);
   });
@@ -257,7 +288,7 @@ describe("runAgent", () => {
     const { client, inputs } = scriptedLlm([search], [{ name: "submit_plan", args: genericPlan() }]);
     const { fetchFn } = fakeFetch(503, 503);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events).toContainEqual({ type: "tool_result", name: "search_places", ok: false, summary: "Place search unavailable" });
     expect(inputs[1]).toEqual([{ call: search, output: { error: "Place search unavailable" } }]);
@@ -267,7 +298,7 @@ describe("runAgent", () => {
   it("nudges the agent to finish when it replies without calling a tool", async () => {
     const { client, inputs } = scriptedLlm([], [{ name: "submit_plan", args: genericPlan() }]);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(inputs[1]).toBe("Continue. Finish by calling submit_plan, or ask_user if you truly need more information.");
     expect(events.at(-1)).toMatchObject({ type: "plan" });
@@ -277,7 +308,7 @@ describe("runAgent", () => {
     const endless = Array.from({ length: 20 }, () => [{ name: "find_city", args: { city: "Bangalore" } }]);
     const { client } = scriptedLlm(...endless);
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events.filter((e) => e.type === "tool_call")).toHaveLength(14);
     expect(events.at(-1)).toEqual({ type: "error", message: "The planner took too many steps without finishing. Please try again." });
@@ -317,7 +348,7 @@ describe("runAgent", () => {
       [{ name: "submit_plan", args: planAt("W1", 0) }],
     );
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events.at(-1)).toMatchObject({ type: "plan" });
     expect(seenUrls[0]).toContain("nominatim.openstreetmap.org");
@@ -330,7 +361,7 @@ describe("runAgent", () => {
       [{ name: "submit_plan", args: planAt("W1", 0) }],
     );
 
-    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09"), lookAhead: false }));
 
     expect(events).toContainEqual({
       type: "tool_result",
@@ -348,7 +379,7 @@ describe("runAgent", () => {
       const { client, inputs } = askOnly();
       const fromDevice = { ...request, preferences: { ...request.preferences, origin: { lat: 12.9719, lon: 77.6412 } } };
 
-      const events = await collect(runAgent(fromDevice, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+      const events = await collect(runAgent(fromDevice, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), lookAhead: false }));
 
       expect(events.slice(0, 2)).toEqual([
         { type: "tool_call", name: "locate_start", args: { origin: "current location" } },
@@ -362,7 +393,7 @@ describe("runAgent", () => {
       const { fetchFn } = fakeFetch([{ display_name: "Indiranagar, Bengaluru East, Bengaluru, Karnataka, India", lat: "12.9719", lon: "77.6412" }]);
       const fromArea = { ...request, preferences: { ...request.preferences, area: "Indiranagar" } };
 
-      const events = await collect(runAgent(fromArea, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+      const events = await collect(runAgent(fromArea, { llm: client, fetchFn, today: new Date("2026-12-09"), lookAhead: false }));
 
       expect(events[1]).toEqual({
         type: "tool_result",
@@ -378,7 +409,7 @@ describe("runAgent", () => {
       const { fetchFn } = fakeFetch([], { features: [] });
       const fromArea = { ...request, preferences: { ...request.preferences, area: "Nowhere Lane" } };
 
-      const events = await collect(runAgent(fromArea, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+      const events = await collect(runAgent(fromArea, { llm: client, fetchFn, today: new Date("2026-12-09"), lookAhead: false }));
 
       expect(events[1]).toMatchObject({ name: "locate_start", ok: false, summary: 'Couldn\'t find "Nowhere Lane" in Bangalore; planning around the city centre' });
       expect(inputs[0]).not.toContain("Start point:");
@@ -390,7 +421,7 @@ describe("runAgent", () => {
       const { client } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: afterShortTrip }]);
       const nearPark = { ...request, preferences: { ...request.preferences, origin: { lat: 12.9763, lon: 77.5929 } } };
 
-      const events = await collect(runAgent(nearPark, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+      const events = await collect(runAgent(nearPark, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09"), lookAhead: false }));
 
       expect(events.at(-1)).toMatchObject({ type: "plan", start: { label: "your current location", lat: 12.9763, lon: 77.5929 } });
     });
