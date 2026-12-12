@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { MAX_PEOPLE, parsePeople, type Preferences } from "@/lib/domain";
+import type { Preferences } from "@/lib/domain";
 import { moodOf, skyScene } from "@/lib/sky";
 import { clockMinutes } from "@/lib/time";
 import { JsonImport } from "./json-import";
@@ -12,7 +12,6 @@ export interface FormValues {
   area: string;
   origin: string;
   budget: string;
-  people: string;
   available_time: string;
   mood: string;
   interests: string;
@@ -25,7 +24,6 @@ export const EMPTY_FORM: FormValues = {
   area: "",
   origin: "",
   budget: "",
-  people: "",
   available_time: "",
   mood: "",
   interests: "",
@@ -37,7 +35,6 @@ export function toFormValues(p: Preferences): FormValues {
   return {
     ...p,
     budget: String(p.budget),
-    people: p.people > 1 ? String(p.people) : "",
     interests: p.interests.join(", "),
     constraints: p.constraints.join(", "),
     start_time: p.start_time ?? "",
@@ -63,7 +60,6 @@ export function toPreferences(v: FormValues): Preferences {
   return {
     ...v,
     budget: Number(v.budget),
-    people: parsePeople(v.people),
     interests: list(v.interests),
     constraints: list(v.constraints),
     start_time: v.start_time || undefined,
@@ -93,11 +89,11 @@ const WHEN: Field[] = [
     name: "budget",
     label: "Budget",
     placeholder: "2000",
-    note: "Per person",
+    note: "Per person, local currency",
     required: true,
     type: "number",
+    span: true,
   },
-  { name: "people", label: "People", placeholder: "1", note: "Including you", type: "number" },
 ];
 
 const ABOUT_YOU: Field[] = [
@@ -152,9 +148,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
         type={field.type ?? "text"}
         value={values[field.name]}
         required={field.required}
-        min={field.name === "people" ? 1 : field.type === "number" ? 0 : undefined}
-        max={field.name === "people" ? MAX_PEOPLE : undefined}
-        inputMode={field.type === "number" ? "numeric" : undefined}
+        min={field.type === "number" ? 0 : undefined}
         placeholder={field.placeholder}
         onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
         className="mt-0.5 w-full bg-transparent text-[0.97rem] text-ink placeholder:text-muted/40 focus:outline-none"

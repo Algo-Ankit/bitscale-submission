@@ -57,9 +57,8 @@ Weather (get_weather gives each hour from 08:00 to 22:00, the sunset time and ad
 - Each stop's why says how the weather at that hour shaped the choice when it did ("rain is likely at 15:00, so the museum comes then").
 
 Money & Budget Proof:
-- The budget is per person, in the city's local currency, and every cost you give (estimated_cost, cost_breakdown, travel_cost) is per person too. For a group, a shared ride is split: an auto seats 3 and a cab seats 4, so the fare per person is the vehicle fare times the vehicles needed, divided by the group size. Estimate honest, realistic everyday local prices — never pad prices to approach the budget; free places cost 0.
+- The budget is per person, in the city's local currency. Estimate honest, realistic everyday local prices — never pad prices to approach the budget; free places cost 0.
 - For every paid stop (estimated_cost > 0), you MUST populate cost_breakdown with specific dishes, drinks, tickets, or activities whose amounts sum strictly to estimated_cost (double-check your addition!). Leave cost_breakdown empty only when estimated_cost is 0.
-- Every price is all-in, the amount that actually leaves their wallet: menu price plus GST, service charge, cover or entry fee, and parking or a ride surge where usual. Add each charge as its own cost_breakdown line (e.g. "GST and service charge") instead of hiding it.
 - Put transport in travel_cost and explain how it was calculated in travel_breakdown (e.g. "2 short auto/metro rides (~3 km total)" or "All stops walkable (~1.4 km total)").
 - Fill budget_note with a short honest note explaining that costs are estimated from typical local prices (since OpenStreetMap does not list live prices).
 
@@ -67,13 +66,6 @@ Writing:
 - Tradeoffs are about the user's day (what they gain and give up), never about your planning process or revisions. They must be true: mention budget only if stop costs plus travel_cost exceed it.
 - backup_plan names a concrete indoor or nearby alternative.
 - Keep reasoning brief.`;
-
-export function groupLine(people: number): string | undefined {
-  if (people <= 1) return undefined;
-  const autos = Math.ceil(people / 3);
-  const cabs = Math.ceil(people / 4);
-  return `Group: ${people} people. Pick places that can seat ${people} together on a Saturday (avoid tiny counters and places known for long waits), and keep every cost per person. Rides: ${autos} auto${autos > 1 ? "s" : ""} or ${cabs} cab${cabs > 1 ? "s" : ""} for the group; split the fare per person in travel_cost and say how in travel_breakdown.`;
-}
 
 export function describeRequest({ request, availableMinutes, saturday, start }: AgentContext): string {
   const mood = moodForStopCount(request.preferences.mood, request.clarifications);
@@ -100,7 +92,6 @@ export function describeRequest({ request, availableMinutes, saturday, start }: 
       `Start point: ${start.label} (lat ${start.lat}, lon ${start.lon}). The user leaves from here: centre every search_places call on these coordinates, not the city centre, and keep the first stop close.`,
     `Available time: ${availableMinutes} minutes (${span} must be between ${Math.max(0, availableMinutes - 15)} and ${availableMinutes} minutes; every stop at least 30 minutes).`,
     stopsLine,
-    groupLine(request.preferences.people),
     startTime &&
       (start
         ? `The user leaves at ${startTime}. Start the first stop once they can get there (submit_plan tells you the exact travel minutes).`

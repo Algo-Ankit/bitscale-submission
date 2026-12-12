@@ -72,10 +72,7 @@ export default function Home() {
         <a className="underline decoration-ink/30 underline-offset-2 hover:text-ink" href="https://open-meteo.com">
           Open-Meteo
         </a>{" "}
-        · Planning by Gemini ·{" "}
-        <Link className="underline decoration-ink/30 underline-offset-2 hover:text-ink" href="/privacy">
-          Privacy
-        </Link>
+        · Planning by Gemini
       </footer>
     </div>
   );
