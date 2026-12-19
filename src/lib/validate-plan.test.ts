@@ -387,6 +387,38 @@ describe("validatePlan", () => {
     ]);
   });
 
+  it("BUG-08: 'non-vegetarian is fine' turns on no veg rule", () => {
+    const review = validatePlan(plan([{ title: "Lunch", place_id: cafeNearby.id, why: "Tasty" }]), {
+      ...rules,
+      constraints: ["non-vegetarian is fine"],
+    });
+    expect(review.issues).toEqual([]);
+  });
+
+  it("BUG-08: a picked diet wins, and Jain food always asks to check the menu", () => {
+    const tagged = { ...cafeNearby, details: { "diet:vegetarian": "yes" } };
+    const jain = runValidator(plan([{ title: "Lunch", place_id: tagged.id, why: "Tasty" }]), {
+      ...rules,
+      places: new Map([[tagged.id, tagged]]),
+      diet: "jain",
+    });
+    expect(jain.issues.map((issue) => issue.user_message)).toEqual(["Matteo isn't listed as Jain-friendly. Check the menu before you go."]);
+    const none = runValidator(plan([{ title: "Lunch", place_id: cafeNearby.id, why: "Tasty" }]), { ...rules, constraints: ["vegan"], diet: "any" });
+    expect(none.issues).toEqual([]);
+  });
+
+  it("BUG-07: rejects a plan that brings back a place the user swapped out", () => {
+    const review = runValidator(plan([{ title: "Coffee", place_id: cafeNearby.id }]), {
+      ...rules,
+      excludedPlaceIds: new Set([cafeNearby.id]),
+    });
+    expect(review.issues).toContainEqual({
+      severity: "error",
+      message: '"Coffee" uses Matteo, which the user asked to swap out. Pick a different place.',
+      user_message: "Matteo is back in this plan, though you asked to swap it out.",
+    });
+  });
+
   it("starts the day within 30 minutes of the time the user asked for", () => {
     const late = validatePlan(plan([{ start: "11:00", end: "12:00" }]), { ...rules, startTime: "10:00" });
     const onTime = validatePlan(plan([{ start: "10:15", end: "11:15" }]), { ...rules, startTime: "10:00" });

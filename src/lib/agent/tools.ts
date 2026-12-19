@@ -156,6 +156,8 @@ const rankNeighborhoods = defineTool(
       weather: ctx.weather?.hours,
       departAt,
       excludeNames: extractExcludedNames(ctx.request.clarifications),
+      excludeIds: ctx.request.exclude_place_ids,
+      diet: ctx.request.preferences.diet,
       origin: ctx.start,
       countryCode: ctx.countryCode,
     });
@@ -214,6 +216,8 @@ const submitPlan = defineTool(
       origin: ctx.start,
       day: ctx.day.weekday,
       notBefore: ctx.day.earliestStart,
+      diet: ctx.request.preferences.diet,
+      excludedPlaceIds: new Set(ctx.request.exclude_place_ids),
     });
     const errors = check.issues.filter((issue) => issue.severity === "error");
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {

@@ -5,8 +5,9 @@ import type { AgentEvent } from "@/lib/agent/events";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 
-function suggestions({ plan, check, places }: PlanEvent): { label: string; request: string }[] {
+function suggestions({ plan, check, places }: PlanEvent): { label: string; request: string; exclude?: string[] }[] {
   const venues = plan.stops.flatMap((stop) => places[stop.place_id ?? ""]?.name ?? []);
+  const venueIds = plan.stops.flatMap((stop) => (stop.place_id && places[stop.place_id] ? [stop.place_id] : []));
   return [
     {
       label: "Cheaper",
@@ -14,11 +15,11 @@ function suggestions({ plan, check, places }: PlanEvent): { label: string; reque
     },
     { label: "More relaxed", request: "Make it more relaxed: the fewest stops allowed and longer, seated stays." },
     { label: "Indoors only", request: "Keep every stop indoors." },
-    ...(venues.length > 0 ? [{ label: "Different places", request: `Use different places from: ${venues.join(", ")}.` }] : []),
+    ...(venues.length > 0 ? [{ label: "Different places", request: `Use different places from: ${venues.join(", ")}.`, exclude: venueIds }] : []),
   ];
 }
 
-export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(request: string): void }) {
+export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(request: string, exclude?: string[]): void }) {
   const [text, setText] = useState("");
 
   return (
@@ -31,11 +32,11 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
         <p className="text-xs text-muted">Re-runs the planner with your tweaks</p>
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        {suggestions(result).map(({ label, request }) => (
+        {suggestions(result).map(({ label, request, exclude }) => (
           <button
             key={label}
             type="button"
-            onClick={() => onRefine(request)}
+            onClick={() => onRefine(request, exclude)}
             className="rounded-full border border-ink/12 bg-white/35 px-3.5 py-1.5 text-sm font-medium text-ink transition-[background-color,border-color,transform] hover:border-sun/70 hover:bg-white/50 active:scale-[0.97]"
           >
             {label}

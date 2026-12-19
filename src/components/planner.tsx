@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
 import { readNdjson } from "@/lib/read-ndjson";
+import { mergeAnswers, mergeExcluded, REFINE_QUESTION, replaceRequest } from "@/lib/refine";
 import { moodOf } from "@/lib/sky";
 import { streamFailureError, unfinishedRunError } from "@/lib/stream-outcome";
 import { clockMinutes, parseDuration } from "@/lib/time";
@@ -18,14 +19,7 @@ import { Sky, type SkyProps } from "./sky";
 
 type Clarifications = PlanRequest["clarifications"];
 
-const MAX_ANSWERS = 6;
 const DEFAULT_START_HOUR = 10;
-const REFINE_QUESTION = "How should the plan change?";
-
-function replaceRequest({ stop, place, reason }: StopFeedback): string {
-  const what = place ? `"${stop.title}" at ${place.name}` : `"${stop.title}"`;
-  return `Replace ${what}${reason ? ` because: ${reason}` : ""}. Use a different place there and keep the other stops if they still fit.`;
-}
 
 function httpErrorMessage(status: number): string {
   if (status === 504) return "The planner timed out (504). Try again or shorten the day.";
@@ -84,12 +78,12 @@ export function Planner() {
   const startedAt = useRef(0);
   const results = useRef<HTMLDivElement>(null);
 
-  async function plan(preferences: PlanRequest["preferences"], clarifications: Clarifications) {
+  async function plan(preferences: PlanRequest["preferences"], clarifications: Clarifications, exclude_place_ids: string[] = []) {
     setRunning(true);
     setEvents([]);
     setSeconds(undefined);
     setRunId((id) => id + 1);
-    setRequest({ preferences, clarifications });
+    setRequest({ preferences, clarifications, exclude_place_ids });
     startedAt.current = Date.now();
     if (window.matchMedia("(max-width: 1023px)").matches) results.current?.scrollIntoView({ behavior: "smooth" });
     const received: AgentEvent[] = [];
@@ -97,7 +91,7 @@ export function Planner() {
       const response = await fetch("/api/plan", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ preferences, clarifications }),
+        body: JSON.stringify({ preferences, clarifications, exclude_place_ids }),
       });
       if (!response.ok || !response.body) {
         const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
@@ -122,8 +116,8 @@ export function Planner() {
   }
 
   const outcome = events.at(-1);
-  const answer = (more: Clarifications) =>
-    request && plan(request.preferences, [...request.clarifications, ...more].slice(-MAX_ANSWERS));
+  const answer = (more: Clarifications, exclude: string[] = []) =>
+    request && plan(request.preferences, mergeAnswers(request.clarifications, more), mergeExcluded(request.exclude_place_ids, exclude));
 
   const wish = (running || events.length > 0) && request ? request.preferences : (preview ?? form);
 
@@ -170,12 +164,15 @@ export function Planner() {
                   city={request?.preferences.city}
                 />
               }
-              onFeedback={(feedback) => answer([{ question: REFINE_QUESTION, answer: replaceRequest(feedback) }])}
+              onFeedback={(feedback: StopFeedback) => {
+                const replace = replaceRequest(feedback);
+                answer([{ question: REFINE_QUESTION, answer: replace.answer }], replace.exclude);
+              }}
             />
             <RefineBar
               key={`refine-${runId}-${outcome.plan.headline}`}
               result={outcome}
-              onRefine={(nextRequest) => answer([{ question: REFINE_QUESTION, answer: nextRequest }])}
+              onRefine={(nextRequest, exclude) => answer([{ question: REFINE_QUESTION, answer: nextRequest }], exclude)}
             />
           </>
         )}

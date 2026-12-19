@@ -1,0 +1,33 @@
+export const DIETS = ["any", "vegetarian", "vegan", "jain", "eggetarian"] as const;
+export type Diet = (typeof DIETS)[number];
+export type DietRule = Exclude<Diet, "any">;
+
+const NEGATED =
+  /\bnon[\s-]?veg\w*|\bnot\s+(?:a\s+|strictly\s+)?(?:vegan|vegetarian|veggie|veg)\b|\b(?:vegan|vegetarian|veggie|veg)\s+(?:is\s+)?not\s+(?:needed|required|necessary)\b/g;
+
+const READS: [RegExp, DietRule][] = [
+  [/\bvegan\b/, "vegan"],
+  [/\bjain\b/, "jain"],
+  [/\b(?:vegetarian|veggie|veg|no\s+meat)\b/, "vegetarian"],
+  [/\beggi?tarian\b|\beggetarian\b/, "eggetarian"],
+];
+
+/** A diet rule from free text, ignoring "non-veg", "not vegan" and the like. Used only when no diet was picked. */
+export function dietFromText(constraints: string[]): DietRule | undefined {
+  const text = constraints.join(" ; ").toLowerCase().replace(NEGATED, " ");
+  return READS.find(([pattern]) => pattern.test(text))?.[1];
+}
+
+/** The picked option wins; "any" means no diet rule; with nothing picked, fall back to the typed constraints. */
+export function resolveDiet(picked: Diet | undefined, constraints: string[]): DietRule | undefined {
+  if (picked === "any") return undefined;
+  return picked ?? dietFromText(constraints);
+}
+
+/** Which OpenStreetMap tag confirms the diet, and how to name it to people. */
+export function dietTag(diet: DietRule): { tag: string; label: string; strict: "vegan" | "vegetarian" } {
+  if (diet === "vegan") return { tag: "diet:vegan", label: "vegan", strict: "vegan" };
+  if (diet === "jain") return { tag: "diet:jain", label: "Jain", strict: "vegetarian" };
+  if (diet === "eggetarian") return { tag: "diet:vegetarian", label: "eggetarian", strict: "vegetarian" };
+  return { tag: "diet:vegetarian", label: "vegetarian", strict: "vegetarian" };
+}
