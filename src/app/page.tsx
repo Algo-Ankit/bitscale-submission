@@ -6,7 +6,7 @@ import { RiseWords } from "@/components/rise-words";
 import { SectionTabs } from "@/components/section-tabs";
 
 const REPO = "https://github.com/Algo-Ankit/bitscale-submission";
-const HEADLINE = "Plan a Saturday that fits how you actually feel.";
+const HEADLINE = "Plan a day out that fits how you actually feel.";
 
 export default function Home() {
   return (
@@ -16,7 +16,7 @@ export default function Home() {
           <Link href="/" className="flex shrink-0 items-center gap-2 rounded-full pr-2">
             <LogoMark animated className="size-8 drop-shadow-[0_4px_10px_rgb(60_40_110/0.25)]" />
             <span className="font-display text-[1.05rem] font-bold tracking-tight max-sm:group-has-data-tabs/pill:hidden">
-              saturday
+              outplan
             </span>
           </Link>
           <SectionTabs />
@@ -48,8 +48,8 @@ export default function Home() {
                 className="animate-rise mt-4 max-w-2xl text-[1.05rem] leading-relaxed text-ink-2"
                 style={{ "--delay": "450ms" } as CSSProperties}
               >
-                Tell it your mood, budget and the hours you have. An AI agent finds real places, reads Saturday&apos;s
-                hour-by-hour forecast, and lays out a day it has checked against every limit you gave it.
+                Pick a day and tell it your mood, budget and the hours you have. An AI agent finds real places, reads that
+                day&apos;s hour-by-hour forecast, and lays out a day it has checked against every limit you gave it.
               </p>
             </div>
             <div className="animate-float hidden shrink-0 md:block">

@@ -11,6 +11,7 @@ export type AgentEvent =
       plan: Plan;
       check: PlanCheck;
       places: Record<string, Place>;
+      date?: string;
       weather?: Weather;
       start?: StartPoint;
       country_code?: string;

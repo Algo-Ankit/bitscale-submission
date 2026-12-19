@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="public/brand/logo.svg" alt="Saturday Planner" width="260" />
+  <img src="public/brand/logo.svg" alt="Outplan" width="260" />
 </p>
 
 <p align="center">
-  <strong>A real Saturday, planned by an agent and verified in code.</strong>
+  <strong>Any day out, planned by an agent and verified in code.</strong>
 </p>
 
 <p align="center">
@@ -15,23 +15,23 @@
 </p>
 
 <p align="center">
-  <a href="https://saturday-planner-chi.vercel.app"><strong>Open the live demo</strong></a>
+  <a href="https://outplan.vercel.app"><strong>Open the live demo</strong></a>
 </p>
 
-![Saturday Planner landing page with the frosted-glass preferences card and mood chips](docs/screenshots/landing-desktop.png)
+![Outplan landing page with the frosted-glass preferences card and mood chips](docs/screenshots/landing-desktop.png)
 
 > Real venues from OpenStreetMap, hourly forecasts from Open-Meteo, and live routing from OSRM. Costs and crowding are honest local estimates.
 
 ## The problem
 
-Raw LLM day planners sound great until you try to walk their itinerary. They invent cafés that closed years ago, pair a coffee shop with a park 6 km across town, break budget and clock arithmetic, and happily book an open garden during a 4 PM downpour. Saturday Planner separates creative taste from hard verification: the model chooses places and trade-offs, while deterministic TypeScript clusters venues, models Saturday traffic, and rejects any plan that breaks a rule.
+Raw LLM day planners sound great until you try to walk their itinerary. They invent cafés that closed years ago, pair a coffee shop with a park 6 km across town, break budget and clock arithmetic, and happily book an open garden during a 4 PM downpour. Outplan separates creative taste from hard verification: the model chooses places and trade-offs, while deterministic TypeScript clusters venues, models weekday and weekend traffic, and rejects any plan that breaks a rule.
 
 ## Who it is for
 
-| Persona | Situation | What Saturday Planner gives them |
+| Persona | Situation | What Outplan gives them |
 |---|---|---|
 | **Tired local foodie** | 4 hours free, vegetarian, wants calm spots near their area without planning friction | Tightly clustered real venues with OSM diet tags, itemized receipts, and door-to-door travel inside the 4-hour window |
-| **Tight-budget explorer** | Rainy Saturday in an unfamiliar city with a strict spending cap | Indoor-shifted stops backed by hourly forecasts, exact cost breakdowns, and transparent trade-offs |
+| **Tight-budget explorer** | Rainy day in an unfamiliar city with a strict spending cap | Indoor-shifted stops backed by hourly forecasts, exact cost breakdowns, and transparent trade-offs |
 | **Spontaneous or vague planner** | Types "somewhere nice" or an ambiguous city like "Springfield" | 1–2 concrete clarifying questions first, then a complete, grounded plan with one-click adjustments |
 
 ## How it plans
@@ -61,18 +61,18 @@ The model handles taste and trade-offs; deterministic TypeScript enforces every 
 | **Itemized budget proof** | Per-stop mini-receipts that sum to `estimated_cost`, an expandable **"How this budget adds up"** breakdown, and an honest spend bar against your budget |
 | **Grounded local highlights** | Honest `must_try` picks (food and drink stops only), grounded `famous_for` notes, allowlisted OSM facts (`diet:vegetarian`, cuisine, wheelchair, hours), trade-offs, and a backup plan |
 | **DBSCAN + exact TSP + variety** | `rank_neighborhoods` clusters discovered venues into walkable pockets, scores coverage, OSM prominence, compactness, start proximity, constraints, and weather, solves exact shortest non-backtracking order, and excludes rejected venues on refinements |
-| **Multimodal Saturday traffic** | Parallel OSRM foot + car routing combined with a Saturday time-of-day + rain traffic model (plus live Google Directions `duration_in_traffic` when `GOOGLE_MAPS_API_KEY` is set); every hop shows walk, auto, bike taxi, and cab minutes with regional awareness and colored traffic pills |
+| **Multimodal day-aware traffic** | Parallel OSRM foot + car routing combined with a weekday or weekend time-of-day + rain traffic model (plus live Google Directions `duration_in_traffic` when `GOOGLE_MAPS_API_KEY` is set); every hop shows walk, auto, bike taxi, and cab minutes with regional awareness and colored traffic pills |
 | **Hour-by-hour weather & sunset** | Open-Meteo hourly rain, temperature, and sunset shape indoor vs. outdoor picks; each stop displays its own forecast |
 | **Warm Esri Topo map & tabbed popups** | Route-aware optimal zoom, numbered sun pins, animated sun-coral route line, frosted-glass **Photos & Info** (strictly verified Wikimedia / Wikidata / Wikipedia photos or a clean Google Maps photo link — never blind nearby geosearch) and **Menu & Costs** / **Info & Costs** tabs, plus named Google Maps venue links |
 | **One-click refinements** | **Adjust this plan** (Cheaper, More relaxed, Indoors only, Different places, or free text), **Not for me** to swap a single stop, and optional **Start around** time |
 | **Direct JSON & curl API** | `POST /api/plan` accepts either wrapped `{ preferences, clarifications }` or the bare preferences JSON directly as an NDJSON stream |
 
-![Generated Bangalore Saturday plan with itemized budget proof, aligned timeline, and multimodal travel estimates](docs/screenshots/plan-desktop.png)
+![Generated Bangalore day plan with itemized budget proof, aligned timeline, and multimodal travel estimates](docs/screenshots/plan-desktop.png)
 
 ![Warm Esri World Topo map with numbered sun pins and tabbed frosted-glass popup](docs/screenshots/map-popup.png)
 
 <p align="center">
-  <img src="docs/screenshots/landing-mobile.png" alt="Saturday Planner on a phone" width="280" />
+  <img src="docs/screenshots/landing-mobile.png" alt="Outplan on a phone" width="280" />
 </p>
 
 ### Failure handling
@@ -102,7 +102,7 @@ The model handles taste and trade-offs; deterministic TypeScript enforces every 
 | **Frontend** | Next.js 16 (App Router, Turbopack, Cache Components), React 19, TypeScript 5, Tailwind CSS 4, Leaflet |
 | **API** | Streaming NDJSON Route Handler (`POST /api/plan`, `maxDuration = 60`), dynamic readiness probe (`GET /api/health`) |
 | **Agent & Models** | Provider-neutral `LlmClient` interface, `@google/genai` (`gemini-3.5-flash-lite` default), Zod 4 schemas |
-| **Spatial Intelligence** | Pure TypeScript DBSCAN clustering, multi-objective cluster scoring, exact TSP path solver, Saturday traffic & local transport mode estimator |
+| **Spatial Intelligence** | Pure TypeScript DBSCAN clustering, multi-objective cluster scoring, exact TSP path solver, weekday and weekend traffic & local transport mode estimator |
 | **Real Data & Routing** | Nominatim & Photon geocoding, Open-Meteo hourly weather, OSRM foot + car routing, Esri World Topo basemap, Wikimedia / Wikidata / Wikipedia verified photos, optional Google Directions traffic |
 | **Quality & CI/CD** | Vitest 5, ESLint 10, GitHub Actions CI + `next start` smoke test, on-demand live eval workflow, Dependabot |
 | **Hosting** | Vercel (zero-config Next.js deployment with security headers in `next.config.ts`) |
@@ -164,24 +164,24 @@ src/
   components/                 form + mood chips/presets, live trace, plan timeline, Esri/Leaflet map, clarify box
   lib/
     agent/                    agent loop, tools, grounded prompt, Gemini adapter, LlmClient port
-    intelligence/             DBSCAN spatial clustering, exact TSP ordering, Saturday traffic & transport modes
+    intelligence/             DBSCAN spatial clustering, exact TSP ordering, weekday and weekend traffic & transport modes
     data/                     Nominatim, Photon, area geocoding, Open-Meteo, OSRM foot/car, Google Directions, photos
     validate-plan.ts          deterministic budget, clock, clustering, weather, and OSM constraint validator
     weather-advice.ts         hourly rain, heat, and sunset planning rules
     plan-handler.ts           NDJSON streaming handler + health-handler.ts
 evals/                        17 live eval cases, deterministic graders, and report runner
 .github/workflows/            CI pipeline (with next start smoke test) and manual eval runner
-public/brand/logo.svg         Saturday Planner SVG wordmark
+public/brand/logo.svg         Outplan SVG wordmark
 DECISIONS.md                  full engineering decision log (001–034)
 ```
 
 ## Design system
 
-Saturday Planner uses a warm sunlit editorial aesthetic built around a live sky backdrop (`#a8d2ff` to `#fff0d8`) that shifts smoothly with your mood and time of day, paired with warm paper surfaces (`#fbf8f1`), deep indigo ink (`#1d1a33`), marigold sun accents (`#f0b02c`), park green (`#2f6b4f`), rain blue (`#2d5f86`), and brick alert (`#b23a2a`). Inputs live in iOS-inspired frosted-glass grouped cells, typography pairs **Bricolage Grotesque** (display), **Figtree** (body), and **Geist Mono** (clocks and prices), and the warm Esri World Topo map carries numbered sun pins, a flowing sun-coral route line, and spring-opening frosted-glass popups.
+Outplan uses a warm sunlit editorial aesthetic built around a live sky backdrop (`#a8d2ff` to `#fff0d8`) that shifts smoothly with your mood and time of day, paired with warm paper surfaces (`#fbf8f1`), deep indigo ink (`#1d1a33`), marigold sun accents (`#f0b02c`), park green (`#2f6b4f`), rain blue (`#2d5f86`), and brick alert (`#b23a2a`). Inputs live in iOS-inspired frosted-glass grouped cells, typography pairs **Bricolage Grotesque** (display), **Figtree** (body), and **Geist Mono** (clocks and prices), and the warm Esri World Topo map carries numbered sun pins, a flowing sun-coral route line, and spring-opening frosted-glass popups.
 
 ## How I used AI
 
-I designed the end-to-end architecture, agentic tool loop, deterministic validation guardrails, DBSCAN + TSP spatial clustering engine, Saturday traffic model, eval harness, and production CI/CD pipeline myself — making every product, model, and engineering trade-off (logged in [DECISIONS.md](DECISIONS.md)) from live latency benchmarks and failure audits. I used AI coding tools strictly as a fast execution multiplier for scaffolding, test boilerplate, and parallel edits under my specifications, verifying every change against real APIs, browser runs, and automated tests.
+I designed the end-to-end architecture, agentic tool loop, deterministic validation guardrails, DBSCAN + TSP spatial clustering engine, day-aware traffic model, eval harness, and production CI/CD pipeline myself — making every product, model, and engineering trade-off (logged in [DECISIONS.md](DECISIONS.md)) from live latency benchmarks and failure audits. I used AI coding tools strictly as a fast execution multiplier for scaffolding, test boilerplate, and parallel edits under my specifications, verifying every change against real APIs, browser runs, and automated tests.
 
 ## Known limitations
 

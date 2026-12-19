@@ -1,8 +1,8 @@
-import { compressToEncodedURIComponent } from "lz-string";
+import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
 import { describe, expect, it } from "vitest";
 import type { AgentEvent } from "./agent/events";
 import type { Place } from "./domain";
-import { decodeShare, encodeShare, MAX_SHARE_LENGTH, shareMessage, sharedResult, whatsappLink } from "./share";
+import { dayLabel, decodeShare, encodeShare, MAX_SHARE_LENGTH, shareMessage, sharedResult, whatsappLink } from "./share";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 
@@ -89,8 +89,28 @@ describe("share links", () => {
       "Slow greens\nSat 12 Dec plan for 4: ₹1,200 each",
     );
     expect(shareMessage({ headline: "Slow greens", perPerson: 500, people: 1, countryCode: "in" })).toBe(
-      "Slow greens\nSaturday plan: ₹500",
+      "Slow greens\nDay plan: ₹500",
     );
+  });
+
+  it("carries the planned day in the link and still opens links made before it", () => {
+    const dated: PlanEvent = { ...result, date: "2026-12-21" };
+    expect(decodeShare(encodeShare({ result: dated, budget: 500, people: 1 }))?.date).toBe("2026-12-21");
+    expect(sharedResult(decodeShare(encodeShare({ result: dated, budget: 500, people: 1 }))!).date).toBe("2026-12-21");
+    const old = compressToEncodedURIComponent(JSON.stringify({ ...JSON.parse(decompressFromEncodedURIComponent(encodeShare({ result, budget: 500, people: 1 })!)!), date: undefined }));
+    expect(decodeShare(old)?.date).toBeUndefined();
+    expect(decodeShare(old)?.plan.headline).toBe(result.plan.headline);
+  });
+
+  it("opens a link whose day is not a calendar date, without the day", () => {
+    const bad = compressToEncodedURIComponent(JSON.stringify({ ...JSON.parse(decompressFromEncodedURIComponent(encodeShare({ result, budget: 500, people: 1 })!)!), date: "2026-02-30" }));
+    expect(decodeShare(bad)?.plan.headline).toBe(result.plan.headline);
+    expect(decodeShare(bad)?.date).toBeUndefined();
+  });
+
+  it("never throws on an impossible date from an untrusted link", () => {
+    expect(() => dayLabel("2026-99-99")).not.toThrow();
+    expect(dayLabel("2026-99-99")).toBeUndefined();
   });
 
   it("never puts the sender's start point in the link", () => {

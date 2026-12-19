@@ -1,5 +1,6 @@
 import type { AgentEvent } from "../src/lib/agent/events";
-import type { PlanRequest, Preferences } from "../src/lib/domain";
+import { type PlanRequest, planRequestSchema, type Preferences } from "../src/lib/domain";
+import { addDays, DEFAULT_TIMEZONE, todayIn, weekdayOf } from "../src/lib/plan-day";
 import { clockMinutes, formatClock, parseDuration } from "../src/lib/time";
 import { stopRange } from "../src/lib/validate-plan";
 
@@ -34,6 +35,16 @@ const LAST_CLOCK_SLOT = 23 * 60 + 55;
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const CONFIRMED = new Set(["yes", "only"]);
 const CHECK_AHEAD = /check/i;
+
+/** Every case plans the coming Saturday after today, so results stay comparable and never depend on the hour a run starts. */
+export function evalRequest(evalCase: EvalCase, now: Date): PlanRequest {
+  let date = addDays(todayIn(DEFAULT_TIMEZONE, now), 1);
+  while (weekdayOf(date) !== "Sa") date = addDays(date, 1);
+  return planRequestSchema.parse({
+    preferences: { ...evalCase.preferences, date },
+    clarifications: evalCase.clarifications,
+  });
+}
 
 export function gradeRun(evalCase: EvalCase, events: AgentEvent[]): Grade[] {
   const { expect } = evalCase;

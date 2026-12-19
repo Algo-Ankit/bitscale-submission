@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isCalendarDate, isTimeZone } from "./plan-day";
 import { parseDuration } from "./time";
 
 export const MAX_PEOPLE = 20;
@@ -39,6 +40,15 @@ export const preferencesSchema = z.object({
     .max(120, "Keep the area short, e.g. 'Sector 57'.")
     .optional()
     .or(z.literal("").transform(() => undefined)),
+  date: z
+    .string()
+    .refine(isCalendarDate, "Pick a real day, e.g. 2026-12-20.")
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+  timezone: z
+    .string()
+    .refine((zone) => zone.length <= 64 && isTimeZone(zone), "That time zone isn't recognised.")
+    .optional(),
   origin: z
     .object({
       lat: z.number().min(-90, BAD_LOCATION).max(90, BAD_LOCATION),
