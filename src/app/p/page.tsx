@@ -5,6 +5,8 @@ import { LogoMark } from "@/components/logo";
 import { PlanView } from "@/components/plan-view";
 import { Sky } from "@/components/sky";
 import { money } from "@/lib/money";
+import { OG_SIZE } from "@/lib/og/size";
+import { rootMetadata, shareImageUrl } from "@/lib/seo";
 import { dayLabel, decodeShare, sharedResult } from "@/lib/share";
 import { clockMinutes } from "@/lib/time";
 
@@ -22,26 +24,19 @@ export async function generateMetadata({
 }: Props): Promise<Metadata> {
   const encoded = first((await searchParams).d);
   const shared = decodeShare(encoded);
-  if (!shared) return { title: "Outplan", robots: { index: false } };
-  const title = `${shared.plan.headline} | Outplan`;
+  if (!shared) return { title: "Shared plan", robots: { index: false } };
+  const title = shared.plan.headline;
   const cost = money(shared.check.total_cost, shared.country_code);
   const day = dayLabel(shared.date ?? shared.weather?.date) ?? "A day out";
   const group = shared.people > 1 ? ` for ${shared.people}, ${cost} each` : `, ${cost}`;
   const description = `${day}: ${shared.plan.stops.length} stops${group}`.slice(0, 80);
+  const image = { url: shareImageUrl(encoded ?? ""), ...OG_SIZE, alt: title };
   return {
     title,
     description,
     robots: { index: false },
-    openGraph: {
-      title: shared.plan.headline,
-      description,
-      images: [`/p/og?d=${encoded}`],
-    },
-    twitter: {
-      card: "summary_large_image",
-      title: shared.plan.headline,
-      description,
-    },
+    openGraph: { ...rootMetadata.openGraph, title, description, images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
   };
 }
 
@@ -61,7 +56,7 @@ export default function SharedPlanPage({ searchParams }: Props) {
           </Link>
           <Link
             href="/"
-            className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.96]"
+            className="btn btn-primary btn-sm"
           >
             Plan your own
           </Link>
@@ -121,7 +116,7 @@ async function SharedPlan({ searchParams }: Props) {
       </p>
       <Link
         href="/"
-        className="mt-5 inline-block rounded-full bg-ink px-4 py-2 text-sm font-medium text-white"
+        className="btn btn-primary mt-5"
       >
         Plan your day
       </Link>

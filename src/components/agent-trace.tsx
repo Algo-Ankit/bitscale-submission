@@ -84,7 +84,7 @@ function LivePlanning({ steps, progress }: { steps: Step[]; progress: number }) 
         <div className="flex items-center gap-4">
           <DayArc progress={progress} live className="w-24 shrink-0 sm:w-28" />
           <div className="min-w-0">
-            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+            <p className="text-[13px] font-medium text-muted">
               Planning your day · <Elapsed />
             </p>
             <p
@@ -105,7 +105,7 @@ function LivePlanning({ steps, progress }: { steps: Step[]; progress: number }) 
             {finds.map((step, i) => (
               <li
                 key={`${i}-${step.tool}`}
-                className="find-chip max-w-full truncate rounded-full bg-white/65 px-3 py-1 text-xs font-medium text-ink shadow-[inset_0_0_0_1px_rgb(255_255_255/0.9)]"
+                className="find-chip max-w-full truncate rounded-[9px] border border-ink/12 bg-surface px-3 py-1.5 text-[13px] font-medium text-ink"
               >
                 {step.result?.summary}
               </li>
@@ -127,7 +127,7 @@ function PlanningLog({ steps, progress, seconds }: { steps: Step[]; progress: nu
       <summary className="flex cursor-pointer list-none items-center gap-4 px-5 py-3.5 select-none">
         <DayArc progress={progress} className="w-20 shrink-0" />
         <span className="font-display text-[1.05rem] font-semibold tracking-tight">How I planned this</span>
-        <span className="rounded-full bg-white/50 px-2.5 py-0.5 font-mono text-xs tabular-nums text-muted">{meta}</span>
+        <span className="rounded-[8px] bg-paper-2 px-2 py-0.5 text-xs tabular-nums text-muted">{meta}</span>
         <span
           aria-hidden
           className="ml-auto text-lg leading-none text-muted transition-transform duration-200 group-open:rotate-90"
@@ -153,7 +153,7 @@ function Elapsed() {
 function StepList({ steps }: { steps: Step[] }) {
   if (steps.length === 0) return null;
   return (
-    <ol className="relative space-y-3 border-t border-white/60 bg-white/25 px-5 py-4 sm:px-6">
+    <ol className="relative space-y-3 border-t border-ink/8 bg-paper-2/50 px-5 py-4 sm:px-6">
       <span
         aria-hidden
         className="absolute top-6 bottom-6 left-[calc(1.25rem+0.4rem)] w-px bg-ink/12 sm:left-[calc(1.5rem+0.4rem)]"
@@ -164,7 +164,7 @@ function StepList({ steps }: { steps: Step[] }) {
           <div className="min-w-0">
             <p className="flex flex-wrap items-baseline gap-1.5 font-medium text-ink">
               <span>{step.label}</span>
-              <code className="rounded bg-white/50 px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted">{step.tool}</code>
+              <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted">{step.tool}</code>
             </p>
             {step.result && (
               <p
