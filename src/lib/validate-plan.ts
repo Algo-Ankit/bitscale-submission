@@ -1,4 +1,5 @@
 import { MAX_SHOWN_ISSUES, type Place, type Plan, type PlanCheck, type StartPoint } from "./domain";
+import { type Diet, dietTag, resolveDiet } from "./diet";
 import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
@@ -32,6 +33,8 @@ interface Rules {
   origin?: StartPoint;
   day: Weekday;
   notBefore?: string;
+  diet?: Diet;
+  excludedPlaceIds?: ReadonlySet<string>;
 }
 
 const BUDGET_TOLERANCE = 1.1;
@@ -93,7 +96,7 @@ export function validatePlan(plan: Plan, rules: Rules): PlanReview {
       ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
       ...todayIssues(stops[0], rules.notBefore, firstLeg),
-      ...placeIssues(stops, rules.places, rules.day),
+      ...placeIssues(stops, rules.places, rules.day, rules.excludedPlaceIds),
       ...travelIssues(stops, rules),
       ...constraintIssues(stops, rules),
       ...rainIssues(stops, rules),
@@ -341,7 +344,7 @@ function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
   });
 }
 
-function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday): CheckIssue[] {
+function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday, excluded: ReadonlySet<string> = new Set()): CheckIssue[] {
   const seen = new Set<string>();
   return stops.flatMap((stop) => {
     if (!stop.place_id) return [];
@@ -351,6 +354,16 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday
           severity: "error",
           message: `"${stop.title}" uses unknown place_id "${stop.place_id}". Only use ids returned by search_places.`,
           user_message: `We couldn't confirm the place for "${stop.title}" on the map.`,
+        },
+      ];
+    }
+    if (excluded.has(stop.place_id)) {
+      const name = places.get(stop.place_id)?.name ?? stop.place_id;
+      return [
+        {
+          severity: "error",
+          message: `"${stop.title}" uses ${name}, which the user asked to swap out. Pick a different place.`,
+          user_message: `${name} is back in this plan, though you asked to swap it out.`,
         },
       ];
     }
@@ -444,9 +457,10 @@ function travelAllowance(
 const roundUpToClockStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES;
 const roundToClockStep = (minutes: number) => Math.min(LAST_CLOCK_SLOT, Math.round(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES);
 
-function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules): CheckIssue[] {
+function constraintIssues(stops: Plan["stops"], { places, constraints, diet: picked }: Rules): CheckIssue[] {
   const wanted = constraints.join(" ").toLowerCase();
-  const diet = wanted.includes("vegan") ? "vegan" : wanted.includes("vegetarian") ? "vegetarian" : undefined;
+  const diet = resolveDiet(picked, constraints);
+  const rule = diet ? dietTag(diet) : undefined;
   return stops.flatMap((stop) => {
     const place = stop.place_id ? places.get(stop.place_id) : undefined;
     if (!place) return [];
@@ -466,8 +480,8 @@ function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules):
         });
       }
     }
-    if (diet && FOOD_CATEGORIES.has(place.category)) {
-      if (diet === "vegan" && place.details["diet:vegan"] === "no") {
+    if (rule && FOOD_CATEGORIES.has(place.category)) {
+      if (rule.strict === "vegan" && place.details["diet:vegan"] === "no") {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is tagged diet:vegan=no. Pick a vegan-friendly place instead.`,
@@ -476,14 +490,14 @@ function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules):
       } else if (place.details["diet:vegetarian"] === "no") {
         issues.push({
           severity: "error",
-          message: `"${stop.title}": ${place.name} is tagged diet:vegetarian=no. Pick a ${diet}-friendly place instead.`,
+          message: `"${stop.title}": ${place.name} is tagged diet:vegetarian=no. Pick a ${rule.label}-friendly place instead.`,
           user_message: `${place.name} is listed as having no vegetarian food.`,
         });
-      } else if (!CONFIRMED.has(place.details[`diet:${diet}`]) && !/check/i.test(stop.why)) {
+      } else if (!CONFIRMED.has(place.details[rule.tag]) && !/check/i.test(stop.why)) {
         issues.push({
           severity: "error",
-          message: `"${stop.title}": ${place.name} is not tagged diet:${diet}. Say "check the menu" in its why.`,
-          user_message: `${place.name} isn't listed as ${diet}-friendly. Check the menu before you go.`,
+          message: `"${stop.title}": ${place.name} is not tagged ${rule.tag}. Say "check the menu" in its why.`,
+          user_message: `${place.name} isn't listed as ${rule.label}-friendly. Check the menu before you go.`,
         });
       }
     }

@@ -28,6 +28,20 @@ describe("plan request bounds", () => {
     expect(fails({ available_time: "30 min" })).toBe(false);
   });
 
+  it("BUG-07: takes swapped-out place ids as data, only in the planner's own id shape", () => {
+    const parse = (exclude_place_ids: unknown) => planRequestSchema.safeParse({ preferences: base, exclude_place_ids });
+    expect(parse(["N123", "W45", "R6"]).data?.exclude_place_ids).toEqual(["N123", "W45", "R6"]);
+    expect(planRequestSchema.safeParse({ preferences: base }).data?.exclude_place_ids).toEqual([]);
+    expect(parse(["Lunch"]).success).toBe(false);
+    expect(parse(Array.from({ length: 41 }, (_, i) => `N${i}`)).success).toBe(false);
+  });
+
+  it("BUG-08: diet is a picked option", () => {
+    expect(fails({ diet: "jain" })).toBe(false);
+    expect(fails({ diet: "eggetarian" })).toBe(false);
+    expect(fails({ diet: "keto" })).toBe(true);
+  });
+
   it("caps how many interests and constraints one request can carry", () => {
     expect(fails({ interests: Array.from({ length: 13 }, (_, i) => `i${i}`) })).toBe(true);
     expect(fails({ constraints: Array.from({ length: 13 }, (_, i) => `c${i}`) })).toBe(true);
