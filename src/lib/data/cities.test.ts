@@ -194,6 +194,16 @@ describe("findCities", () => {
       expect((await findCities("Ruby", fetchFn)).some((city) => city.largest)).toBe(false);
     });
 
+    it("marks nothing when the runner-up came only from Photon", async () => {
+      const { fetchFn } = fakeFetch([place("Springfield", "Springfield, Illinois, United States", "city", 0.6, "39.8", "-89.64")], {
+        features: [
+          { geometry: { coordinates: [-93.29, 37.21] }, properties: { name: "Springfield", osm_value: "city", state: "Missouri", country: "United States" } },
+        ],
+      });
+
+      expect((await findCities("Springfield", fetchFn)).some((city) => city.largest)).toBe(false);
+    });
+
     it("does not mark a lone match", async () => {
       const { fetchFn } = fakeFetch([nominatimBengaluru], noPhotonResults);
 

@@ -50,7 +50,7 @@ export async function findCities(query: string, fetchFn: typeof fetch = fetch): 
 function leadsClearly([first, second]: Candidate[]): boolean {
   if (!first || !second) return false;
   if (first.size !== second.size) return first.size > second.size;
-  return first.importance > 0 && first.importance >= second.importance * CLEARLY_BETTER_KNOWN;
+  return first.importance > 0 && second.importance > 0 && first.importance >= second.importance * CLEARLY_BETTER_KNOWN;
 }
 
 function distinctPlaces(candidates: Candidate[]): Candidate[] {
