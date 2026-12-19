@@ -169,6 +169,22 @@ describe("share links", () => {
     expect(shared?.check.issues).toEqual([]);
   });
 
+  it("BUG-09: keeps the sender's trip to the first stop in the length, within reason", () => {
+    const span = clockMinutes(result.plan.stops.at(-1)!.end) - clockMinutes(result.plan.stops[0].start);
+    const sent = { ...result, check: { ...result.check, total_minutes: span + 25 } };
+    expect(decodeShare(encodeShare({ result: sent, budget: 500, people: 1 }))?.check.total_minutes).toBe(span + 25);
+    const crafted = { ...result, check: { ...result.check, total_minutes: 99999 } };
+    expect(decodeShare(encodeShare({ result: crafted, budget: 500, people: 1 }))?.check.total_minutes).toBe(span + 180);
+  });
+
+  it("BUG-09: refuses a link whose costs add up past any number", () => {
+    const stop = { ...result.plan.stops[0], estimated_cost: 1e308, cost_breakdown: [] };
+    const crafted = compressToEncodedURIComponent(
+      JSON.stringify({ v: 2, budget: 500, plan: { ...result.plan, stops: [stop, stop] }, places: {}, check: { total_cost: 1, total_minutes: 1, passed: true, issues: [] } }),
+    );
+    expect(decodeShare(crafted)).toBeUndefined();
+  });
+
   it("still opens an old link but drops its planner notes, keeping whether it failed", () => {
     const oldLink = (severity: "error" | "warning") =>
       compressToEncodedURIComponent(

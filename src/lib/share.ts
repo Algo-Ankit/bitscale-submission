@@ -99,15 +99,26 @@ const sharedPlanSchema = z.object({
     ctx.addIssue({ code: "custom", message: "check.passed is required" });
     return z.NEVER;
   }
-  const { total_cost, total_minutes } = totalsOf(shared.plan);
+  const { total_cost, total_minutes } = totalsOf(shared.plan, shared.check.total_minutes);
+  if (!Number.isFinite(total_cost)) {
+    ctx.addIssue({ code: "custom", message: "costs are out of range" });
+    return z.NEVER;
+  }
   return { ...shared, check: { total_cost, total_minutes, passed: shared.v === 1 ? !failed : Boolean(passed) && !failed, issues: [] } };
 });
 
-/** Totals worked out from the stops, so a crafted link can't show a made-up price or length. */
-function totalsOf(plan: z.output<typeof planSchema>): { total_cost: number; total_minutes: number } {
+/** The trip to the first stop can add to the length; no real first trip is longer than this. */
+const MAX_FIRST_LEG_MINUTES = 180;
+
+/**
+ * Totals worked out from the stops, so a crafted link can't show a made-up price. The length keeps the
+ * sender's trip to the first stop, which the link can't recompute, but only inside a believable range.
+ */
+function totalsOf(plan: z.output<typeof planSchema>, claimedMinutes: number): { total_cost: number; total_minutes: number } {
   const total_cost = plan.stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
-  const span = clockMinutes(plan.stops[plan.stops.length - 1].end) - clockMinutes(plan.stops[0].start);
-  return { total_cost, total_minutes: Math.max(0, span) };
+  const span = Math.max(0, clockMinutes(plan.stops[plan.stops.length - 1].end) - clockMinutes(plan.stops[0].start));
+  const claimed = Number.isFinite(claimedMinutes) ? Math.round(claimedMinutes) : span;
+  return { total_cost, total_minutes: Math.min(span + MAX_FIRST_LEG_MINUTES, Math.max(span, claimed)) };
 }
 
 export type SharedPlan = z.output<typeof sharedPlanSchema>;
