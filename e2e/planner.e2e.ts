@@ -1,0 +1,147 @@
+import { CHEAPER_PLAN, CLARIFY, DAY_PLAN, NIGHT_PLAN, TRACE } from "./fixtures";
+import { expect, expectPlan, fillRequired, openPlanner, stopCard, submitPlan, test } from "./support";
+
+test.beforeEach(async ({ page }) => {
+  await openPlanner(page);
+});
+
+test("an example fills the form and plans a day from the stream", async ({ page, planApi }) => {
+  planApi.reply([...TRACE, DAY_PLAN]);
+  await page.getByRole("button", { name: "Tired foodie in Bangalore" }).click();
+  await expect(page.getByLabel("City")).toHaveValue("Bangalore");
+  await submitPlan(page);
+
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  for (const stop of DAY_PLAN.plan.stops) {
+    await expect(page.getByRole("button", { name: stop.title })).toBeVisible();
+  }
+  const [body] = planApi.bodies();
+  expect(body.preferences).toMatchObject({ city: "Bangalore", budget: 2000, available_time: "4 hours" });
+  expect(body.clarifications).toEqual([]);
+  await expect(page.getByText("Found 3 places")).toBeAttached();
+  await expect(page.getByRole("main").getByText(/670/).filter({ visible: true }).first()).toBeVisible();
+
+  const coffee = stopCard(page, "Idli and filter coffee");
+  await coffee.getByRole("button", { name: "Idli and filter coffee" }).click();
+  const costs = coffee.getByRole("list", { name: "Itemized cost estimate" });
+  await expect(costs).toContainText("Filter coffee");
+  await expect(costs).toContainText("70");
+});
+
+test("the picked day and the browser's time zone are sent", async ({ page, planApi }) => {
+  await page.clock.setFixedTime(new Date("2026-12-24T10:00:00+05:30"));
+  await openPlanner(page);
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await page.getByRole("group", { name: "Day", exact: true }).getByRole("button", { name: "Tomorrow" }).click();
+  await submitPlan(page);
+
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  const { date, timezone } = planApi.bodies()[0].preferences;
+  expect(date).toBe("2026-12-25");
+  expect(["Asia/Kolkata", "Asia/Calcutta"], "Chromium may report the older name for India's zone").toContain(timezone);
+});
+
+test("a hand-typed form sends exactly what was typed", async ({ page, planApi }) => {
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "1500" });
+  await page.getByLabel("Interests").fill("food, books");
+  await submitPlan(page);
+
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  expect(planApi.bodies()[0].preferences).toMatchObject({
+    city: "Bangalore",
+    budget: 1500,
+    available_time: "4 hours",
+    interests: ["food", "books"],
+  });
+});
+
+test("a clarifying question is answered and the answer is sent back", async ({ page, planApi }) => {
+  planApi.reply([CLARIFY], [DAY_PLAN]);
+  await fillRequired(page, { city: "Springfield", time: "3 hours", budget: "60" });
+  await submitPlan(page);
+
+  await page.getByLabel("Which Springfield do you mean?").fill("Springfield, Illinois");
+  await page.getByRole("button", { name: "Answer and plan" }).click();
+
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  expect(planApi.bodies()[1].clarifications).toEqual([
+    { question: "Which Springfield do you mean?", answer: "Springfield, Illinois" },
+  ]);
+});
+
+test.describe("after a plan", () => {
+  test.beforeEach(async ({ page, planApi }) => {
+    planApi.reply([DAY_PLAN], [CHEAPER_PLAN]);
+    await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+    await submitPlan(page);
+    await expectPlan(page, DAY_PLAN.plan.headline);
+  });
+
+  test("a quick tweak replans and keeps the original request", async ({ page, planApi }) => {
+    await page.getByRole("button", { name: "Cheaper" }).click();
+
+    await expectPlan(page, CHEAPER_PLAN.plan.headline);
+    const refined = planApi.bodies()[1];
+    expect(refined.preferences.city).toBe("Bangalore");
+    expect(refined.clarifications).toEqual([
+      { question: "How should the plan change?", answer: "Make it cheaper: the last plan cost 670; aim for about 402." },
+    ]);
+  });
+
+  test("a typed change replans with those words", async ({ page, planApi }) => {
+    await page.getByLabel("What to change").fill("start after lunch");
+    await page.getByRole("button", { name: "Replan" }).click();
+
+    await expectPlan(page, CHEAPER_PLAN.plan.headline);
+    expect(planApi.bodies()[1].clarifications.at(-1)?.answer).toBe("start after lunch");
+  });
+
+  test("swapping one stop asks for a different place there", async ({ page, planApi }) => {
+    const stop = stopCard(page, "Idli and filter coffee");
+    await stop.getByRole("button", { name: /Idli and filter coffee/ }).click();
+    await stop.getByRole("button", { name: "Swap this stop" }).click();
+    await stop.getByLabel("What didn't you like about this stop?").fill("too far");
+    await stop.getByRole("button", { name: "Replace it" }).click();
+
+    await expectPlan(page, CHEAPER_PLAN.plan.headline);
+    const answer = planApi.bodies()[1].clarifications.at(-1)?.answer ?? "";
+    expect(answer).toContain("Brahmin's Coffee Bar");
+    expect(answer).toContain("too far");
+  });
+
+  test("the map shows a pin for every stop and asks the routing service once per route", async ({
+    page,
+    routingRequests,
+  }) => {
+    for (const place of Object.values(DAY_PLAN.places)) {
+      await expect(page.getByTitle(place.name, { exact: true })).toBeVisible();
+    }
+    await expect.poll(() => routingRequests.filter((path) => path.includes("routed-foot")).length).toBe(1);
+    await expect.poll(() => routingRequests.filter((path) => path.includes("routed-car")).length).toBe(1);
+  });
+
+  test("reporting wrong info on a place says thanks", async ({ page }) => {
+    const stop = stopCard(page, "Shaded walk in Cubbon Park");
+    await stop.getByRole("button", { name: /Shaded walk in Cubbon Park/ }).click();
+    await stop.getByRole("button", { name: "Report wrong info" }).click();
+    const sent = page.waitForRequest((request) => request.url().endsWith("/api/report") && request.method() === "POST");
+    await stop.getByRole("button", { name: "Was closed" }).click();
+    expect((await sent).postDataJSON()).toEqual({ place_id: "osm-n1", reason: "closed" });
+    await expect(stop.getByText("Thanks, noted")).toBeVisible();
+  });
+});
+
+test("an evening plan keeps its evening times", async ({ page, planApi }) => {
+  planApi.reply([NIGHT_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "3 hours", budget: "2000" });
+  await page.getByLabel("Start around").fill("19:30");
+  await submitPlan(page);
+
+  await expectPlan(page, NIGHT_PLAN.plan.headline);
+  for (const stop of NIGHT_PLAN.plan.stops) {
+    await expect(stopCard(page, stop.title).getByText(stop.start, { exact: true })).toBeVisible();
+  }
+  expect(planApi.bodies()[0].preferences.start_time).toBe("19:30");
+});

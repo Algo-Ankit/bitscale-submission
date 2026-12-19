@@ -16,7 +16,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
 
@@ -88,3 +88,20 @@ jobs:
           curl -sfI "http://127.0.0.1:3000/p?d=broken" | grep -iq '^referrer-policy:[[:space:]]*no-referrer'
           curl -sf http://127.0.0.1:3000/privacy | grep -q 'property="og:url" content="https://outplan.vercel.app/privacy"'
           curl -sf http://127.0.0.1:3000/privacy | grep -q 'property="og:image" content="https://outplan.vercel.app/opengraph-image'
+
+      - name: Install browser for end-to-end tests
+        run: npx playwright install --with-deps chromium
+
+      - name: End-to-end tests (phone and desktop)
+        run: npm run e2e
+
+      - name: Upload end-to-end report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+          if-no-files-found: ignore

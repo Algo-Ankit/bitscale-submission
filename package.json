@@ -10,7 +10,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "eval": "tsx --env-file=.env.local evals/run.ts",
-    "latency": "tsx evals/latency.ts"
+    "latency": "tsx evals/latency.ts",
+    "e2e": "playwright test"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
@@ -23,6 +24,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/leaflet": "^1.9.23",
     "@types/node": "^24.19.5",
