@@ -61,11 +61,12 @@ const WALK_INTEREST = /\b(walk\w*|stroll\w*)\b/i;
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const CONFIRMED = new Set(["yes", "only"]);
 const USUALLY_PAID = new Set([
-  "museum", "gallery", "zoo", "aquarium", "theme_park", "water_park", "cinema", "theatre",
-  "planetarium", "escape_game", "bowling_alley", "amusement_arcade", "attraction",
+  "museum", "zoo", "aquarium", "theme_park", "water_park", "cinema", "theatre",
+  "planetarium", "escape_game", "bowling_alley", "amusement_arcade",
 ]);
-const FREE_FEES = new Set(["no", "donation"]);
-const BY_APPOINTMENT = /appointment|on request|by arrangement/i;
+const FREE_FEES = new Set(["no", "free", "none", "0", "donation", "donations"]);
+const FREE_CHARGE = /^(?:0|free|none|no)$/i;
+const BY_APPOINTMENT_ONLY = /^\s*"?[^0-9]*\b(?:by appointment|on request|by arrangement)\b[^0-9]*"?\s*$/i;
 const BOOKING_NEEDED = new Set(["required", "only"]);
 const SAYS_BOOK = /\b(book|booking|reserv\w*|appointment)\b/i;
 const SAYS_FREE = /\bfree\b/i;
@@ -537,14 +538,17 @@ function entryIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[
     if (!place) return [];
     const { fee, charge, opening_hours: hours = "", reservation } = place.details;
     const issues: CheckIssue[] = [];
-    const tagged = (fee && !FREE_FEES.has(fee.toLowerCase())) || Boolean(charge?.trim());
+    const feeValue = fee?.trim().toLowerCase();
+    const feeKnown = Boolean(feeValue) && feeValue !== "unknown";
+    const freeByTag = feeKnown && FREE_FEES.has(feeValue ?? "");
+    const tagged = feeKnown ? !freeByTag : Boolean(charge?.trim()) && !FREE_CHARGE.test(charge?.trim() ?? "");
     if (stop.estimated_cost === 0 && tagged) {
       issues.push({
         severity: "error",
         message: `"${stop.title}": ${place.name} is tagged as charging entry (${fee ? `fee=${fee}` : `charge=${charge}`}), but estimated_cost is 0. Add the adult ticket price to cost_breakdown.`,
         user_message: `${place.name} charges for entry, but this plan lists it as free.`,
       });
-    } else if (stop.estimated_cost === 0 && USUALLY_PAID.has(place.category) && !FREE_FEES.has(fee?.toLowerCase() ?? "")) {
+    } else if (stop.estimated_cost === 0 && USUALLY_PAID.has(place.category) && !freeByTag) {
       issues.push(
         SAYS_FREE.test(stop.why)
           ? {
@@ -560,7 +564,7 @@ function entryIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[
       );
     }
     const booked = SAYS_BOOK.test(stop.why);
-    if (BY_APPOINTMENT.test(hours)) {
+    if (BY_APPOINTMENT_ONLY.test(hours)) {
       issues.push(
         booked
           ? {
