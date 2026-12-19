@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
-import { OG_SIZE, ShareCard, ogFonts } from "@/lib/og/card";
+import { ShareCard, ogFonts } from "@/lib/og/card";
+import { OG_SIZE } from "@/lib/og/size";
 import { SHARE_IMAGE_ALT } from "@/lib/seo";
 
 export const alt = SHARE_IMAGE_ALT;

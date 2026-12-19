@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { homeMetadata, jsonLd, robotsRules, rootMetadata, siteUrl, sitemapEntries, SITE_URL } from "./seo";
+import { homeMetadata, jsonLd, pageMetadata, shareImageUrl, robotsRules, rootMetadata, siteUrl, sitemapEntries, SITE_URL } from "./seo";
 
 describe("siteUrl", () => {
   it("defaults to the live address", () => {
@@ -85,5 +85,32 @@ describe("jsonLd", () => {
 
   it("cannot close the script tag it sits in", () => {
     expect(jsonLd()).not.toContain("<");
+  });
+});
+
+describe("pageMetadata", () => {
+  const privacy = pageMetadata({ path: "/privacy", title: "Privacy", description: "What we keep." });
+
+  it("gives a page its own address and preview text", () => {
+    expect(privacy.alternates?.canonical).toBe("/privacy");
+    expect(privacy.openGraph).toMatchObject({ url: "/privacy", title: "Privacy · Outplan", description: "What we keep.", siteName: "Outplan" });
+    expect(privacy.twitter).toMatchObject({ card: "summary_large_image", title: "Privacy · Outplan", description: "What we keep." });
+  });
+
+  it("keeps the share picture, which a page's own preview text would otherwise drop", () => {
+    expect(privacy.openGraph).toMatchObject({ images: [{ url: "/opengraph-image", width: 1200, height: 630 }] });
+    expect(privacy.twitter).toMatchObject({ images: [{ url: "/twitter-image", width: 1200, height: 630 }] });
+  });
+
+  it("keeps the home page's full title", () => {
+    expect(homeMetadata.openGraph).toMatchObject({ url: "/", title: rootMetadata.openGraph?.title });
+  });
+});
+
+describe("shareImageUrl", () => {
+  it("survives the + signs a copied link turns into spaces", () => {
+    const url = new URL(shareImageUrl("ab+c d$"), "https://outplan.vercel.app");
+    expect(url.pathname).toBe("/p/og");
+    expect(url.searchParams.get("d")).toBe("ab+c+d$");
   });
 });

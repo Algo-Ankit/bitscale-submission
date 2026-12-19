@@ -2,8 +2,6 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import type { ReactElement } from "react";
 
-export const OG_SIZE = { width: 1200, height: 630 };
-
 const PAPER = "#F6EFE6";
 const INK = "#1F1A17";
 const INK_SOFT = "#5A4F47";
@@ -15,8 +13,8 @@ const FONT_DIR = join(process.cwd(), "src/assets/og-fonts");
 type OgFont = { name: string; data: Buffer; weight: 500 | 600; style: "normal" };
 let fonts: Promise<OgFont[]> | undefined;
 
-export function ogFonts(): Promise<OgFont[]> {
-  fonts ??= Promise.all([
+function loadFonts(): Promise<OgFont[]> {
+  return Promise.all([
     readFile(join(FONT_DIR, "fraunces-latin-600-normal.woff")),
     readFile(join(FONT_DIR, "plus-jakarta-sans-latin-500-normal.woff")),
     readFile(join(FONT_DIR, "plus-jakarta-sans-latin-ext-500-normal.woff")),
@@ -25,7 +23,17 @@ export function ogFonts(): Promise<OgFont[]> {
     { name: "Jakarta", data: sans, weight: 500, style: "normal" },
     { name: "JakartaExt", data: sansExt, weight: 500, style: "normal" },
   ]);
-  return fonts;
+}
+
+export function ogFonts(): Promise<OgFont[]> {
+  const loading = fonts ?? loadFonts();
+  if (!fonts) {
+    fonts = loading;
+    loading.catch(() => {
+      if (fonts === loading) fonts = undefined;
+    });
+  }
+  return loading;
 }
 
 export interface CardStop {

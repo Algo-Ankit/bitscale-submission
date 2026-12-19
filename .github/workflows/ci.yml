@@ -85,3 +85,6 @@ jobs:
           grep -iq '^content-type:[[:space:]]*image/png' /tmp/og-headers.txt
           curl -sf -o /tmp/plan-og.png -D /tmp/plan-og-headers.txt "http://127.0.0.1:3000/p/og?d=broken"
           grep -iq '^content-type:[[:space:]]*image/png' /tmp/plan-og-headers.txt
+          curl -sfI "http://127.0.0.1:3000/p?d=broken" | grep -iq '^referrer-policy:[[:space:]]*no-referrer'
+          curl -sf http://127.0.0.1:3000/privacy | grep -q 'property="og:url" content="https://outplan.vercel.app/privacy"'
+          curl -sf http://127.0.0.1:3000/privacy | grep -q 'property="og:image" content="https://outplan.vercel.app/opengraph-image'

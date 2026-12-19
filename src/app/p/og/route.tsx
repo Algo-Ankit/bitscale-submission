@@ -1,7 +1,8 @@
 import { ImageResponse } from "next/og";
 import type { NextRequest } from "next/server";
 import { money } from "@/lib/money";
-import { OG_SIZE, ShareCard, ogFonts } from "@/lib/og/card";
+import { ShareCard, ogFonts } from "@/lib/og/card";
+import { OG_SIZE } from "@/lib/og/size";
 import { dayLabel, decodeShare } from "@/lib/share";
 import { clockMinutes } from "@/lib/time";
 

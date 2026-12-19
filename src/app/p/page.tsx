@@ -5,8 +5,8 @@ import { LogoMark } from "@/components/logo";
 import { PlanView } from "@/components/plan-view";
 import { Sky } from "@/components/sky";
 import { money } from "@/lib/money";
-import { OG_SIZE } from "@/lib/og/card";
-import { rootMetadata } from "@/lib/seo";
+import { OG_SIZE } from "@/lib/og/size";
+import { rootMetadata, shareImageUrl } from "@/lib/seo";
 import { dayLabel, decodeShare, sharedResult } from "@/lib/share";
 import { clockMinutes } from "@/lib/time";
 
@@ -30,7 +30,7 @@ export async function generateMetadata({
   const day = dayLabel(shared.date ?? shared.weather?.date) ?? "A day out";
   const group = shared.people > 1 ? ` for ${shared.people}, ${cost} each` : `, ${cost}`;
   const description = `${day}: ${shared.plan.stops.length} stops${group}`.slice(0, 80);
-  const image = { url: `/p/og?d=${encodeURIComponent((encoded ?? "").replace(/ /g, "+"))}`, ...OG_SIZE, alt: title };
+  const image = { url: shareImageUrl(encoded ?? ""), ...OG_SIZE, alt: title };
   return {
     title,
     description,

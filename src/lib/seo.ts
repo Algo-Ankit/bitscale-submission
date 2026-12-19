@@ -1,4 +1,5 @@
 import type { Metadata, MetadataRoute, Viewport } from "next";
+import { OG_SIZE } from "./og/size";
 
 const LIVE_SITE = "https://outplan.vercel.app";
 
@@ -36,6 +37,38 @@ export const homeMetadata: Metadata = {
   alternates: { canonical: "/" },
   openGraph: { ...rootMetadata.openGraph, url: "/" },
 };
+
+interface PageInfo {
+  path: string;
+  title: string;
+  description: string;
+}
+
+export function pageMetadata({ path, title, description }: PageInfo): Metadata {
+  const fullTitle = `${title} · ${SITE_NAME}`;
+  return {
+    title,
+    description,
+    alternates: { canonical: path },
+    openGraph: {
+      ...rootMetadata.openGraph,
+      url: path,
+      title: fullTitle,
+      description,
+      images: [{ url: "/opengraph-image", ...OG_SIZE, alt: SHARE_IMAGE_ALT }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: fullTitle,
+      description,
+      images: [{ url: "/twitter-image", ...OG_SIZE, alt: SHARE_IMAGE_ALT }],
+    },
+  };
+}
+
+export function shareImageUrl(encoded: string): string {
+  return `/p/og?d=${encodeURIComponent(encoded.replace(/ /g, "+"))}`;
+}
 
 export const siteViewport: Viewport = {
   themeColor: "#F6EFE6",
