@@ -435,3 +435,15 @@ share plans on WhatsApp. Stage 1 makes the plan easy to read, right for a group 
   it is stored.
 - **Input:** 16 KB body cap read as a stream, and `.max()` bounds on every free-text field and list.
   AI-written clarification questions are trimmed, not rejected.
+
+## 037 — 50 second time budget for each planner run
+
+- **Why:** Vercel stops the plan function at 60 s. A long run used to be cut off mid-stream and the
+  page blamed the user's network.
+- **Budget:** each run gets 50 s (`DEFAULT_TIME_BUDGET_MS`). At the deadline the agent cancels the
+  Gemini call and any data lookups in flight, starts nothing new, and sends one calm error asking
+  the user to try again or ask for something simpler.
+- **Client:** a stream that ends or breaks without a plan, question or error says the planner
+  stopped. Only a failure before anything arrived blames the connection. Errors show a Try again
+  button that reruns the same request through the usual quota check.
+- **Cost:** cancelling stops retries and new calls, but Gemini still bills a call it already started.
