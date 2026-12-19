@@ -21,8 +21,9 @@ test("an example fills the form and plans a day from the stream", async ({ page,
   await expect(page.getByText("Found 3 places")).toBeAttached();
   await expect(page.getByRole("main").getByText(/670/).filter({ visible: true }).first()).toBeVisible();
 
-  await page.getByRole("button", { name: "Idli and filter coffee" }).click();
-  const costs = page.getByRole("list", { name: "Itemized cost estimate" });
+  const coffee = stopCard(page, "Idli and filter coffee");
+  await coffee.getByRole("button", { name: "Idli and filter coffee" }).click();
+  const costs = coffee.getByRole("list", { name: "Itemized cost estimate" });
   await expect(costs).toContainText("Filter coffee");
   await expect(costs).toContainText("70");
 });
