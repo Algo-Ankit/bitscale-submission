@@ -39,7 +39,7 @@ const result: PlanEvent = {
     tradeoffs: [],
     backup_plan: "The library next door if it rains.",
   },
-  check: { total_cost: 60, total_minutes: 60, issues: [] },
+  check: { total_cost: 60, total_minutes: 60, passed: true, issues: [] },
   places: { [park.id]: park, [unused.id]: unused },
 };
 
@@ -139,5 +139,59 @@ describe("share links", () => {
     const bomb = compressToEncodedURIComponent(JSON.stringify({ v: 1, pad: "a".repeat(200_000) }));
     expect(bomb.length).toBeLessThan(MAX_SHARE_LENGTH);
     expect(decodeShare(bomb)).toBeUndefined();
+  });
+
+  it("keeps a failed check and its plain lines in the link", () => {
+    const failed: PlanEvent = {
+      ...result,
+      check: { total_cost: 60, total_minutes: 60, passed: false, issues: [{ severity: "error", message: "Cubbon Park is closed then." }] },
+    };
+    expect(decodeShare(encodeShare({ result: failed, budget: 500, people: 1 }))?.check).toEqual(failed.check);
+  });
+
+  it("still opens an old link but drops its planner notes, keeping whether it failed", () => {
+    const oldLink = (severity: "error" | "warning") =>
+      compressToEncodedURIComponent(
+        JSON.stringify({
+          v: 1,
+          budget: 500,
+          people: 1,
+          plan: result.plan,
+          check: { total_cost: 60, total_minutes: 60, issues: [{ severity, message: "Call search_places near X (lat 12.9763, lon 77.5929)" }] },
+          places: {},
+        }),
+      );
+    expect(decodeShare(oldLink("error"))?.check).toEqual({ total_cost: 60, total_minutes: 60, passed: false, issues: [] });
+    expect(decodeShare(oldLink("warning"))?.check).toEqual({ total_cost: 60, total_minutes: 60, passed: true, issues: [] });
+  });
+
+  it("makes a link that opens even for a plan with many problems", () => {
+    const issues = Array.from({ length: 30 }, (_, i) => ({ severity: "error" as const, message: `Problem ${i}` }));
+    const encoded = encodeShare({ result: { ...result, check: { ...result.check, passed: false, issues } }, budget: 500, people: 1 });
+    expect(encoded).toBeDefined();
+    const shared = decodeShare(encoded);
+    expect(shared?.check.passed).toBe(false);
+    expect(shared?.check.issues.length).toBeLessThanOrEqual(20);
+  });
+
+  it("never hides the banner when a shared link lists errors", () => {
+    const encoded = compressToEncodedURIComponent(
+      JSON.stringify({ v: 2, budget: 500, plan: result.plan, places: {}, check: { total_cost: 1, total_minutes: 1, passed: true, issues: [{ severity: "error", message: "x" }] } }),
+    );
+    expect(decodeShare(encoded)?.check.passed).toBe(false);
+  });
+
+  it("drops repeated lines in a crafted link", () => {
+    const encoded = compressToEncodedURIComponent(
+      JSON.stringify({ v: 2, budget: 500, plan: result.plan, check: { total_cost: 1, total_minutes: 1, passed: true, issues: [{ severity: "warning", message: "a" }, { severity: "warning", message: "a" }] } }),
+    );
+    expect(decodeShare(encoded)?.check.issues).toEqual([{ severity: "warning", message: "a" }]);
+  });
+
+  it("refuses a new link with no pass flag", () => {
+    const missing = compressToEncodedURIComponent(
+      JSON.stringify({ v: 2, budget: 500, people: 1, plan: result.plan, check: { total_cost: 60, total_minutes: 60, issues: [] } }),
+    );
+    expect(decodeShare(missing)).toBeUndefined();
   });
 });
