@@ -492,3 +492,13 @@ The product is now Outplan and plans the day the person picks, not only Saturday
   analytics or other sites as a referrer. The OpenStreetMap fallback tiles ask for `strict-origin`,
   which sends only the site's origin, as OSM's tile policy wants.
 - **Search Console:** `GOOGLE_SITE_VERIFICATION` adds Google's verification tag without a code change.
+
+## 042 — Limits on share preview images (EP-06b)
+
+- **Rate limit:** `/p/og` draws at most 30 images a minute for one visitor and 300 a minute for the
+  whole site (`OG_LIMIT_PER_MINUTE`, `OG_SITE_LIMIT_PER_MINUTE`). Over the limit it answers 429 with
+  Retry-After and no caching. It uses the planner's rate store, and lets images through if the
+  store is down, so link previews keep working.
+- **Share link size:** links are unpacked by our own lz-string reader (`src/lib/lz-bounded.ts`), which
+  stops as soon as the text passes 50,000 characters, so a short crafted link can't expand into
+  megabytes. It also refuses characters a share link never contains.
