@@ -23,6 +23,8 @@ test("a shared link opens the same plan read-only", async ({ page, planApi }) =>
   for (const stop of DAY_PLAN.plan.stops) {
     await expect(page.getByRole("button", { name: stop.title })).toBeVisible();
   }
+  await page.getByRole("button", { name: DAY_PLAN.plan.stops[1].title }).click();
+  await expect(page.getByText("Soft idlis and strong coffee")).toBeVisible();
   await expect(page.getByRole("button", { name: "Swap this stop" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Plan your own" })).toBeVisible();
 });

@@ -8,7 +8,8 @@ const BLANK_TILE = Buffer.from(
   "base64",
 );
 
-const TILE_HOSTS = ["server.arcgisonline.com", "tile.openstreetmap.org"];
+/** Map tile servers (see route-map.tsx). Add any new tile provider here, or its requests fail the test. */
+const TILE_HOSTS = [/(^|\.)arcgisonline\.com$/, /(^|\.)tile\.openstreetmap\.org$/];
 const ROUTING_HOST = "routing.openstreetmap.de";
 
 export type PlanReply = AgentEvent[] | { status: number; body: unknown } | "network-error";
@@ -47,6 +48,11 @@ export const test = base.extend<Fixtures>({
     async ({ page }, provide) => {
       const errors: Error[] = [];
       page.on("pageerror", (error) => errors.push(error));
+      page.on("console", (message) => {
+        if (message.type() === "error" && /Minified React error|hydrat/i.test(message.text())) {
+          errors.push(new Error(message.text()));
+        }
+      });
       await provide(errors);
       expect(errors, "the page threw an uncaught error").toEqual([]);
     },
@@ -65,7 +71,7 @@ export const test = base.extend<Fixtures>({
             seen.push(url.pathname);
             return route.fulfill({ json: ROUTE_RESPONSE, headers: { "access-control-allow-origin": "*" } });
           }
-          if (TILE_HOSTS.includes(url.hostname)) return route.fulfill({ body: BLANK_TILE, contentType: "image/png" });
+          if (TILE_HOSTS.some((host) => host.test(url.hostname))) return route.fulfill({ body: BLANK_TILE, contentType: "image/png" });
           if (!QUIET_HOSTS.some((host) => host.test(url.hostname))) unexpected.push(url.hostname);
           return route.abort("blockedbyclient");
         },
@@ -102,7 +108,18 @@ export { expect };
 export async function openPlanner(page: Page) {
   await page.goto("/");
   await expect(page.getByRole("group", { name: "Day", exact: true }).getByRole("button").first()).toBeVisible();
+  await expect
+    .poll(() =>
+      page
+        .getByRole("button", { name: "Plan my day" })
+        .evaluate((button) => Object.keys(button).some((key) => key.startsWith("__reactProps"))),
+    )
+    .toBe(true);
 }
+
+/** One stop on the itinerary, found by the button that carries its title. */
+export const stopCard = (page: Page, title: string) =>
+  page.getByRole("listitem").filter({ has: page.getByRole("button", { name: title }) });
 
 /** The planner's own error box. Next.js also renders a hidden role=alert route announcer outside <main>. */
 export const planError = (page: Page) => page.getByRole("main").getByRole("alert");

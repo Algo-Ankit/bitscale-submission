@@ -1,5 +1,5 @@
 import { CHEAPER_PLAN, CLARIFY, DAY_PLAN, NIGHT_PLAN, TRACE } from "./fixtures";
-import { expect, expectPlan, fillRequired, openPlanner, submitPlan, test } from "./support";
+import { expect, expectPlan, fillRequired, openPlanner, stopCard, submitPlan, test } from "./support";
 
 test.beforeEach(async ({ page }) => {
   await openPlanner(page);
@@ -19,6 +19,12 @@ test("an example fills the form and plans a day from the stream", async ({ page,
   expect(body.preferences).toMatchObject({ city: "Bangalore", budget: 2000, available_time: "4 hours" });
   expect(body.clarifications).toEqual([]);
   await expect(page.getByText("Found 3 places")).toBeAttached();
+  await expect(page.getByRole("main").getByText(/670/).filter({ visible: true }).first()).toBeVisible();
+
+  await page.getByRole("button", { name: "Idli and filter coffee" }).click();
+  const costs = page.getByRole("list", { name: "Itemized cost estimate" });
+  await expect(costs).toContainText("Filter coffee");
+  await expect(costs).toContainText("70");
 });
 
 test("the picked day and the browser's time zone are sent", async ({ page, planApi }) => {
@@ -92,7 +98,7 @@ test.describe("after a plan", () => {
   });
 
   test("swapping one stop asks for a different place there", async ({ page, planApi }) => {
-    const stop = page.getByRole("listitem").filter({ hasText: "Idli and filter coffee" });
+    const stop = stopCard(page, "Idli and filter coffee");
     await stop.getByRole("button", { name: /Idli and filter coffee/ }).click();
     await stop.getByRole("button", { name: "Swap this stop" }).click();
     await stop.getByLabel("What didn't you like about this stop?").fill("too far");
@@ -111,12 +117,12 @@ test.describe("after a plan", () => {
     for (const place of Object.values(DAY_PLAN.places)) {
       await expect(page.getByTitle(place.name, { exact: true })).toBeVisible();
     }
-    expect(routingRequests.filter((path) => path.includes("routed-foot"))).toHaveLength(1);
-    expect(routingRequests.filter((path) => path.includes("routed-car"))).toHaveLength(1);
+    await expect.poll(() => routingRequests.filter((path) => path.includes("routed-foot")).length).toBe(1);
+    await expect.poll(() => routingRequests.filter((path) => path.includes("routed-car")).length).toBe(1);
   });
 
   test("reporting wrong info on a place says thanks", async ({ page }) => {
-    const stop = page.getByRole("listitem").filter({ hasText: "Shaded walk in Cubbon Park" });
+    const stop = stopCard(page, "Shaded walk in Cubbon Park");
     await stop.getByRole("button", { name: /Shaded walk in Cubbon Park/ }).click();
     await stop.getByRole("button", { name: "Report wrong info" }).click();
     const sent = page.waitForRequest((request) => request.url().endsWith("/api/report") && request.method() === "POST");
@@ -133,7 +139,8 @@ test("an evening plan keeps its evening times", async ({ page, planApi }) => {
   await submitPlan(page);
 
   await expectPlan(page, NIGHT_PLAN.plan.headline);
-  await expect(page.getByRole("button", { name: /^19:30/ })).toBeVisible();
-  await expect(page.getByRole("button", { name: /^22:00/ })).toBeVisible();
+  for (const stop of NIGHT_PLAN.plan.stops) {
+    await expect(stopCard(page, stop.title).getByText(stop.start, { exact: true })).toBeVisible();
+  }
   expect(planApi.bodies()[0].preferences.start_time).toBe("19:30");
 });
