@@ -1,7 +1,7 @@
 import { isIP } from "node:net";
 
 const MAX_HEADER_LENGTH = 200;
-const PLATFORM_HEADERS = ["x-vercel-forwarded-for", "x-real-ip", "x-forwarded-for"] as const;
+const PLATFORM_HEADERS = ["x-real-ip", "x-vercel-forwarded-for", "x-forwarded-for"] as const;
 
 export function trustsPlatformHeaders(env: Record<string, string | undefined>): boolean {
   return env.VERCEL === "1" || Boolean(env.VERCEL_ENV);

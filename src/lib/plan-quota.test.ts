@@ -154,7 +154,7 @@ describe("store keys", () => {
 });
 
 describe("upstash expiry", () => {
-  it("rejects a reply where the expiry was not set, so keys never pile up", async () => {
+  it("rejects a reply where the expiry was not set", async () => {
     const store = upstashStore({ url: "https://x.upstash.io", token: "t" }, (async () => Response.json([{ result: 1 }, { error: "ERR syntax" }])) as typeof fetch);
     await expect(store.increment("k", 1000, 0)).rejects.toThrow();
   });

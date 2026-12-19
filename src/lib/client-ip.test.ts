@@ -8,7 +8,8 @@ describe("clientKey", () => {
     expect(clientKey(headers({ "x-forwarded-for": "203.0.113.9", "x-real-ip": "203.0.113.9" }), false)).toBe("untrusted");
   });
 
-  it("prefers the platform's own header", () => {
+  it("prefers x-real-ip, which the platform always overwrites", () => {
+    expect(clientKey(headers({ "x-real-ip": "203.0.113.5", "x-vercel-forwarded-for": "198.51.100.9" }), true)).toBe("203.0.113.5");
     expect(clientKey(headers({ "x-vercel-forwarded-for": "198.51.100.7", "x-forwarded-for": "203.0.113.9" }), true)).toBe("198.51.100.7");
   });
 
