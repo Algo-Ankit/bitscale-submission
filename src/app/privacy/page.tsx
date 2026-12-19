@@ -3,8 +3,8 @@ import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 
 export const metadata: Metadata = {
-  title: "Privacy · Saturday Planner",
-  description: "What Saturday Planner does with what you type, in plain words.",
+  title: "Privacy · Outplan",
+  description: "What Outplan does with what you type, in plain words.",
 };
 
 const POINTS: { title: string; body: string }[] = [
@@ -39,7 +39,7 @@ export default function PrivacyPage() {
     <main className="mx-auto w-full max-w-2xl px-5 py-10 sm:py-14">
       <Link href="/" className="inline-flex items-center gap-2 rounded-full pr-2 text-sm font-medium text-ink-2 hover:text-ink">
         <LogoMark className="size-7" />
-        Saturday Planner
+        Outplan
       </Link>
       <h1 className="mt-8 font-display text-3xl font-bold tracking-tight text-ink sm:text-4xl">Privacy, in plain words</h1>
       <p className="mt-3 text-ink-2">Short version: we plan your day and forget about it.</p>

@@ -4,6 +4,7 @@ import { z } from "zod";
 import type { AgentEvent } from "./agent/events";
 import { MAX_PEOPLE, planSchema } from "./domain";
 import { money } from "./money";
+import { isCalendarDate } from "./plan-day";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 
@@ -85,6 +86,7 @@ const sharedPlanSchema = z.object({
     .record(z.string(), placeSchema)
     .refine((places) => Object.keys(places).length <= 12)
     .default({}),
+  date: z.string().refine(isCalendarDate).optional().catch(undefined),
   weather: weatherSchema.optional(),
   country_code: z.string().max(3).optional(),
 });
@@ -116,6 +118,7 @@ export function encodeShare({ result, budget, people, city }: ShareInput): strin
     plan: result.plan,
     check: result.check,
     places,
+    date: result.date,
     weather: result.weather,
     country_code: result.country_code ?? result.start?.country_code,
   };
@@ -144,6 +147,7 @@ export function sharedResult(shared: SharedPlan): PlanEvent {
     plan: shared.plan,
     check: shared.check,
     places: shared.places,
+    date: shared.date,
     weather: shared.weather,
     country_code: shared.country_code,
   };
@@ -151,7 +155,7 @@ export function sharedResult(shared: SharedPlan): PlanEvent {
 
 /** "Sat 13 Dec" from a forecast date, or undefined when there is none. */
 export function dayLabel(date?: string): string | undefined {
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  if (!date || !isCalendarDate(date)) return undefined;
   return new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${date}T12:00:00Z`),
   ).replace(",", "");
@@ -167,7 +171,7 @@ interface MessageInput {
 
 /** The line people read in the chat before they tap: what, for how many, and what it costs each. */
 export function shareMessage({ headline, perPerson, people, countryCode, date }: MessageInput): string {
-  const day = dayLabel(date) ?? "Saturday";
+  const day = dayLabel(date) ?? "Day";
   const group = people > 1 ? ` for ${people}` : "";
   const each = people > 1 ? " each" : "";
   return `${headline}\n${day} plan${group}: ${money(perPerson, countryCode)}${each}`;

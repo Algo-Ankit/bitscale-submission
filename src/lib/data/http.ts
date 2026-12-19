@@ -1,4 +1,4 @@
-export const USER_AGENT = "saturday-planner-demo/1.0";
+export const USER_AGENT = "outplan/1.0";
 const TIMEOUT_MS = 12_000;
 
 export async function fetchJson<T>(fetchFn: typeof fetch, service: string, url: string, init?: RequestInit): Promise<T> {

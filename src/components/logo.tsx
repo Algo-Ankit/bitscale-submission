@@ -7,7 +7,7 @@ const WEEKDAYS: [number, number][] = [
   [32, 30],
   [39.5, 31.1],
 ];
-const SATURDAY: [number, number] = [46.1, 34.2];
+const SUN: [number, number] = [46.1, 34.2];
 const SUNDAY: [number, number] = [54, 42.5];
 
 export function LogoMark({ className, animated = false }: { className?: string; animated?: boolean }) {
@@ -37,14 +37,14 @@ export function LogoMark({ className, animated = false }: { className?: string; 
         <circle key={cx} cx={cx} cy={cy} r="2.4" fill="#a99ccf" {...pop(i === WEEKDAYS.length ? 8 : i)} />
       ))}
       <circle
-        cx={SATURDAY[0]}
-        cy={SATURDAY[1]}
+        cx={SUN[0]}
+        cy={SUN[1]}
         r="9.5"
         fill="#ffb347"
         opacity="0.3"
         className={animated ? "logo-halo" : undefined}
       />
-      <circle cx={SATURDAY[0]} cy={SATURDAY[1]} r="6.5" fill={`url(#${id}-sun)`} {...pop(6)} />
+      <circle cx={SUN[0]} cy={SUN[1]} r="6.5" fill={`url(#${id}-sun)`} {...pop(6)} />
       <rect x="10" y="47" width="44" height="2.4" rx="1.2" fill="#2b2457" opacity="0.85" />
       <rect width="64" height="64" rx="16" fill={`url(#${id}-gloss)`} />
     </svg>

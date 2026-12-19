@@ -436,7 +436,17 @@ share plans on WhatsApp. Stage 1 makes the plan easy to read, right for a group 
 - **Input:** 16 KB body cap read as a stream, and `.max()` bounds on every free-text field and list.
   AI-written clarification questions are trimmed, not rejected.
 
-## 037 — 50 second time budget for each planner run
+## 037 — Any day, and the name Outplan (EP-01)
+The product is now Outplan and plans the day the person picks, not only Saturday.
+- **The day is chosen where the person is.** The browser sends the picked date and its time zone (India by default). The server checks the date is real, not already over in that zone, and at most 13 days ahead, inside Open-Meteo's forecast range. With no date, it plans today in that zone, which also fixes BUG-04 (early Sunday in India used to plan the Saturday just ended).
+- **Today has a floor.** A plan for today starts at least 10 minutes from now, rounded to 5 minutes; `submit_plan` rejects an earlier first stop, and a request whose hours no longer fit before 22:00 is refused up front.
+- **Weekdays get their own traffic.** Weekends keep the old model. Weekdays use Indian office peaks: heavy 08:00–11:00 and 17:00–21:00, moderate between, light outside.
+- **Opening hours use the planned weekday.** Live Google traffic now sends the real moment in the person's zone instead of treating the clock time as UTC (BUG-05).
+- **Old share links still open.** The link carries an optional `date`; links made before it have none and are read as the Saturday they were made for.
+- **Known limit:** the clock is the browser's zone (India when an API caller sends none), not the planned city's. Planning another country's city for today can use the wrong "now"; working the zone out from the city is left for the data-provider ticket (EP-03).
+- **Evals plan the coming Saturday after today**, so runs never depend on the hour they start and stay comparable with earlier reports.
+
+## 038 — 50 second time budget for each planner run
 
 - **Why:** Vercel stops the plan function at 60 s. A long run used to be cut off mid-stream and the
   page blamed the user's network.

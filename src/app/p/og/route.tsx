@@ -21,10 +21,10 @@ function twelveHour(clock: string): string {
 
 export function GET(request: NextRequest) {
   const shared = decodeShare(request.nextUrl.searchParams.get("d"));
-  const headline = cut(shared?.plan.headline ?? "Plan a Saturday that fits how you feel", 70);
+  const headline = cut(shared?.plan.headline ?? "Plan a day out that fits how you feel", 70);
   const stops = shared?.plan.stops.slice(0, MAX_STOPS) ?? [];
-  const day = dayLabel(shared?.weather?.date) ?? "Saturday";
-  const where = shared?.city ? `${day} in ${cut(shared.city, 30)}` : shared ? day : "Saturday Planner";
+  const day = dayLabel(shared?.date ?? shared?.weather?.date) ?? "A day out";
+  const where = shared?.city ? `${day} in ${cut(shared.city, 30)}` : shared ? day : "Outplan";
   const cost = shared ? money(shared.check.total_cost, shared.country_code) : "";
   const group = shared ? (shared.people > 1 ? ` · ${shared.people} people · ${cost} each` : ` · ${cost}`) : "";
 

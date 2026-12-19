@@ -3,7 +3,8 @@ import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
 import { estimateRideTraffic } from "./intelligence/traffic";
-import { openStatus } from "./intelligence/opening-hours";
+import { openStatus, type Weekday } from "./intelligence/opening-hours";
+import { nameOfDay } from "./plan-day";
 import { clockMinutes, formatClock } from "./time";
 import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
 
@@ -17,6 +18,8 @@ interface Rules {
   startTime?: string;
   weather?: HourForecast[];
   origin?: StartPoint;
+  day: Weekday;
+  notBefore?: string;
 }
 
 const BUDGET_TOLERANCE = 1.1;
@@ -68,7 +71,8 @@ export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
       ...startIssues(stops[0], rules.startTime, firstLeg),
       ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
-      ...placeIssues(stops, rules.places),
+      ...todayIssues(stops[0], rules.notBefore, firstLeg),
+      ...placeIssues(stops, rules.places, rules.day),
       ...travelIssues(stops, rules),
       ...constraintIssues(stops, rules),
       ...rainIssues(stops, rules),
@@ -111,10 +115,11 @@ function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
   });
 }
 
-function firstLegMinutes(first: Plan["stops"][number], { origin, places, startTime, weather = [] }: Rules): number {
+function firstLegMinutes(first: Plan["stops"][number], rules: Rules): number {
+  const { origin, places, startTime, weather = [] } = rules;
   const place = first.place_id && places.get(first.place_id);
   if (!origin || !place) return 0;
-  return travelAllowance(distanceKm(origin, place), startTime ?? first.start, weather).minutes;
+  return travelAllowance(distanceKm(origin, place), startTime ?? first.start, weather, rules.day).minutes;
 }
 
 function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): Issue[] {
@@ -186,6 +191,18 @@ function startIssues(first: Plan["stops"][number], wanted: string | undefined, f
   ];
 }
 
+function todayIssues(first: Plan["stops"][number], notBefore: string | undefined, firstLeg: number): Issue[] {
+  if (!notBefore) return [];
+  const earliest = roundUpToClockStep(clockMinutes(notBefore) + firstLeg);
+  if (clockMinutes(first.start) >= earliest) return [];
+  return [
+    {
+      severity: "error",
+      message: `This plan is for today, so the first stop must start at ${formatClock(earliest)} or later, not ${first.start}.`,
+    },
+  ];
+}
+
 function timelineIssues(stops: Plan["stops"]): Issue[] {
   return stops.flatMap((stop, i) => {
     const issues: Issue[] = [];
@@ -217,7 +234,7 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
   });
 }
 
-function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
+function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday): Issue[] {
   const seen = new Set<string>();
   return stops.flatMap((stop) => {
     if (!stop.place_id) return [];
@@ -236,12 +253,12 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
     seen.add(stop.place_id);
     const place = places.get(stop.place_id);
     const hours = place?.details.opening_hours;
-    const status = openStatus(hours, "Sa", clockMinutes(stop.start), clockMinutes(stop.end));
+    const status = openStatus(hours, day, clockMinutes(stop.start), clockMinutes(stop.end));
     if (status === "closed") {
       return [
         {
           severity: "error",
-          message: `"${stop.title}" (${place?.name}) is closed on Saturday ${stop.start}-${stop.end} (hours: ${hours}). Move it to an open slot or pick another place.`,
+          message: `"${stop.title}" (${place?.name}) is closed on ${nameOfDay(day)} ${stop.start}-${stop.end} (hours: ${hours}). Move it to an open slot or pick another place.`,
         },
       ];
     }
@@ -249,7 +266,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
       return [
         {
           severity: "error",
-          message: `"${stop.title}" (${place?.name}) is only open for part of ${stop.start}-${stop.end} on Saturday (hours: ${hours}). Fit the stop inside its hours.`,
+          message: `"${stop.title}" (${place?.name}) is only open for part of ${stop.start}-${stop.end} on ${nameOfDay(day)} (hours: ${hours}). Fit the stop inside its hours.`,
         },
       ];
     }
@@ -257,7 +274,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
   });
 }
 
-function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [], weather = [] }: Rules): Issue[] {
+function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [], weather = [], day }: Rules): Issue[] {
   const walkable = LOW_ENERGY_MOOD.test(mood) || WALK_INTEREST.test(interests.join(" "));
   const maxHopKm = walkable ? WALKABLE_MAX_HOP_KM : DEFAULT_MAX_HOP_KM;
   return stops.slice(1).flatMap((stop, i) => {
@@ -274,7 +291,7 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
         },
       ];
     }
-    const { minutes: needed, trafficNote } = travelAllowance(km, previous.end, weather);
+    const { minutes: needed, trafficNote } = travelAllowance(km, previous.end, weather, day);
     const gap = clockMinutes(stop.start) - clockMinutes(previous.end);
     if (gap >= needed) return [];
     const earliest = formatClock(clockMinutes(previous.end) + needed);
@@ -287,8 +304,13 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
   });
 }
 
-function travelAllowance(km: number, departAt: string, weather: HourForecast[]): { minutes: number; trafficNote: string } {
-  const ride = estimateRideTraffic({ km, departAt, rainChancePct: rainChanceAt(weather, departAt) });
+function travelAllowance(
+  km: number,
+  departAt: string,
+  weather: HourForecast[],
+  day: Weekday,
+): { minutes: number; trafficNote: string } {
+  const ride = estimateRideTraffic({ day, km, departAt, rainChancePct: rainChanceAt(weather, departAt) });
   const walkMin = Math.ceil(km * WALK_MINUTES_PER_KM);
   const trafficMin = (km <= WALK_ONLY_KM ? walkMin : Math.min(walkMin, ride.minutes)) + TRAFFIC_BUFFER_MINUTES;
   const baseline = TRAVEL_BUFFER_MINUTES + km * CITY_MINUTES_PER_KM;

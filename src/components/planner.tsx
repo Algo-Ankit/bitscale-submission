@@ -11,7 +11,7 @@ import { AgentTrace, planningProgress } from "./agent-trace";
 import { ClarifyBox } from "./clarify-box";
 import { DayArc } from "./day-arc";
 import { PlanView, type StopFeedback } from "./plan-view";
-import { EMPTY_FORM, type FormValues, PreferencesForm, toPreferences } from "./preferences-form";
+import { EMPTY_FORM, type FormValues, PreferencesForm, toPreferences, withPlanDay } from "./preferences-form";
 import { RefineBar } from "./refine-bar";
 import { ShareBar } from "./share-bar";
 import { Sky, type SkyProps } from "./sky";
@@ -136,16 +136,16 @@ export function Planner() {
           disabled={running}
           onChange={setForm}
           onPreview={setPreview}
-          onSubmit={() => plan(toPreferences(form), [])}
+          onSubmit={() => plan(withPlanDay(toPreferences(form)), [])}
         />
       </div>
       <div ref={results} className="min-w-0 scroll-mt-20 space-y-5">
         {events.length === 0 && !running && (
           <section className="glass animate-rise flex flex-col items-center px-6 py-12 text-center [--delay:300ms] sm:py-16">
             <DayArc progress={0} className="w-44" />
-            <h2 className="mt-5 font-display text-2xl font-bold tracking-tight">Your Saturday rises here</h2>
+            <h2 className="mt-5 font-display text-2xl font-bold tracking-tight">Your day rises here</h2>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
-              Tell me how you feel, or tap an example. Real places, Saturday&apos;s forecast and your budget, in about
+              Tell me how you feel, or tap an example. Real places, that day&apos;s forecast and your budget, in about
               ten seconds.
             </p>
           </section>

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeFetch } from "./fake-fetch";
-import { saturdayWeather } from "./weather";
+import { dayWeather } from "./weather";
 
 const DAY = "2026-12-12";
 const hoursOfDay = Array.from({ length: 24 }, (_, h) => `${DAY}T${String(h).padStart(2, "0")}:00`);
@@ -22,11 +22,11 @@ const forecast = (weatherCode: number) => ({
   },
 });
 
-describe("saturdayWeather", () => {
+describe("dayWeather", () => {
   it("summarises the day, its sunset and each daytime hour", async () => {
     const { fetchFn, urls } = fakeFetch(forecast(3));
 
-    const weather = await saturdayWeather({ lat: 12.97, lon: 77.59, date: DAY }, fetchFn);
+    const weather = await dayWeather({ lat: 12.97, lon: 77.59, date: DAY }, fetchFn);
 
     expect(weather).toMatchObject({
       date: DAY,
@@ -49,7 +49,7 @@ describe("saturdayWeather", () => {
   ])("describes weather code %i as %s", async (code, conditions) => {
     const { fetchFn } = fakeFetch(forecast(code));
 
-    const weather = await saturdayWeather({ lat: 0, lon: 0, date: DAY }, fetchFn);
+    const weather = await dayWeather({ lat: 0, lon: 0, date: DAY }, fetchFn);
 
     expect(weather.conditions).toBe(conditions);
   });
