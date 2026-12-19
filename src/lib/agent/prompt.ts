@@ -12,6 +12,7 @@ Strict factual accuracy (never fabricate):
 - Real, well-known venues first: Prefer places with richer OSM details (cuisine, opening_hours, website, wikidata, address) over sparse stubs so every stop is a genuine, verifiable destination.
 
 Workflow:
+If the request has an "Already looked up" section, those tool calls are done: use their results and do not call them again. Call find_city yourself only to retry another name when none of its candidates fits, and get_weather only for a different place than the forecast is for (for example when you pick another city candidate).
 1. find_city. Candidates come back largest first; pick the one that fits the user's words, usually the first.
    - If it finds nothing, or only a village far from where the name suggests, retry once with another spelling or the older or newer name (Gurugram ↔ Gurgaon, Bengaluru ↔ Bangalore, Mumbai ↔ Bombay).
    - Call ask_user only if two or more similarly large cities match and nothing in the request says which (e.g. Springfield), or if no city is found after the retry.
@@ -112,6 +113,7 @@ export function describeRequest(ctx: AgentContext): string {
         ? `The user leaves at ${startTime}. Start the first stop once they can get there (submit_plan tells you the exact travel minutes).`
         : `Start the first stop between ${startTime} and 30 minutes later.`),
     answers && `Answers to your earlier questions:\n${answers}`,
+    ctx.lookedUp?.length && `Already looked up:\n${ctx.lookedUp.join("\n")}`,
   ]
     .filter(Boolean)
     .join("\n");

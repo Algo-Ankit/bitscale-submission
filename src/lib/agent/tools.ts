@@ -6,6 +6,7 @@ import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg } from "../data/route"
 import { dayWeather, type Weather } from "../data/weather";
 import { type Place, type PlanRequest, planSchema, type StartPoint } from "../domain";
 import { errorMessage } from "../errors";
+import type { LookupCache, LookupKind } from "../lookup-cache";
 import { type PlanDay, zonedUnix } from "../plan-day";
 import { type ClusterHop, clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
 import { travelOptions } from "../intelligence/travel-modes";
@@ -25,6 +26,8 @@ export interface AgentContext {
   start?: StartPoint;
   countryCode?: string;
   fetchFn: typeof fetch;
+  cache?: LookupCache;
+  lookedUp?: string[];
 }
 
 export interface ToolOutcome {
@@ -72,7 +75,7 @@ const findCity = defineTool(
   "Look up a city by name. Returns up to 3 candidates with coordinates, largest places first.",
   z.object({ city: z.string() }),
   async ({ city }, ctx) => {
-    const cities = await findCities(city, ctx.fetchFn);
+    const cities = await lookup(ctx, "city", [city], () => findCities(city, ctx.fetchFn));
     if (cities[0]?.country_code) ctx.countryCode = cities[0].country_code;
     const summary =
       cities.length === 0
@@ -89,7 +92,10 @@ const getWeather = defineTool(
   "Get the planned day's hourly forecast, sunset time and advice on what the weather suits.",
   z.object(coordinates),
   async ({ lat, lon }, ctx) => {
-    const weather = await dayWeather({ lat, lon, date: ctx.day.date }, ctx.fetchFn);
+    const point = { lat: round(lat, WEATHER_DECIMALS), lon: round(lon, WEATHER_DECIMALS) };
+    const weather = await lookup(ctx, "weather", [ctx.day.date, point.lat, point.lon], () =>
+      dayWeather({ ...point, date: ctx.day.date }, ctx.fetchFn),
+    );
     ctx.weather = weather;
     return {
       output: { ...weather, advice: weatherAdvice(weather) },
@@ -113,7 +119,10 @@ const searchPlacesTool = defineTool(
       .describe("Search radius in km; use 1.5-2 when searching around an already-chosen stop to keep the day walkable"),
   }),
   async ({ query, lat, lon, radius_km }, ctx) => {
-    const places = await searchNearbyFirst({ query, near: { lat, lon }, radiusKm: radius_km }, ctx.fetchFn);
+    const near = { lat: round(lat, PLACE_DECIMALS), lon: round(lon, PLACE_DECIMALS) };
+    const places = await lookup(ctx, "places", [query, near.lat, near.lon, radius_km ?? "default"], () =>
+      searchNearbyFirst({ query, near, radiusKm: radius_km }, ctx.fetchFn),
+    );
     ctx.placeQueries ??= new Map();
     const normalizedQuery = query.trim().toLowerCase();
     for (const place of places) {
@@ -245,7 +254,11 @@ export const toolSpecs: ToolSpec[] = tools.map((tool) => tool.spec);
 
 export async function locateStart(ctx: AgentContext): Promise<ToolOutcome> {
   const { city, area, origin } = ctx.request.preferences;
-  const found = origin ? await describeLocation(origin, ctx.fetchFn) : area ? await findArea(area, city, ctx.fetchFn) : undefined;
+  const found = origin
+    ? await describeLocation(origin, ctx.fetchFn)
+    : area
+      ? await lookup(ctx, "area", [area, city], () => findArea(area, city, ctx.fetchFn))
+      : undefined;
   if (!found) return failure(`Couldn't find "${area}" in ${city}; planning around the city centre`);
   ctx.start = found;
   ctx.countryCode ??= found.country_code;
@@ -260,6 +273,15 @@ export async function runTool(call: ToolCall, ctx: AgentContext): Promise<ToolOu
   } catch (error) {
     return failure(error instanceof z.ZodError ? `Invalid arguments: ${z.prettifyError(error)}` : errorMessage(error));
   }
+}
+
+const WEATHER_DECIMALS = 2;
+const PLACE_DECIMALS = 4;
+
+const round = (value: number, decimals: number) => Math.round(value * 10 ** decimals) / 10 ** decimals;
+
+function lookup<T>(ctx: AgentContext, kind: LookupKind, parts: (string | number)[], load: () => Promise<T>): Promise<T> {
+  return ctx.cache ? ctx.cache.get(kind, parts, load) : load();
 }
 
 function failure(message: string): ToolOutcome {

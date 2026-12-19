@@ -3,14 +3,17 @@ import { plannerFailureMessage } from "../errors";
 import { resolvePlanDay } from "../plan-day";
 import { parseDuration } from "../time";
 import type { AgentEvent } from "./events";
+import type { LookupCache } from "../lookup-cache";
 import type { LlmClient, LlmReply, ToolResult } from "./llm";
+import { lookUpBeforeAi } from "./prefetch";
 import { SYSTEM_PROMPT, describeRequest } from "./prompt";
-import { type AgentContext, locateStart, runTool, toolSpecs } from "./tools";
+import { type AgentContext, runTool, toolSpecs } from "./tools";
 
 export interface AgentDeps {
   llm: LlmClient;
   fetchFn: typeof fetch;
   today: Date;
+  cache?: LookupCache;
 }
 
 const MAX_STEPS = 14;
@@ -31,13 +34,9 @@ export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGen
     places: new Map(),
     rejections: 0,
     fetchFn: deps.fetchFn,
+    cache: deps.cache,
   };
-  const { area, origin } = request.preferences;
-  if (area || origin) {
-    yield { type: "tool_call", name: "locate_start", args: origin ? { origin: "current location" } : { area } };
-    const located = await locateStart(ctx);
-    yield { type: "tool_result", name: "locate_start", ok: located.ok, summary: located.summary };
-  }
+  ctx.lookedUp = yield* lookUpBeforeAi(ctx);
 
   const session = deps.llm.startSession(SYSTEM_PROMPT, toolSpecs);
   let input: string | ToolResult[] = describeRequest(ctx);
