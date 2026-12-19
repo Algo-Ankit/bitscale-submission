@@ -149,6 +149,31 @@ describe("clusterPlaces", () => {
     expect(ranked.flatMap((c) => c.recommended_order).some((s) => s.name === "Roots Cafe")).toBe(false);
   });
 
+  it("BUG-07: drops swapped-out places by id", () => {
+    const a1 = place("A1", "Roots Cafe", "cafe", 28.469, 77.069, { address: "Sector 29" });
+    const a2 = place("A2", "Leisure Valley Park", "park", 28.468, 77.068, { address: "Sector 29" });
+    const b1 = place("B1", "Third Wave Coffee", "cafe", 28.45, 77.09, { address: "Galleria" });
+    const b2 = place("B2", "Aravalli Park", "park", 28.451, 77.091, { address: "Galleria" });
+    const queries = new Map([["A1", new Set(["cafe"])], ["A2", new Set(["park"])], ["B1", new Set(["cafe"])], ["B2", new Set(["park"])]]);
+    const ranked = clusterPlaces({ day: "Sa", places: [a1, a2, b1, b2], placeQueries: queries, excludeIds: ["A1"] });
+    expect(ranked.flatMap((c) => c.recommended_order).some((s) => s.id === "A1")).toBe(false);
+  });
+
+  it("BUG-07: reads venue names with dots, brackets and quotes, and never excludes a stop title", () => {
+    expect(
+      extractExcludedNames([
+        { answer: "Use different places from: Dr. Bhau Daji Lad Museum, St. Mark's Cafe (MG Road)." },
+        { answer: 'Replace "Lunch". Use a different place there and keep the other stops if they still fit.' },
+        { answer: 'Replace "Museum" at Dr. Bhau Daji Lad Museum. Use a different place there and keep the other stops if they still fit.' },
+      ]),
+    ).toEqual(["Dr. Bhau Daji Lad Museum", "St. Mark's Cafe (MG Road)"]);
+  });
+
+  it("BUG-07: a typed list stops at the end of the sentence", () => {
+    expect(extractExcludedNames([{ answer: "Use different places from: Toit. Make it cheaper and add a park" }])).toEqual(["Toit"]);
+    expect(extractExcludedNames([{ answer: "Use different places from: J.W. Marriott, Toit." }])).toEqual(["J.W. Marriott", "Toit"]);
+  });
+
   it("penalizes outdoor-only clusters when heavy rain is forecast", () => {
     const outdoor1 = place("O1", "North Park", "park", 12.97, 77.59, { address: "Green Belt" });
     const outdoor2 = place("O2", "South Garden", "garden", 12.971, 77.591, { address: "Green Belt" });

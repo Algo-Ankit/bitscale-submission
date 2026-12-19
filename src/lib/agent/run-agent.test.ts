@@ -34,6 +34,7 @@ const request: PlanRequest = {
     date: "2026-12-12",
   },
   clarifications: [],
+  exclude_place_ids: [],
 };
 
 async function collect(events: AsyncIterable<AgentEvent>) {
