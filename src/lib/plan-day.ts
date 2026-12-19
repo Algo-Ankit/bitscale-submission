@@ -129,7 +129,8 @@ const roundUpToStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTE
 
 /** The last start or end a stop can have: plans finish on the day they start. */
 export const LAST_STOP_END = "23:55";
-const MIDNIGHT_MINUTES = 24 * 60;
+const UNUSED_MINUTES_ALLOWED = 15;
+const SHORTEST_STOP_MINUTES = 30;
 
 export function resolvePlanDay(
   { date, timezone, start_time }: { date?: string; timezone?: string; start_time?: string },
@@ -143,7 +144,7 @@ export function resolvePlanDay(
   if (planned > addDays(today, MAX_DAYS_AHEAD)) {
     return { ok: false, message: "You can plan up to 2 weeks ahead, while the forecast still holds." };
   }
-  if (start_time && clockMinutes(start_time) + availableMinutes > MIDNIGHT_MINUTES) {
+  if (start_time && clockMinutes(start_time) + Math.max(availableMinutes - UNUSED_MINUTES_ALLOWED, SHORTEST_STOP_MINUTES) > clockMinutes(LAST_STOP_END)) {
     return { ok: false, message: "Plans have to end by midnight. Start earlier or plan for fewer hours." };
   }
   const weekday = weekdayOf(planned);

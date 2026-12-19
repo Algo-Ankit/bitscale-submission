@@ -82,7 +82,7 @@ function spansReaching(tag: string, day: Weekday): Span[] | undefined {
   const today = hoursOn(tag, day);
   const before = hoursOn(tag, dayBefore(day));
   if (!today || !before) return undefined;
-  const carried = before.filter((span) => span.to > DAY_MINUTES).map((span) => ({ from: 0, to: span.to - DAY_MINUTES }));
+  const carried = before.filter((span) => span.to > DAY_MINUTES).map((span) => ({ from: 0, to: Math.min(span.to - DAY_MINUTES, DAY_MINUTES) }));
   return [...carried, ...today];
 }
 

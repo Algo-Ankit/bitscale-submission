@@ -1,5 +1,6 @@
 import { LAST_STOP_END } from "../plan-day";
-import { moodForStopCount, stopRange } from "../validate-plan";
+import { formatClock } from "../time";
+import { firstStopWindow, moodForStopCount, stopRange } from "../validate-plan";
 import { type AgentContext, startTimeFor } from "./tools";
 
 export const SYSTEM_PROMPT = `You are Outplan: a warm, practical local friend who plans one great day out, on the day the user picked.
@@ -112,7 +113,7 @@ export function describeRequest(ctx: AgentContext): string {
     startTime &&
       (start
         ? `The user leaves at ${startTime}. Start the first stop once they can get there (submit_plan tells you the exact travel minutes).`
-        : `Start the first stop between ${startTime} and 30 minutes later.`),
+        : `Start the first stop between ${startTime} and ${formatClock(firstStopWindow(startTime, availableMinutes).latest)}.`),
     answers && `Answers to your earlier questions:\n${answers}`,
   ]
     .filter(Boolean)
