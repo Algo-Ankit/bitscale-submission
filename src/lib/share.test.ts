@@ -195,3 +195,13 @@ describe("share links", () => {
     expect(decodeShare(missing)).toBeUndefined();
   });
 });
+
+describe("share links that unpack into too much", () => {
+  it("are refused without unpacking them in full", () => {
+    const bomb = compressToEncodedURIComponent(`{"v":1,"x":"${"a".repeat(1_000_000)}"}`);
+    expect(bomb.length).toBeLessThan(MAX_SHARE_LENGTH);
+    const started = performance.now();
+    expect(decodeShare(bomb)).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(1000);
+  });
+});
