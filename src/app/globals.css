@@ -43,7 +43,7 @@
 }
 
 html {
-  background: var(--color-paper);
+  background: var(--tint);
 }
 
 body {
@@ -72,6 +72,30 @@ h3,
 .font-display {
   font-optical-sizing: auto;
   font-variation-settings: "SOFT" 40;
+}
+
+@property --chip-r {
+  syntax: "<length-percentage>";
+  inherits: false;
+  initial-value: -1px;
+}
+
+@keyframes busy-line {
+  0% {
+    transform: scaleX(0);
+    transform-origin: left;
+  }
+  50% {
+    transform: scaleX(1);
+    transform-origin: left;
+  }
+  50.01% {
+    transform-origin: right;
+  }
+  100% {
+    transform: scaleX(0);
+    transform-origin: right;
+  }
 }
 
 @layer components {
@@ -104,8 +128,9 @@ h3,
   align-items: center;
   justify-content: center;
   gap: 0.55rem;
+  --btn-px: 22px;
   min-height: 52px;
-  padding: 0 22px;
+  padding: 0 var(--btn-px);
   border-radius: 14px;
   font-family: var(--font-sans);
   font-size: 16px;
@@ -137,8 +162,8 @@ h3,
 }
 
 .btn-sm {
+  --btn-px: 16px;
   min-height: 44px;
-  padding: 0 16px;
   border-radius: 12px;
   font-size: 15px;
 }
@@ -149,7 +174,7 @@ h3,
 
 .btn-primary {
   /* Room on the left equal to the route mark, so the label stays centred while the mark is hidden. */
-  padding-left: calc(22px + 14px + 0.55rem);
+  padding-left: calc(var(--btn-px) + 14px + 0.55rem);
   background-color: var(--color-accent);
   background-image: var(--grain-btn);
   background-size: 120px;
@@ -203,7 +228,7 @@ h3,
 
 .btn-primary:disabled:not([aria-busy="true"])::after,
 .btn-primary[aria-disabled="true"]::after {
-  display: none;
+  visibility: hidden;
 }
 
 /* Loading keeps the label and width (the mark keeps its space); a thin line runs along the bottom edge. */
@@ -228,31 +253,16 @@ h3,
   animation: busy-line 1.2s var(--ease-io) infinite;
 }
 
-@keyframes busy-line {
-  0% {
-    transform: scaleX(0);
-    transform-origin: left;
-  }
-  50% {
-    transform: scaleX(1);
-    transform-origin: left;
-  }
-  50.01% {
-    transform-origin: right;
-  }
-  100% {
-    transform: scaleX(0);
-    transform-origin: right;
-  }
-}
-
 .btn-secondary {
   background-color: var(--color-surface);
   color: var(--color-ink);
   font-weight: 500;
-  padding: 0 20px;
   border: 1px solid rgb(31 26 23 / 0.16);
   box-shadow: inset 0 -1px 0 rgb(31 26 23 / 0.1);
+}
+
+.btn-secondary:not(.btn-sm) {
+  --btn-px: 20px;
 }
 
 .btn-secondary:hover:not(:disabled) {
@@ -301,12 +311,6 @@ h3,
 }
 
 /* ---------- Chips ---------- */
-
-@property --chip-r {
-  syntax: "<length-percentage>";
-  inherits: false;
-  initial-value: -1px;
-}
 
 .chip {
   --chip-fill: var(--color-ink);
@@ -402,7 +406,7 @@ h3,
 }
 
 .field::placeholder {
-  color: rgb(31 26 23 / 0.55);
+  color: var(--color-muted);
 }
 
 .field:hover {

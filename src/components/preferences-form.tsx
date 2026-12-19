@@ -173,7 +173,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
         inputMode={field.type === "number" ? "numeric" : undefined}
         placeholder={field.placeholder}
         onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/40 focus:outline-none"
+        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
       />
     </label>
   );
@@ -336,7 +336,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
         value={values.area}
         placeholder="Sector 57, Indiranagar, Le Marais…"
         onChange={(event) => onChange({ ...values, area: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/40 focus:outline-none"
+        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
       />
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {usingDevice ? (
