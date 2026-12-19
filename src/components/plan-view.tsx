@@ -9,6 +9,7 @@ import { openStatus } from "@/lib/intelligence/opening-hours";
 import type { TrafficLevel } from "@/lib/intelligence/traffic";
 import { type TravelOption, travelOptions } from "@/lib/intelligence/travel-modes";
 import { money } from "@/lib/money";
+import { failedCheckNotice } from "@/lib/plan-notice";
 import type { ReportReason } from "@/lib/report-handler";
 import { skyScene } from "@/lib/sky";
 import { clockMinutes, formatClock, formatSpan } from "@/lib/time";
@@ -57,6 +58,7 @@ function lightAt(start: string, weather?: Weather): string {
 
 export function PlanView({ result, budget, city, people = 1, onFeedback, share }: Props) {
   const { plan, check, places, weather, start, country_code: countryCode } = result;
+  const notice = failedCheckNotice(check);
   const mapStops = useMemo(
     () =>
       plan.stops.flatMap((stop): MapStop[] =>
@@ -172,6 +174,12 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
       </div>
 
       <div className="p-6 sm:p-8">
+        {notice && (
+          <div role="alert" className="mb-3 rounded-xl border border-alert/40 bg-alert/10 px-4 py-3 text-sm text-alert">
+            <p className="font-semibold">{notice.title}</p>
+            <p className="mt-1">{notice.body}</p>
+          </div>
+        )}
         {check.issues.length > 0 && (
           <ul className="mb-6 space-y-2">
             {check.issues.map((issue) => (

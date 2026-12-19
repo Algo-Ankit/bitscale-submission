@@ -8,7 +8,7 @@ import { type Place, type PlanRequest, planSchema, type StartPoint } from "../do
 import { errorMessage } from "../errors";
 import { type ClusterHop, clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
 import { travelOptions } from "../intelligence/travel-modes";
-import { moodForStopCount, validatePlan } from "../validate-plan";
+import { moodForStopCount, toPlanCheck, validatePlan } from "../validate-plan";
 import { weatherAdvice } from "../weather-advice";
 import type { AgentEvent } from "./events";
 import type { ToolCall, ToolSpec } from "./llm";
@@ -200,10 +200,14 @@ const submitPlan = defineTool(
       weather: ctx.weather?.hours,
       origin: ctx.start,
     });
-    const errors = check.issues.filter((issue) => issue.severity === "error").map((issue) => issue.message);
+    const errors = check.issues.filter((issue) => issue.severity === "error");
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {
       ctx.rejections++;
-      return { output: { accepted: false, issues: errors }, ok: false, summary: `Plan rejected: ${errors.join(" ")}` };
+      return {
+        output: { accepted: false, issues: errors.map((issue) => issue.message) },
+        ok: false,
+        summary: `Plan needs changes: ${errors.map((issue) => issue.user_message).join(" ")}`,
+      };
     }
     const places = Object.fromEntries(
       plan.stops.flatMap((stop) => {
@@ -211,14 +215,17 @@ const submitPlan = defineTool(
         return place ? [[place.id, place]] : [];
       }),
     );
+    const shown = toPlanCheck(check);
     return {
-      output: { accepted: true, check },
-      ok: true,
-      summary: `Plan accepted: ${check.total_cost} total, ${check.total_minutes} min`,
+      output: { accepted: shown.passed },
+      ok: shown.passed,
+      summary: shown.passed
+        ? `Plan accepted: ${check.total_cost} total, ${check.total_minutes} min`
+        : `Plan finished with ${errors.length} ${errors.length === 1 ? "problem" : "problems"} it couldn't fix`,
       final: {
         type: "plan",
         plan,
-        check,
+        check: shown,
         places,
         weather: ctx.weather,
         ...(ctx.start && { start: ctx.start }),

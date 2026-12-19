@@ -39,7 +39,7 @@ const result: PlanEvent = {
     tradeoffs: [],
     backup_plan: "The library next door if it rains.",
   },
-  check: { total_cost: 60, total_minutes: 60, issues: [] },
+  check: { total_cost: 60, total_minutes: 60, passed: true, issues: [] },
   places: { [park.id]: park, [unused.id]: unused },
 };
 
@@ -119,5 +119,36 @@ describe("share links", () => {
     const bomb = compressToEncodedURIComponent(JSON.stringify({ v: 1, pad: "a".repeat(200_000) }));
     expect(bomb.length).toBeLessThan(MAX_SHARE_LENGTH);
     expect(decodeShare(bomb)).toBeUndefined();
+  });
+
+  it("keeps a failed check and its plain lines in the link", () => {
+    const failed: PlanEvent = {
+      ...result,
+      check: { total_cost: 60, total_minutes: 60, passed: false, issues: [{ severity: "error", message: "Cubbon Park is closed then." }] },
+    };
+    expect(decodeShare(encodeShare({ result: failed, budget: 500, people: 1 }))?.check).toEqual(failed.check);
+  });
+
+  it("still opens an old link but drops its planner notes, keeping whether it failed", () => {
+    const oldLink = (severity: "error" | "warning") =>
+      compressToEncodedURIComponent(
+        JSON.stringify({
+          v: 1,
+          budget: 500,
+          people: 1,
+          plan: result.plan,
+          check: { total_cost: 60, total_minutes: 60, issues: [{ severity, message: "Call search_places near X (lat 12.9763, lon 77.5929)" }] },
+          places: {},
+        }),
+      );
+    expect(decodeShare(oldLink("error"))?.check).toEqual({ total_cost: 60, total_minutes: 60, passed: false, issues: [] });
+    expect(decodeShare(oldLink("warning"))?.check).toEqual({ total_cost: 60, total_minutes: 60, passed: true, issues: [] });
+  });
+
+  it("refuses a new link with no pass flag", () => {
+    const missing = compressToEncodedURIComponent(
+      JSON.stringify({ v: 2, budget: 500, people: 1, plan: result.plan, check: { total_cost: 60, total_minutes: 60, issues: [] } }),
+    );
+    expect(decodeShare(missing)).toBeUndefined();
   });
 });

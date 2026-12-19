@@ -33,7 +33,7 @@ function planEvent(stops: Plan["stops"], overrides: Partial<Extract<AgentEvent, 
   return {
     type: "plan",
     plan: { headline: "Slow day", summary: "", stops, travel_cost: 100, tradeoffs: [], backup_plan: "" },
-    check: { total_cost: 900, total_minutes: 240, issues: [], ...overrides },
+    check: { total_cost: 900, total_minutes: 240, passed: true, issues: [], ...overrides },
     places: { N1: veggie, W2: park, N3: cafe },
   };
 }

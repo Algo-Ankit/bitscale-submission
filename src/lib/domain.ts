@@ -123,6 +123,7 @@ export interface StartPoint {
   country_code?: string;
 }
 
+/** What people see about a plan: plain lines only. */
 export interface Issue {
   severity: "error" | "warning";
   message: string;
@@ -131,5 +132,19 @@ export interface Issue {
 export interface PlanCheck {
   total_cost: number;
   total_minutes: number;
+  passed: boolean;
   issues: Issue[];
+}
+
+/** What the checker finds: a fix for the planner and a plain line for people. Stays on the server. */
+export interface CheckIssue {
+  severity: "error" | "warning";
+  message: string;
+  user_message: string;
+}
+
+export interface PlanReview {
+  total_cost: number;
+  total_minutes: number;
+  issues: CheckIssue[];
 }

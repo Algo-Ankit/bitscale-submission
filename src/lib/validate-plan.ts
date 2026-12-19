@@ -1,4 +1,4 @@
-import type { Issue, Place, Plan, PlanCheck, StartPoint } from "./domain";
+import type { CheckIssue as Issue, Place, Plan, PlanCheck, PlanReview, StartPoint } from "./domain";
 import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
@@ -53,7 +53,7 @@ const OUTDOOR_CATEGORIES = new Set([
   "marketplace",
 ]);
 
-export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
+export function validatePlan(plan: Plan, rules: Rules): PlanReview {
   const { stops } = plan;
   const total_cost = stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
   const firstLeg = firstLegMinutes(stops[0], rules);
@@ -79,9 +79,21 @@ export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
 function budgetIssues(cost: number, budget: number): Issue[] {
   if (cost <= budget) return [];
   if (cost <= budget * BUDGET_TOLERANCE) {
-    return [{ severity: "warning", message: `Plan costs ${cost}, slightly over the ${budget} budget. Explain why in tradeoffs.` }];
+    return [
+      {
+        severity: "warning",
+        message: `Plan costs ${cost}, slightly over the ${budget} budget. Explain why in tradeoffs.`,
+        user_message: `This plan costs ${cost}, a little over your ${budget} budget.`,
+      },
+    ];
   }
-  return [{ severity: "error", message: `Plan costs ${cost} but the budget is ${budget}. Cut ${cost - budget}.` }];
+  return [
+    {
+      severity: "error",
+      message: `Plan costs ${cost} but the budget is ${budget}. Cut ${cost - budget}.`,
+      user_message: `This plan costs ${cost}, which is ${cost - budget} over your ${budget} budget.`,
+    },
+  ];
 }
 
 function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
@@ -93,6 +105,7 @@ function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
           {
             severity: "error",
             message: `"${stop.title}" has estimated_cost ${stop.estimated_cost} without a cost_breakdown. Add itemized cost_breakdown entries that sum to ${stop.estimated_cost}.`,
+            user_message: `"${stop.title}" has a price with no breakdown of what it pays for.`,
           },
         ];
       }
@@ -104,6 +117,7 @@ function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
         {
           severity: "error",
           message: `"${stop.title}" cost_breakdown sums to ${Number(sum.toFixed(2))}, which doesn't match estimated_cost ${stop.estimated_cost}.`,
+          user_message: `The price items for "${stop.title}" don't add up to its total.`,
         },
       ];
     }
@@ -129,6 +143,7 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
       {
         severity: "error",
         message: `Plan spans ${minutes} min (${span}) but the user only has ${available} min. End the last stop by ${maxEnd} (trim ${minutes - available} min).`,
+        user_message: `This plan takes ${minutes} min, more than the ${available} min you have.`,
       },
     ];
   }
@@ -139,10 +154,25 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
       {
         severity: "error",
         message: `Plan spans ${minutes} min (${span}) but the user has ${available} min. Extend stops so the last stop ends between ${minEnd} and ${maxEnd} (add at least ${shortfall} min).`,
+        user_message: `This plan fills only ${minutes} of your ${available} min.`,
       },
     ];
   }
   return [];
+}
+
+const MAX_SHOWN_LINE = 300;
+
+export function toPlanCheck({ total_cost, total_minutes, issues }: PlanReview): PlanCheck {
+  return {
+    total_cost,
+    total_minutes,
+    passed: !issues.some((issue) => issue.severity === "error"),
+    issues: issues.map(({ severity, user_message }) => ({
+      severity,
+      message: user_message.length > MAX_SHOWN_LINE ? `${user_message.slice(0, MAX_SHOWN_LINE - 1)}…` : user_message,
+    })),
+  };
 }
 
 export function moodForStopCount(mood: string, clarifications: { answer: string }[] = []): string {
@@ -165,7 +195,13 @@ function stopCountIssues(count: number, available: number, mood?: string): Issue
   const needed = min === max ? `${min}` : `${min} to ${max}`;
   const reason = min === max && base.min !== base.max ? " for this mood" : "";
   const fix = count < min ? "Add a stop." : "Merge or drop a stop.";
-  return [{ severity: "error", message: `Plan has ${count} stops but ${available} min${reason} needs ${needed}. ${fix}` }];
+  return [
+    {
+      severity: "error",
+      message: `Plan has ${count} stops but ${available} min${reason} needs ${needed}. ${fix}`,
+      user_message: `This plan has ${count} ${count === 1 ? "stop" : "stops"}, but ${needed} would suit ${available} min better.`,
+    },
+  ];
 }
 
 function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number): Issue[] {
@@ -182,6 +218,7 @@ function startIssues(first: Plan["stops"][number], wanted: string | undefined, f
     {
       severity: "error",
       message: `${reason} Start the first stop between ${formatClock(early)} and ${formatClock(latest)}.`,
+      user_message: `The first stop starts at ${first.start}, not close to your ${wanted} start${firstLeg > 0 ? ` plus ${firstLeg} min to get there` : ""}.`,
     },
   ];
 }
@@ -197,21 +234,31 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
       issues.push({
         severity: "error",
         message: `"${stop.title}" uses unrounded times (${stop.start}–${stop.end}). Round every start and end to 5 minutes (e.g. ${roundedStart}–${roundedEnd}).`,
+        user_message: `"${stop.title}" has odd times (${stop.start} to ${stop.end}).`,
       });
     }
     const length = endMin - startMin;
     if (length <= 0) {
-      issues.push({ severity: "error", message: `"${stop.title}" ends before it starts.` });
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" ends before it starts.`,
+        user_message: `"${stop.title}" ends before it starts.`,
+      });
     } else if (length < SHORTEST_STOP_MINUTES) {
       const deficit = SHORTEST_STOP_MINUTES - length;
       issues.push({
         severity: "error",
         message: `"${stop.title}" lasts only ${length} min (${stop.start}–${stop.end}). Give every stop at least ${SHORTEST_STOP_MINUTES} min — shorten earlier stops by at least ${deficit} min and shift later stops earlier so the plan still finishes on time.`,
+        user_message: `"${stop.title}" is only ${length} min long, too short to enjoy.`,
       });
     }
     const previous = stops[i - 1];
     if (previous && startMin < clockMinutes(previous.end)) {
-      issues.push({ severity: "error", message: `"${stop.title}" starts before "${previous.title}" ends.` });
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" starts before "${previous.title}" ends.`,
+        user_message: `"${stop.title}" starts before "${previous.title}" ends.`,
+      });
     }
     return issues;
   });
@@ -226,12 +273,19 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
         {
           severity: "error",
           message: `"${stop.title}" uses unknown place_id "${stop.place_id}". Only use ids returned by search_places.`,
+          user_message: `We couldn't confirm the place for "${stop.title}" on the map.`,
         },
       ];
     }
     if (seen.has(stop.place_id)) {
       const name = places.get(stop.place_id)?.name ?? stop.place_id;
-      return [{ severity: "error", message: `"${stop.title}" repeats ${name} (${stop.place_id}). Use each place at most once.` }];
+      return [
+        {
+          severity: "error",
+          message: `"${stop.title}" repeats ${name} (${stop.place_id}). Use each place at most once.`,
+          user_message: `${name} appears more than once in this plan.`,
+        },
+      ];
     }
     seen.add(stop.place_id);
     const place = places.get(stop.place_id);
@@ -242,6 +296,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
         {
           severity: "error",
           message: `"${stop.title}" (${place?.name}) is closed on Saturday ${stop.start}-${stop.end} (hours: ${hours}). Move it to an open slot or pick another place.`,
+          user_message: `${place?.name} looks closed from ${stop.start} to ${stop.end}.`,
         },
       ];
     }
@@ -250,6 +305,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
         {
           severity: "error",
           message: `"${stop.title}" (${place?.name}) is only open for part of ${stop.start}-${stop.end} on Saturday (hours: ${hours}). Fit the stop inside its hours.`,
+          user_message: `${place?.name} is open for only part of ${stop.start} to ${stop.end}.`,
         },
       ];
     }
@@ -271,6 +327,7 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
         {
           severity: "error",
           message: `"${previous.title}" (${from.name}) and "${stop.title}" (${to.name}) are ${km.toFixed(1)} km apart — too spread out. Call search_places near ${from.name} (lat ${from.lat.toFixed(4)}, lon ${from.lon.toFixed(4)}, radius_km: 1.5) to pick a stop in the same walkable neighborhood.`,
+          user_message: `${from.name} and ${to.name} are ${km.toFixed(1)} km apart, which is a long trip between stops.`,
         },
       ];
     }
@@ -282,6 +339,7 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
       {
         severity: "error",
         message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km${trafficNote}). Allow ${needed} min: start "${stop.title}" at ${earliest} or later.`,
+        user_message: `There are only ${gap} min to get from "${previous.title}" to "${stop.title}", and the trip needs about ${needed}.`,
       },
     ];
   });
@@ -313,11 +371,13 @@ function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules):
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is tagged wheelchair=no (not wheelchair accessible). Pick an accessible place instead.`,
+          user_message: `${place.name} is listed as not wheelchair accessible.`,
         });
       } else if (place.details.wheelchair !== "yes" && !/check ahead/i.test(stop.why)) {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is not tagged wheelchair accessible. Say "check ahead" in its why.`,
+          user_message: `${place.name} isn't listed as wheelchair accessible. Check ahead before you go.`,
         });
       }
     }
@@ -326,16 +386,19 @@ function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules):
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is tagged diet:vegan=no. Pick a vegan-friendly place instead.`,
+          user_message: `${place.name} is listed as having no vegan food.`,
         });
       } else if (place.details["diet:vegetarian"] === "no") {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is tagged diet:vegetarian=no. Pick a ${diet}-friendly place instead.`,
+          user_message: `${place.name} is listed as having no vegetarian food.`,
         });
       } else if (!CONFIRMED.has(place.details[`diet:${diet}`]) && !/check/i.test(stop.why)) {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is not tagged diet:${diet}. Say "check the menu" in its why.`,
+          user_message: `${place.name} isn't listed as ${diet}-friendly. Check the menu before you go.`,
         });
       }
     }
@@ -353,6 +416,7 @@ function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): Issu
       {
         severity: "error",
         message: `"${stop.title}" at ${place.name} is outdoors while rain is likely (${wet.rain_chance_pct}% at ${wet.time}). Move it to a dry hour or pick an indoor place.`,
+        user_message: `${place.name} is outdoors, and rain is likely (${wet.rain_chance_pct}% at ${wet.time}).`,
       },
     ];
   });

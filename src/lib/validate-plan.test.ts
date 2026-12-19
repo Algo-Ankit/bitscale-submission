@@ -1,6 +1,14 @@
 import { describe, expect, it } from "vitest";
-import type { Place, Plan } from "./domain";
-import { moodForStopCount, stopRange, validatePlan } from "./validate-plan";
+import type { CheckIssue, Place, Plan } from "./domain";
+import { moodForStopCount, stopRange, toPlanCheck, validatePlan as runValidator } from "./validate-plan";
+
+const seenIssues: CheckIssue[] = [];
+
+function validatePlan(...args: Parameters<typeof runValidator>) {
+  const review = runValidator(...args);
+  seenIssues.push(...review.issues);
+  return { ...review, issues: review.issues.map(({ severity, message }) => ({ severity, message })) };
+}
 
 const cubbonPark: Place = {
   id: "osm:way/1",
@@ -504,5 +512,56 @@ describe("validatePlan", () => {
         message: 'The user leaves around 10:00 and needs 20 min to reach "Park". Start the first stop between 10:20 and 10:50.',
       });
     });
+  });
+});
+
+const PLANNER_TALK =
+  /search_places|submit_plan|rank_neighborhoods|find_city|get_weather|ask_user|place_id|estimated_cost|cost_breakdown|radius_km|tradeoffs|osm:|\bthe user\b|\b(lat|lon|why|call|resubmit)\b|\d+\.\d{3,}/i;
+
+describe("plain messages for people", () => {
+  it("gives every issue a short plain line with no tool names, ids, coordinates or orders to the planner", () => {
+    expect(seenIssues.length).toBeGreaterThan(30);
+    expect(new Set(seenIssues.map((issue) => issue.message.slice(0, 12))).size).toBeGreaterThan(15);
+    for (const issue of seenIssues) {
+      expect(issue.user_message, issue.message).toMatch(/\S/);
+      expect(issue.user_message.length, issue.user_message).toBeLessThanOrEqual(300);
+      expect(issue.user_message, issue.user_message).not.toMatch(PLANNER_TALK);
+    }
+  });
+
+  it("says what is wrong in words people use", () => {
+    const over = runValidator(plan([{ place_id: cafeNearby.id, estimated_cost: 3000 }]), rules);
+    expect(over.issues.map((issue) => issue.user_message)).toEqual(["This plan costs 3100, which is 1100 over your 2000 budget."]);
+
+    const spread = runValidator(
+      plan([
+        { place_id: cubbonPark.id, title: "Walk", start: "10:00", end: "11:00" },
+        { place_id: "far", title: "Lunch", start: "12:00", end: "13:00" },
+      ]),
+      { ...rules, availableMinutes: 180, places: new Map([...places, ["far", { ...cafeNearby, id: "far", name: "Far Cafe", lat: 13.1, lon: 77.7 }]]) },
+    );
+    const far = spread.issues.find((issue) => issue.message.includes("too spread out"));
+    expect(far?.user_message).toMatch(/^Cubbon Park and Far Cafe are \d+\.\d km apart, which is a long trip between stops\.$/);
+  });
+});
+
+describe("toPlanCheck", () => {
+  const issue = (severity: "error" | "warning"): CheckIssue => ({ severity, message: "Call search_places (lat 1.2345)", user_message: "Plain line." });
+
+  it("shows only the plain lines and marks a plan with errors as not passed", () => {
+    expect(toPlanCheck({ total_cost: 10, total_minutes: 60, issues: [issue("error"), issue("warning")] })).toEqual({
+      total_cost: 10,
+      total_minutes: 60,
+      passed: false,
+      issues: [
+        { severity: "error", message: "Plain line." },
+        { severity: "warning", message: "Plain line." },
+      ],
+    });
+  });
+
+  it("passes a plan with only warnings or no issues", () => {
+    expect(toPlanCheck({ total_cost: 10, total_minutes: 60, issues: [issue("warning")] }).passed).toBe(true);
+    expect(toPlanCheck({ total_cost: 10, total_minutes: 60, issues: [] })).toEqual({ total_cost: 10, total_minutes: 60, passed: true, issues: [] });
   });
 });

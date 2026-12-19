@@ -12,7 +12,7 @@ type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
  * Only what the read-only view needs goes in: the plan, its check, the places it stops at
  * and the forecast. The start point stays out, because it can be the sender's own location.
  */
-const SHARE_VERSION = 1;
+const SHARE_VERSION = 2;
 
 /** Links past this length get cut by some chat apps, so the encoder refuses to make one. */
 export const MAX_SHARE_LENGTH = 12_000;
@@ -66,7 +66,7 @@ const weatherSchema = z.object({
 });
 
 const sharedPlanSchema = z.object({
-  v: z.literal(SHARE_VERSION),
+  v: z.union([z.literal(1), z.literal(SHARE_VERSION)]),
   city: z.string().max(120).optional(),
   budget: z.number().positive(),
   people: z.number().int().min(1).max(MAX_PEOPLE).default(1),
@@ -76,6 +76,7 @@ const sharedPlanSchema = z.object({
   check: z.object({
     total_cost: z.number(),
     total_minutes: z.number(),
+    passed: z.boolean().optional(),
     issues: z
       .array(z.object({ severity: z.enum(["error", "warning"]), message: z.string().max(400) }))
       .max(20)
@@ -87,9 +88,19 @@ const sharedPlanSchema = z.object({
     .default({}),
   weather: weatherSchema.optional(),
   country_code: z.string().max(3).optional(),
+}).transform((shared, ctx) => {
+  const { total_cost, total_minutes, passed, issues } = shared.check;
+  if (shared.v === 1) {
+    return { ...shared, check: { total_cost, total_minutes, passed: !issues.some((issue) => issue.severity === "error"), issues: [] } };
+  }
+  if (passed === undefined) {
+    ctx.addIssue({ code: "custom", message: "check.passed is required" });
+    return z.NEVER;
+  }
+  return { ...shared, check: { total_cost, total_minutes, passed, issues } };
 });
 
-export type SharedPlan = z.infer<typeof sharedPlanSchema>;
+export type SharedPlan = z.output<typeof sharedPlanSchema>;
 
 interface ShareInput {
   result: PlanEvent;
