@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { describeLocation, findArea } from "../data/area";
-import { findCities } from "../data/cities";
+import { type City, findCities } from "../data/cities";
 import { searchNearbyFirst } from "../data/places";
 import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg } from "../data/route";
 import { dayWeather, type Weather } from "../data/weather";
@@ -28,6 +28,7 @@ export interface AgentContext {
   fetchFn: typeof fetch;
   cache?: LookupCache;
   lookedUp?: string[];
+  clearCityLeader?: City;
 }
 
 export interface ToolOutcome {
@@ -76,8 +77,11 @@ const findCity = defineTool(
   "Look up a city by name. Returns up to 3 candidates with coordinates, largest places first.",
   z.object({ city: z.string() }),
   async ({ city }, ctx) => {
-    const cities = await lookup(ctx, "city", [city], (fetchFn) => findCities(city, fetchFn));
-    if (cities[0]?.country_code) ctx.countryCode = cities[0].country_code;
+    ctx.clearCityLeader = undefined;
+    const found = await lookup(ctx, "city", [city], (fetchFn) => findCities(city, fetchFn));
+    if (found[0]?.country_code) ctx.countryCode = found[0].country_code;
+    ctx.clearCityLeader = found.length === 1 || found[0]?.largest ? found[0] : undefined;
+    const cities = found.map(({ name, label, lat, lon, country_code }) => ({ name, label, lat, lon, ...(country_code && { country_code }) }));
     const summary =
       cities.length === 0
         ? `No city found for "${city}"`
@@ -156,6 +160,8 @@ const rankNeighborhoods = defineTool(
       weather: ctx.weather?.hours,
       departAt,
       excludeNames: extractExcludedNames(ctx.request.clarifications),
+      excludeIds: ctx.request.exclude_place_ids,
+      diet: ctx.request.preferences.diet,
       origin: ctx.start,
       countryCode: ctx.countryCode,
     });
@@ -214,6 +220,8 @@ const submitPlan = defineTool(
       origin: ctx.start,
       day: ctx.day.weekday,
       notBefore: ctx.day.earliestStart,
+      diet: ctx.request.preferences.diet,
+      excludedPlaceIds: new Set(ctx.request.exclude_place_ids),
     });
     const errors = check.issues.filter((issue) => issue.severity === "error");
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {

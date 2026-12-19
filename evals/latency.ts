@@ -120,6 +120,7 @@ const request: PlanRequest = {
     date: "2026-12-26",
   },
   clarifications: [],
+  exclude_place_ids: [],
 };
 
 async function timeRun(label: string, extra: Partial<AgentDeps>) {

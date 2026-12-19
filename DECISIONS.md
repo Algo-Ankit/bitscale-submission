@@ -492,3 +492,8 @@ The product is now Outplan and plans the day the person picks, not only Saturday
   analytics or other sites as a referrer. The OpenStreetMap fallback tiles ask for `strict-origin`,
   which sends only the site's origin, as OSM's tile policy wants.
 - **Search Console:** `GOOGLE_SITE_VERIFICATION` adds Google's verification tag without a code change.
+
+## 042 — Forecast up front for the clear biggest city (PERF-02)
+- **Why:** live, "Bangalore" matched three places, so the forecast waited for the AI's pick and the AI spent a step on it.
+- **Rule:** `findCities` marks its first answer `largest` when it clearly leads: it is a bigger kind of place than the next match (a city over towns or villages), or the same kind and at least 1.5 times as well known by Nominatim's importance. The forecast is then read before the AI starts, as for a single match. Springfield (Illinois 0.6 against Missouri 0.5), ties, and a runner-up whose importance is unknown (Photon gives none) stay with the AI. After the user answers a question the leader rule is off, since the answer may name another city; a lone match still gets its forecast. The mark stays inside the server: the AI never sees it, so it cannot sway which city the AI picks.
+- **Safety:** the forecast says which place it is for, and the prompt already tells the AI to read the weather again if it picks another match.

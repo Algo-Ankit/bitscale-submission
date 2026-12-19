@@ -133,4 +133,81 @@ describe("findCities", () => {
 
     expect((await findCities("Bangalore", fetchFn))[0].country_code).toBe("in");
   });
+
+  describe("marks the clear biggest match", () => {
+    const place = (name: string, label: string, addresstype: string, importance: number, lat: string, lon: string) => ({
+      name,
+      display_name: label,
+      addresstype,
+      importance,
+      lat,
+      lon,
+    });
+
+    it("marks a city that outranks towns and villages of the same name", async () => {
+      const { fetchFn } = fakeFetch(
+        [
+          place("Bengaluru", "Bengaluru, Karnataka, India", "city", 0.7, "12.97", "77.59"),
+          place("Bangalore", "Bangalore, Some District, India", "village", 0.2, "20.1", "80.1"),
+        ],
+        noPhotonResults,
+      );
+
+      const cities = await findCities("Bangalore", fetchFn);
+
+      expect(cities[0]).toMatchObject({ label: "Bengaluru, Karnataka, India", largest: true });
+      expect(cities[1].largest).toBeUndefined();
+    });
+
+    it("marks a city far better known than others of its size", async () => {
+      const { fetchFn } = fakeFetch(
+        [
+          place("Paris", "Paris, Tennessee, United States", "city", 0.53, "36.3", "-88.3"),
+          place("Paris", "Paris, Ile-de-France, France", "city", 0.9, "48.85", "2.35"),
+        ],
+        noPhotonResults,
+      );
+
+      expect((await findCities("Paris", fetchFn))[0]).toMatchObject({ label: "Paris, Ile-de-France, France", largest: true });
+    });
+
+    it("marks nothing when similar cities share the name", async () => {
+      const { fetchFn } = fakeFetch(
+        [
+          place("Springfield", "Springfield, Illinois, United States", "city", 0.6, "39.8", "-89.64"),
+          place("Springfield", "Springfield, Missouri, United States", "city", 0.5, "37.21", "-93.29"),
+        ],
+        noPhotonResults,
+      );
+
+      expect((await findCities("Springfield", fetchFn)).some((city) => city.largest)).toBe(false);
+    });
+
+    it("marks nothing when sizes tie and importance is unknown", async () => {
+      const { fetchFn } = fakeFetch(503, {
+        features: [
+          { geometry: { coordinates: [77.6, 12.9] }, properties: { name: "Ruby", osm_value: "town", country: "A" } },
+          { geometry: { coordinates: [10.6, 50.9] }, properties: { name: "Ruby", osm_value: "town", country: "B" } },
+        ],
+      });
+
+      expect((await findCities("Ruby", fetchFn)).some((city) => city.largest)).toBe(false);
+    });
+
+    it("marks nothing when the runner-up came only from Photon", async () => {
+      const { fetchFn } = fakeFetch([place("Springfield", "Springfield, Illinois, United States", "city", 0.6, "39.8", "-89.64")], {
+        features: [
+          { geometry: { coordinates: [-93.29, 37.21] }, properties: { name: "Springfield", osm_value: "city", state: "Missouri", country: "United States" } },
+        ],
+      });
+
+      expect((await findCities("Springfield", fetchFn)).some((city) => city.largest)).toBe(false);
+    });
+
+    it("does not mark a lone match", async () => {
+      const { fetchFn } = fakeFetch([nominatimBengaluru], noPhotonResults);
+
+      expect((await findCities("Bangalore", fetchFn))[0].largest).toBeUndefined();
+    });
+  });
 });

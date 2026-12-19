@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { DIETS } from "./diet";
+import { MAX_EXCLUDED_PLACES, PLACE_ID } from "./refine";
 import { isCalendarDate, isTimeZone } from "./plan-day";
 import { parseDuration } from "./time";
 
@@ -33,6 +35,7 @@ export const preferencesSchema = z.object({
   mood: z.string().trim().max(300, "Keep the mood under 300 characters.").default(""),
   interests: z.array(z.string().trim().min(1).max(60, "Keep each interest short.")).max(12, "Pick 12 interests or fewer.").default([]),
   constraints: z.array(z.string().trim().min(1).max(120, "Keep each constraint short.")).max(12, "List 12 constraints or fewer.").default([]),
+  diet: z.enum(DIETS, "Pick a diet from the list.").optional(),
   start_time: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Give the start time as HH:MM, e.g. 10:00.")
@@ -69,6 +72,10 @@ export const planRequestSchema = z.preprocess(
   (body) => (isBarePreferences(body) ? { preferences: body } : body),
   z.object({
     preferences: preferencesSchema,
+    exclude_place_ids: z
+      .array(z.string().regex(PLACE_ID, "That place can't be swapped out."))
+      .max(MAX_EXCLUDED_PLACES, "Too many places to swap out.")
+      .default([]),
     clarifications: z.array(z.object({ question: z.string().transform((question) => question.slice(0, 300)), answer: z.string().trim().min(1).max(600, "Keep each answer under 600 characters.") })).max(6).default([]),
   }),
 );

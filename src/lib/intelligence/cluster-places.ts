@@ -1,4 +1,5 @@
 import type { HourForecast } from "../data/weather";
+import { type Diet, dietTag, resolveDiet } from "../diet";
 import type { Bounds, Place } from "../domain";
 import { distanceKm } from "../geo";
 import { clockMinutes } from "../time";
@@ -20,6 +21,8 @@ export interface ClusterOptions {
   weather?: HourForecast[];
   departAt?: string;
   excludeNames?: string[];
+  excludeIds?: string[];
+  diet?: Diet;
   origin?: Point;
   countryCode?: string;
   epsKm?: number;
@@ -85,23 +88,25 @@ const OUTDOOR_CATEGORIES = new Set(["park", "garden", "viewpoint", "beach", "nat
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const MORNING_CATEGORIES = new Set(["cafe", "bakery", "park", "garden"]);
 
+const SENTENCE_END = /(?<!\b(?:Dr|St|Mt|Sr|Jr|Rd|No|Mr|Mrs|Ms|[A-Z]))\.(?=\s+[A-Z]|\s*$)/;
+const DIFFERENT_PLACES = /different places from:\s*([^\n]+)/i;
+const REPLACE_AT = /replace\s+"[^"]+"\s+at\s+(.+?)(?=\s+because:|\.\s+use a different place|\s*$)/i;
+
+/** Venue names in older or typed refinements; the app itself now sends swapped-out place ids. */
 export function extractExcludedNames(clarifications: { answer: string }[]): string[] {
   const names: string[] = [];
   for (const { answer } of clarifications) {
-    const listMatch = answer.match(/different places from:\s*([^.\n]+)/i);
+    const listMatch = DIFFERENT_PLACES.exec(answer);
     if (listMatch) {
-      for (const part of listMatch[1].split(/[,;]/)) {
+      for (const part of listMatch[1].split(SENTENCE_END)[0].split(/[,;]/)) {
         const clean = part.trim();
         if (clean.length >= 3) names.push(clean);
       }
     }
-    const replaceAt = answer.match(/replace\s+"[^"]+"\s+at\s+([^.\n(]+?)(?:\s+because:|\s+—|$)/i);
+    const replaceAt = REPLACE_AT.exec(answer);
     if (replaceAt) {
-      const clean = replaceAt[1].trim();
+      const clean = replaceAt[1].trim().replace(/\.$/, "");
       if (clean.length >= 3) names.push(clean);
-    } else {
-      const replaceQuoted = answer.match(/replace\s+"([^"]+)"/i);
-      if (replaceQuoted && replaceQuoted[1].trim().length >= 3) names.push(replaceQuoted[1].trim());
     }
   }
   return [...new Set(names)];
@@ -115,6 +120,8 @@ export function clusterPlaces({
   weather = [],
   departAt = "11:00",
   excludeNames = [],
+  excludeIds = [],
+  diet,
   origin,
   countryCode,
   epsKm = DEFAULT_EPS_KM,
@@ -126,8 +133,12 @@ export function clusterPlaces({
   if (allPlaces.length === 0) return [];
 
   const normalizedExcludes = excludeNames.map((n) => n.trim().toLowerCase()).filter((n) => n.length >= 3);
+  const excludedIds = new Set(excludeIds);
   const isExcluded = (place: Place) =>
-    normalizedExcludes.some((ex) => place.name.toLowerCase().includes(ex) || ex.includes(place.name.toLowerCase()));
+    excludedIds.has(place.id) ||
+    normalizedExcludes.some(
+      (ex) => place.name.toLowerCase().includes(ex) || (place.name.trim().length >= 3 && ex.includes(place.name.toLowerCase())),
+    );
 
   const eligible = allPlaces.filter((place) => !isExcluded(place));
   const pool = eligible.length > 0 ? eligible : allPlaces;
@@ -138,7 +149,7 @@ export function clusterPlaces({
   }
   const totalQueries = allQueries.size;
 
-  const constraintSpec = parseConstraints(constraints);
+  const constraintSpec = parseConstraints(constraints, diet);
   const rainLikely = weather.some((h) => h.rain_chance_pct >= LIKELY_RAIN_PCT);
   const departRainPct = rainChanceAt(weather, departAt);
 
@@ -274,11 +285,12 @@ interface ConstraintSpec {
   diet?: "vegetarian" | "vegan";
 }
 
-function parseConstraints(constraints: string[]): ConstraintSpec {
+function parseConstraints(constraints: string[], picked?: Diet): ConstraintSpec {
   const joined = constraints.join(" ").toLowerCase();
+  const diet = resolveDiet(picked, constraints);
   return {
     wheelchair: joined.includes("wheelchair"),
-    diet: joined.includes("vegan") ? "vegan" : joined.includes("vegetarian") ? "vegetarian" : undefined,
+    diet: diet ? dietTag(diet).strict : undefined,
   };
 }
 
