@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore } from "react";
 import { MAX_PEOPLE, parsePeople, type Preferences } from "@/lib/domain";
 import { DEFAULT_TIMEZONE, dayChoicesFrom, defaultPlanDate, isTimeZone, pickPlanDate, todayIn } from "@/lib/plan-day";
 import { JsonImport } from "./json-import";
+import { BUDGET_PICKS, budgetLabel, CITY_PICKS, sameCity, TIME_PICKS, usesRupees } from "@/lib/quick-picks";
 import { PRESETS } from "./presets";
 
 export interface FormValues {
@@ -102,25 +103,65 @@ interface Field {
   required?: boolean;
   type?: string;
   span?: boolean;
+  picks?: Pick[];
+  picksLabel?: string;
+}
+
+interface Pick {
+  label: string;
+  value: string;
+  pressed(values: FormValues): boolean;
 }
 
 const WHERE: Field[] = [
-  { name: "city", label: "City", placeholder: "Bangalore, Paris, Tokyo…", required: true, span: true },
+  {
+    name: "city",
+    label: "City",
+    placeholder: "Any city: Bengaluru, Pune, Paris…",
+    required: true,
+    span: true,
+    picksLabel: "Popular places",
+    picks: CITY_PICKS.map((city) => ({ label: city, value: city, pressed: (v) => sameCity(v.city, city) })),
+  },
 ];
 
+const TIME: Field = {
+  name: "available_time",
+  label: "Time you have",
+  placeholder: "e.g. 3 hours",
+  required: true,
+  span: true,
+  picksLabel: "Common lengths",
+  picks: TIME_PICKS.map(({ label, value }) => ({
+    label,
+    value,
+    pressed: (v) => v.available_time.trim().toLowerCase() === value,
+  })),
+};
+
 const WHEN: Field[] = [
-  { name: "available_time", label: "Time you have", placeholder: "4 hours", required: true },
   { name: "start_time", label: "Start around", placeholder: "10:00", type: "time" },
-  {
+  { name: "people", label: "People", placeholder: "1", note: "With you", type: "number" },
+];
+
+function budgetField(city: string): Field {
+  const rupees = usesRupees(city);
+  return {
     name: "budget",
     label: "Budget",
-    placeholder: "2000",
+    placeholder: "e.g. 1200",
     note: "Per person",
     required: true,
     type: "number",
-  },
-  { name: "people", label: "People", placeholder: "1", note: "Including you", type: "number" },
-];
+    span: true,
+    picksLabel: "Typical amounts",
+    picks: !rupees ? undefined : BUDGET_PICKS.map((amount) => ({
+      label: budgetLabel(amount, rupees),
+      value: String(amount),
+      pressed: (v) => Number(v.budget) === amount && v.budget.trim() !== "",
+    })),
+  };
+}
 
 const ABOUT_YOU: Field[] = [
   { name: "mood", label: "Mood", placeholder: "Tired but wants something fun", span: true },
@@ -153,29 +194,46 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
   });
 
   const renderField = (field: Field) => (
-    <label key={field.name} className={`field-cell ${field.span ? "col-span-2" : ""}`}>
-      <span className="field-label flex items-baseline justify-between gap-2">
-        <span className="whitespace-nowrap">
-          {field.label}
-          {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
+    <div key={field.name} className={`field-cell ${field.span ? "col-span-2" : ""}`}>
+      <label className="block">
+        <span className="field-label flex items-baseline justify-between gap-2">
+          <span className="whitespace-nowrap">
+            {field.label}
+            {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
+          </span>
+          {field.note && (
+            <span className="truncate font-normal normal-case tracking-normal text-muted">{field.note}</span>
+          )}
         </span>
-        {field.note && (
-          <span className="truncate font-normal normal-case tracking-normal text-muted">{field.note}</span>
-        )}
-      </span>
-      <input
-        name={field.name}
-        type={field.type ?? "text"}
-        value={values[field.name]}
-        required={field.required}
-        min={field.name === "people" ? 1 : field.type === "number" ? 0 : undefined}
-        max={field.name === "people" ? MAX_PEOPLE : undefined}
-        inputMode={field.type === "number" ? "numeric" : undefined}
-        placeholder={field.placeholder}
-        onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
-      />
-    </label>
+        <input
+          name={field.name}
+          type={field.type ?? "text"}
+          value={values[field.name]}
+          required={field.required}
+          min={field.name === "people" ? 1 : field.type === "number" ? 0 : undefined}
+          max={field.name === "people" ? MAX_PEOPLE : undefined}
+          inputMode={field.type === "number" ? "numeric" : undefined}
+          placeholder={field.placeholder}
+          onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
+          className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/65 focus:outline-none"
+        />
+      </label>
+      {field.picks && (
+        <div role="group" aria-label={field.picksLabel} className="mt-2 flex flex-wrap gap-1.5">
+          {field.picks.map((pick) => (
+            <button
+              key={pick.value}
+              type="button"
+              aria-pressed={pick.pressed(values)}
+              onClick={() => !pick.pressed(values) && onChange({ ...values, [field.name]: pick.value })}
+              className="chip chip-sm"
+            >
+              {pick.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
   );
 
   return (
@@ -188,7 +246,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="text-[13px] font-medium text-muted">Start from an example</p>
+        <p className="text-[13px] font-medium text-muted">Try an example</p>
         {hasText && (
           <button
             type="button"
@@ -221,23 +279,25 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       </div>
 
       <fieldset disabled={disabled} className="mt-5">
-        <legend className="flex w-full items-center justify-between text-[13px] font-medium text-muted">
+        <legend className="flex w-full items-center justify-between font-display text-lg font-semibold text-ink">
           Where and when
-          <span className="flex items-center gap-1 normal-case tracking-normal">
+          <span aria-hidden className="flex items-center gap-1.5 font-sans text-[13px] font-medium text-muted">
             <span aria-hidden className="size-1.5 rounded-full bg-accent" />
-            required
+            needed
           </span>
         </legend>
-        <div className="field-group mt-2 grid-cols-2">
+        <div className="field-group mt-2.5 grid-cols-2">
           {WHERE.map(renderField)}
           <StartingPoint values={values} onChange={onChange} />
           <DayPicker values={values} onChange={onChange} />
+          {renderField(TIME)}
           {WHEN.map(renderField)}
+          {renderField(budgetField(values.city))}
         </div>
       </fieldset>
 
       <fieldset disabled={disabled} className="mt-5">
-        <legend className="text-[13px] font-medium text-muted">About you</legend>
+        <legend className="font-display text-lg font-semibold text-ink">How you feel</legend>
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Quick moods">
           {MOODS.map((mood) => {
             const next = { ...values, mood };
@@ -282,7 +342,7 @@ function DayPicker({ values, onChange }: { values: FormValues; onChange(values: 
       <span id="day-label" className="field-label">
         Day
       </span>
-      <div role="group" aria-labelledby="day-label" className="-mx-1 mt-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+      <div role="group" aria-labelledby="day-label" className="mt-1.5 flex flex-wrap gap-1.5">
         {choices.map((choice) => {
           const active = choice.date === picked;
           return (
@@ -336,7 +396,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
         value={values.area}
         placeholder="Sector 57, Indiranagar, Le Marais…"
         onChange={(event) => onChange({ ...values, area: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
+        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/65 focus:outline-none"
       />
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {usingDevice ? (

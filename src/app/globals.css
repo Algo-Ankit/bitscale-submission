@@ -384,7 +384,7 @@ h3,
 }
 
 .chip-sm {
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 11px;
   border-radius: 9px;
   font-size: 14px;
@@ -405,8 +405,9 @@ h3,
     box-shadow 160ms ease;
 }
 
+/* Placeholders stay lighter than typed text so an empty field never looks filled in. */
 .field::placeholder {
-  color: var(--color-muted);
+  color: rgb(31 26 23 / 0.65);
 }
 
 .field:hover {
@@ -449,35 +450,26 @@ textarea.field {
 .logo-pop {
   transform-box: fill-box;
   transform-origin: center;
-  animation: logo-pop 520ms cubic-bezier(0.34, 1.6, 0.5, 1) both;
+  animation: logo-pop 520ms cubic-bezier(0.34, 1.6, 0.5, 1) 560ms both;
 }
 
-.logo-halo {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: logo-halo 3.2s ease-in-out infinite;
+.logo-route {
+  stroke-dasharray: 1 1;
+  animation: logo-route 700ms var(--ease-out) both;
 }
 
-.animate-float {
-  animation: float 7s ease-in-out infinite;
-}
-
-@keyframes float {
-  50% {
-    transform: translateY(-12px) rotate(-2deg);
+@keyframes logo-route {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
   }
 }
 
 @keyframes logo-pop {
   from {
     transform: scale(0);
-  }
-}
-
-@keyframes logo-halo {
-  50% {
-    transform: scale(1.2);
-    opacity: 0.12;
   }
 }
 
@@ -726,17 +718,20 @@ textarea.field {
   display: block;
   padding: 0.6rem 0.9rem 0.65rem;
   background: var(--color-surface);
-  cursor: text;
   transition:
     background-color 200ms ease,
     box-shadow 200ms ease;
+}
+
+.field-cell > label {
+  cursor: text;
 }
 
 .field-cell:hover {
   background: #fdf9f3;
 }
 
-.field-cell:focus-within {
+.field-cell:has(> input:focus, > label :is(input, textarea):focus) {
   background: #fffcf7;
   box-shadow: inset 0 0 0 2px var(--color-ink);
 }
@@ -752,7 +747,7 @@ textarea.field {
   outline: none;
 }
 
-.field-cell:focus-within .field-label {
+.field-cell:has(> input:focus, > label :is(input, textarea):focus) .field-label {
   color: var(--color-accent-text);
 }
 

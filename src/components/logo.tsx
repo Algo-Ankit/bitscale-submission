@@ -1,52 +1,23 @@
-import { useId } from "react";
-
-const WEEKDAYS: [number, number][] = [
-  [12.9, 39],
-  [17.9, 34.2],
-  [24.5, 31.1],
-  [32, 30],
-  [39.5, 31.1],
-];
-const SUN: [number, number] = [46.1, 34.2];
-const SUNDAY: [number, number] = [54, 42.5];
-
+/**
+ * The Outplan mark: two stops joined by a short route, in ink on paper with a terracotta start.
+ * `animated` draws the route in once, then the second stop lands.
+ */
 export function LogoMark({ className, animated = false }: { className?: string; animated?: boolean }) {
-  const id = useId();
-  const pop = (order: number) =>
-    animated ? { className: "logo-pop", style: { animationDelay: `${order * 80}ms` } } : {};
-
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <defs>
-        <linearGradient id={`${id}-tile`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#fff6ea" />
-          <stop offset="1" stopColor="#ffdccb" />
-        </linearGradient>
-        <radialGradient id={`${id}-sun`} cx="0.4" cy="0.35">
-          <stop offset="0" stopColor="#ffe9a0" />
-          <stop offset="0.6" stopColor="#ffb347" />
-          <stop offset="1" stopColor="#ff7a59" />
-        </radialGradient>
-        <linearGradient id={`${id}-gloss`} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.32" />
-          <stop offset="0.45" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" rx="16" fill={`url(#${id}-tile)`} />
-      {[...WEEKDAYS, SUNDAY].map(([cx, cy], i) => (
-        <circle key={cx} cx={cx} cy={cy} r="2.4" fill="#a99ccf" {...pop(i === WEEKDAYS.length ? 8 : i)} />
-      ))}
-      <circle
-        cx={SUN[0]}
-        cy={SUN[1]}
-        r="9.5"
-        fill="#ffb347"
-        opacity="0.3"
-        className={animated ? "logo-halo" : undefined}
+      <rect width="64" height="64" rx="16" fill="#1f1a17" />
+      <path
+        d="M19 44C24 22 40 46 45 21"
+        fill="none"
+        stroke="#fff8f0"
+        strokeOpacity="0.9"
+        strokeWidth="4"
+        strokeLinecap="round"
+        pathLength={1}
+        className={animated ? "logo-route" : undefined}
       />
-      <circle cx={SUN[0]} cy={SUN[1]} r="6.5" fill={`url(#${id}-sun)`} {...pop(6)} />
-      <rect x="10" y="47" width="44" height="2.4" rx="1.2" fill="#2b2457" opacity="0.85" />
-      <rect width="64" height="64" rx="16" fill={`url(#${id}-gloss)`} />
+      <circle cx="19" cy="44" r="6" fill="#e07a4f" />
+      <circle cx="45" cy="21" r="6" fill="#fff8f0" className={animated ? "logo-pop" : undefined} />
     </svg>
   );
 }

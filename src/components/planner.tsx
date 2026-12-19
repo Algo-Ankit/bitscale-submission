@@ -122,9 +122,9 @@ export function Planner() {
   const wish = (running || events.length > 0) && request ? request.preferences : (preview ?? form);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[24rem_1fr] lg:items-start lg:gap-8">
+    <div className="grid gap-6 lg:grid-cols-[27rem_1fr] lg:items-start lg:gap-8">
       <Sky {...skyFor(wish, events, running)} />
-      <div className="lg:sticky lg:top-20">
+      <div>
         <PreferencesForm
           values={form}
           disabled={running}
@@ -135,12 +135,12 @@ export function Planner() {
       </div>
       <div ref={results} className="min-w-0 scroll-mt-20 space-y-5">
         {events.length === 0 && !running && (
-          <section className="glass animate-rise flex flex-col items-center px-6 py-12 text-center [--delay:300ms] sm:py-16">
+          <section className="glass animate-rise flex flex-col items-center px-6 py-12 text-center [--delay:300ms] sm:py-16 lg:sticky lg:top-24 lg:py-24">
             <DayArc progress={0} className="w-44" />
-            <h2 className="mt-5 font-display text-2xl font-bold tracking-tight">Your day rises here</h2>
+            <h2 className="mt-5 font-display text-2xl font-semibold tracking-[-0.01em]">Your day appears here</h2>
             <p className="mt-2 max-w-sm text-sm leading-relaxed text-muted">
-              Tell me how you feel, or tap an example. Real places, that day&apos;s forecast and your budget, in about
-              ten seconds.
+              Pick a city and how long you have, or tap an example. Real places, that day&apos;s forecast and your
+              budget, in about ten seconds.
             </p>
           </section>
         )}
@@ -177,20 +177,19 @@ export function Planner() {
           </>
         )}
         {outcome?.type === "error" && (
-          <div
-            role="alert"
-            className="glass animate-rise flex items-start gap-3 !bg-alert/10 p-5 text-sm text-alert"
-          >
-            <span aria-hidden className="mt-0.5 font-bold">
-              !
-            </span>
-            <div className="space-y-3">
-              <p className="leading-relaxed font-medium">{outcome.message}</p>
+          <div role="alert" className="glass animate-rise flex items-start gap-3.5 p-5 sm:p-6">
+            <svg aria-hidden viewBox="0 0 20 20" className="mt-1 size-5 shrink-0 text-accent-text" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+              <circle cx="10" cy="10" r="7.5" />
+              <path d="M10 6v4.5M10 13.6v.1" />
+            </svg>
+            <div className="min-w-0 space-y-1.5">
+              <p className="font-display text-lg font-semibold text-ink">That plan didn&apos;t come through</p>
+              <p className="text-[0.95rem] leading-relaxed text-ink-2">{outcome.message}</p>
               {request && !running && (
                 <button
                   type="button"
                   onClick={() => plan(...retryArgs(request))}
-                  className="rounded-full border border-alert/40 px-4 py-1.5 font-semibold transition hover:bg-alert/10"
+                  className="btn btn-secondary btn-sm mt-2"
                 >
                   Try again
                 </button>
