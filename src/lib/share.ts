@@ -1,3 +1,4 @@
+import "./zod-setup";
 import { compressToEncodedURIComponent } from "lz-string";
 import { cache } from "react";
 import { z } from "zod";

@@ -1,3 +1,4 @@
+import "./zod-setup";
 import { createHmac } from "node:crypto";
 import { z } from "zod";
 import type { RateStore } from "./plan-quota";

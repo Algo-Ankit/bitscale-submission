@@ -1,3 +1,4 @@
+import "../zod-setup";
 import { z } from "zod";
 import { describeLocation, findArea } from "../data/area";
 import { type City, findCities } from "../data/cities";
