@@ -2,7 +2,7 @@ import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from
 import { describe, expect, it } from "vitest";
 import type { AgentEvent } from "./agent/events";
 import type { Place } from "./domain";
-import { decodeShare, encodeShare, MAX_SHARE_LENGTH, shareMessage, sharedResult, whatsappLink } from "./share";
+import { dayLabel, decodeShare, encodeShare, MAX_SHARE_LENGTH, shareMessage, sharedResult, whatsappLink } from "./share";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 
@@ -102,9 +102,15 @@ describe("share links", () => {
     expect(decodeShare(old)?.plan.headline).toBe(result.plan.headline);
   });
 
-  it("refuses a link whose day is not a calendar date", () => {
-    const bad = compressToEncodedURIComponent(JSON.stringify({ ...JSON.parse(decompressFromEncodedURIComponent(encodeShare({ result, budget: 500, people: 1 })!)!), date: "<script>" }));
-    expect(decodeShare(bad)).toBeUndefined();
+  it("opens a link whose day is not a calendar date, without the day", () => {
+    const bad = compressToEncodedURIComponent(JSON.stringify({ ...JSON.parse(decompressFromEncodedURIComponent(encodeShare({ result, budget: 500, people: 1 })!)!), date: "2026-02-30" }));
+    expect(decodeShare(bad)?.plan.headline).toBe(result.plan.headline);
+    expect(decodeShare(bad)?.date).toBeUndefined();
+  });
+
+  it("never throws on an impossible date from an untrusted link", () => {
+    expect(() => dayLabel("2026-99-99")).not.toThrow();
+    expect(dayLabel("2026-99-99")).toBeUndefined();
   });
 
   it("never puts the sender's start point in the link", () => {

@@ -137,7 +137,7 @@ const rankNeighborhoods = defineTool(
       .describe("Planned start time HH:MM for traffic estimation on the planned day, e.g. '10:00'"),
   }),
   async ({ depart_at }, ctx) => {
-    const departAt = depart_at ?? startTimeFor(ctx) ?? "11:00";
+    const departAt = depart_at ?? startTimeFor(ctx) ?? ctx.day.earliestStart ?? "11:00";
     const clusters = clusterPlaces({
       day: ctx.day.weekday,
       places: ctx.places.values(),

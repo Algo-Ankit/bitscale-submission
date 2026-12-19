@@ -97,7 +97,10 @@ export function describeRequest(ctx: AgentContext): string {
   const startTime = startTimeFor(ctx);
   return [
     `Plan my ${day.name}, ${day.date}.`,
-    day.earliestStart && `This plan is for today: start the first stop at ${day.earliestStart} or later.`,
+    day.earliestStart &&
+      (start
+        ? `This plan is for today. The user can leave at ${day.earliestStart} at the earliest. Start the first stop once they can get there (submit_plan tells you the exact travel minutes).`
+        : `This plan is for today: start the first stop at ${day.earliestStart} or later.`),
     `Preferences: ${JSON.stringify(request.preferences)}`,
     start &&
       `Start point: ${start.label} (lat ${start.lat}, lon ${start.lon}). The user leaves from here: centre every search_places call on these coordinates, not the city centre, and keep the first stop close.`,

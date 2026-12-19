@@ -3,6 +3,8 @@ import {
   DEFAULT_TIMEZONE,
   dayChoices,
   defaultPlanDate,
+  pickPlanDate,
+  plannedWeekday,
   addDays,
   isTimeZone,
   isWeekend,
@@ -114,5 +116,21 @@ describe("BUG-04: the day is worked out where the user is", () => {
     const result = resolvePlanDay({}, 120, sundayEarlyIst);
     expect(result).toMatchObject({ ok: true, day: { date: "2026-12-20", weekday: "Su", today: true } });
     expect(resolvePlanDay({ date: "2026-12-19" }, 120, sundayEarlyIst)).toEqual({ ok: false, message: "Pick today or a later day." });
+  });
+});
+
+describe("the day a plan shows and sends", () => {
+  it("reads the weekday of a plan, and treats old links with no day as Saturday", () => {
+    expect(plannedWeekday("2026-12-21")).toBe("Mo");
+    expect(plannedWeekday(undefined)).toBe("Sa");
+    expect(plannedWeekday("2026-99-99")).toBe("Sa");
+  });
+
+  it("sends the chip the person sees, never a day outside the week shown", () => {
+    const morning = new Date("2026-12-19T06:00:00Z");
+    expect(pickPlanDate("2026-12-21", "Asia/Kolkata", morning)).toBe("2026-12-21");
+    expect(pickPlanDate("2026-12-29", "Asia/Kolkata", morning)).toBe("2026-12-19");
+    expect(pickPlanDate("2026-12-18", "Asia/Kolkata", morning)).toBe("2026-12-19");
+    expect(pickPlanDate(undefined, "Asia/Kolkata", new Date("2026-12-19T13:00:00Z"))).toBe("2026-12-20");
   });
 });

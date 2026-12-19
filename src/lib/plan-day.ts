@@ -112,6 +112,14 @@ export function dayChoicesFrom(today: string): DayChoice[] {
   });
 }
 
+/** Links shared before any day could be picked were all Saturday plans. */
+export const plannedWeekday = (date?: string): Weekday => (date && isCalendarDate(date) ? weekdayOf(date) : "Sa");
+
+export function pickPlanDate(date: string | undefined, zone: string, now: Date): string {
+  const shown = dayChoices(now, zone).some((choice) => choice.date === date);
+  return date && shown ? date : defaultPlanDate(now, zone);
+}
+
 export function defaultPlanDate(now: Date, zone: string): string {
   const today = todayIn(zone, now);
   return nowMinutesIn(zone, now) >= EVENING_HOUR * 60 ? addDays(today, 1) : today;

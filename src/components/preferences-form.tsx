@@ -2,7 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { MAX_PEOPLE, parsePeople, type Preferences } from "@/lib/domain";
-import { DEFAULT_TIMEZONE, dayChoicesFrom, defaultPlanDate, isTimeZone, todayIn } from "@/lib/plan-day";
+import { DEFAULT_TIMEZONE, dayChoicesFrom, defaultPlanDate, isTimeZone, pickPlanDate, todayIn } from "@/lib/plan-day";
 import { moodOf, skyScene } from "@/lib/sky";
 import { clockMinutes } from "@/lib/time";
 import { JsonImport } from "./json-import";
@@ -85,8 +85,7 @@ function browserZone(): string {
 /** Fills in the day and time zone where the person is, so the server never has to guess. */
 export function withPlanDay(preferences: Preferences, now = new Date()): Preferences {
   const timezone = browserZone();
-  const stale = !preferences.date || preferences.date < todayIn(timezone, now);
-  return { ...preferences, date: stale ? defaultPlanDate(now, timezone) : preferences.date, timezone };
+  return { ...preferences, date: pickPlanDate(preferences.date, timezone, now), timezone };
 }
 
 const noSubscribe = () => () => undefined;

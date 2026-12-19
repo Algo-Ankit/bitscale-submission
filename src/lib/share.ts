@@ -86,7 +86,7 @@ const sharedPlanSchema = z.object({
     .record(z.string(), placeSchema)
     .refine((places) => Object.keys(places).length <= 12)
     .default({}),
-  date: z.string().refine(isCalendarDate).optional(),
+  date: z.string().refine(isCalendarDate).optional().catch(undefined),
   weather: weatherSchema.optional(),
   country_code: z.string().max(3).optional(),
 });
@@ -155,7 +155,7 @@ export function sharedResult(shared: SharedPlan): PlanEvent {
 
 /** "Sat 13 Dec" from a forecast date, or undefined when there is none. */
 export function dayLabel(date?: string): string | undefined {
-  if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
+  if (!date || !isCalendarDate(date)) return undefined;
   return new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
     new Date(`${date}T12:00:00Z`),
   ).replace(",", "");

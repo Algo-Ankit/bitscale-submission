@@ -16,10 +16,7 @@ import { hoursDuring, type StopForecast, stopForecast } from "@/lib/weather-advi
 import { RiseWords } from "./rise-words";
 import { type MapStop, RouteMap } from "./route-map";
 import type { Weekday } from "@/lib/intelligence/opening-hours";
-import { isCalendarDate, weekdayOf } from "@/lib/plan-day";
-
-/** Links shared before any day could be picked were all Saturday plans. */
-const plannedWeekday = (date?: string): Weekday => (date && isCalendarDate(date) ? weekdayOf(date) : "Sa");
+import { plannedWeekday } from "@/lib/plan-day";
 
 type PlanStop = Plan["stops"][number];
 
@@ -222,6 +219,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                 city={city}
                 forecast={weather && stopForecast(weather, stop.start, stop.end)}
                 light={lightAt(stop.start, weather)}
+                day={day}
                 people={people}
                 cash={cash}
                 onFeedback={onFeedback}
@@ -529,6 +527,7 @@ interface StopProps {
   city?: string;
   forecast?: StopForecast;
   light: string;
+  day: Weekday;
   people: number;
   cash(amount: number): string;
   onFeedback?(feedback: StopFeedback): void;
@@ -541,7 +540,7 @@ const FORECAST_STYLE: Record<StopForecast["tone"], string> = {
   sunset: "bg-sun/15 text-sun-deep border-sun/40",
 };
 
-function Stop({ index, stop, place, city, forecast, light, people, cash, onFeedback }: StopProps) {
+function Stop({ index, stop, place, city, forecast, light, day, people, cash, onFeedback }: StopProps) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const breakdown = stop.cost_breakdown ?? [];
@@ -552,7 +551,7 @@ function Stop({ index, stop, place, city, forecast, light, people, cash, onFeedb
   const showAddress = Boolean(address && address.toLowerCase() !== place?.name.trim().toLowerCase());
   const arrives = index * STOP_STAGGER_MS;
   const minutes = clockMinutes(stop.end) - clockMinutes(stop.start);
-  const hours = openStatus(place?.details.opening_hours, "Sa", clockMinutes(stop.start), clockMinutes(stop.end));
+  const hours = openStatus(place?.details.opening_hours, day, clockMinutes(stop.start), clockMinutes(stop.end));
   const allIn = breakdown.some((entry) => ALL_IN_ITEM.test(entry.item));
 
   return (

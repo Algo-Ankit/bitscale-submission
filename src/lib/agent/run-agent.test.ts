@@ -357,6 +357,30 @@ describe("runAgent", () => {
     expect(seenUrls[0]).toContain("nominatim.openstreetmap.org");
   });
 
+  it("estimates traffic from the earliest start when planning the rest of today", async () => {
+    const tonight = { ...request, preferences: { ...request.preferences, date: undefined } };
+    const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "rank_neighborhoods", args: {} }], []);
+
+    await collect(runAgent(tonight, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09T13:30:00Z") }));
+
+    expect(JSON.stringify(inputs[3])).toContain('"depart_at":"19:10"');
+  });
+
+  it("tells the planner when the user can leave today if they start from their own spot", () => {
+    const text = describeRequest({
+      request,
+      availableMinutes: 90,
+      day: { date: "2026-12-09", weekday: "We", name: "Wednesday", timezone: "Asia/Kolkata", today: true, earliestStart: "19:10" },
+      start: { label: "Home", lat: 12.97, lon: 77.59 },
+      places: new Map(),
+      rejections: 0,
+      fetchFn: noNetwork,
+    });
+
+    expect(text).toContain("The user can leave at 19:10 at the earliest. Start the first stop once they can get there");
+    expect(text).not.toContain("start the first stop at 19:10 or later");
+  });
+
   it("clusters discovered venues and checks traffic for the day via rank_neighborhoods", async () => {
     const { client, inputs } = scriptedLlm(
       ...researchCalls,
