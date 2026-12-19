@@ -216,6 +216,7 @@ describe("validatePlan", () => {
     expect(review.issues.map((item) => item.user_message)).toContain('"Dessert" starts after midnight, and plans have to finish by midnight.');
     expect(review.issues.some((item) => item.message.includes("starts before"))).toBe(false);
     expect(review.issues.some((item) => /-\d+ min/.test(item.message))).toBe(false);
+    expect(review.total_minutes).toBe(240);
   });
 
   it("rejects places that did not come from search results", () => {

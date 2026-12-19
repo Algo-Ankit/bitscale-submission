@@ -143,7 +143,7 @@ export function resolvePlanDay(
     return { ok: false, message: "You can plan up to 2 weeks ahead, while the forecast still holds." };
   }
   if (start_time && clockMinutes(start_time) + availableMinutes > clockMinutes(LAST_STOP_END)) {
-    return { ok: false, message: "Plans have to finish by midnight. Start earlier or plan for fewer hours." };
+    return { ok: false, message: "Plans have to end by 11:55 PM. Start earlier or plan for fewer hours." };
   }
   const weekday = weekdayOf(planned);
   const day: PlanDay = { date: planned, weekday, name: DAY_NAMES[weekday], timezone: zone, today: planned === today };

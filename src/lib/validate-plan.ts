@@ -48,6 +48,7 @@ const CLOCK_STEP_MINUTES = 5;
 const START_WINDOW_MINUTES = 30;
 const LAST_CLOCK_SLOT = 23 * 60 + 55;
 const HALF_DAY_MINUTES = 12 * 60;
+const DAY_MINUTES = 24 * 60;
 const DEFAULT_MAX_HOP_KM = 3.5;
 const WALKABLE_MAX_HOP_KM = 2.5;
 const LOW_ENERGY_MOOD = /\b(tired|slow|relaxed|low energy|chill|exhausted)\b/i;
@@ -73,14 +74,20 @@ export function validatePlan(plan: Plan, rules: Rules): PlanReview {
   const { stops } = plan;
   const total_cost = stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
   const firstLeg = firstLegMinutes(stops[0], rules);
-  const total_minutes = clockMinutes(stops[stops.length - 1].end) - clockMinutes(stops[0].start) + firstLeg;
+  const span = clockMinutes(stops[stops.length - 1].end) - clockMinutes(stops[0].start);
+  const crossesMidnight = stops.some(
+    (stop, i) =>
+      clockMinutes(stop.start) - clockMinutes(stop.end) > HALF_DAY_MINUTES ||
+      (i > 0 && clockMinutes(stops[i - 1].end) - clockMinutes(stop.start) > HALF_DAY_MINUTES),
+  );
+  const total_minutes = (crossesMidnight && span < 0 ? span + DAY_MINUTES : span) + firstLeg;
   return {
     total_cost,
     total_minutes,
     issues: [
       ...budgetIssues(total_cost, rules.budget),
       ...costBreakdownIssues(stops),
-      ...durationIssues(stops, total_minutes, rules.availableMinutes, firstLeg),
+      ...(crossesMidnight ? [] : durationIssues(stops, total_minutes, rules.availableMinutes, firstLeg)),
       ...startIssues(stops[0], rules.startTime, firstLeg),
       ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
@@ -150,7 +157,6 @@ function firstLegMinutes(first: Plan["stops"][number], rules: Rules): number {
 }
 
 function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): CheckIssue[] {
-  if (minutes < 0 || stops.some((stop) => clockMinutes(stop.start) - clockMinutes(stop.end) > HALF_DAY_MINUTES)) return [];
   const lastEnd = stops[stops.length - 1].end;
   const startMin = clockMinutes(stops[0].start) - firstLeg;
   const from = formatClock(startMin);

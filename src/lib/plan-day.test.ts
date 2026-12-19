@@ -98,8 +98,12 @@ describe("BUG-03: a plan can't run past midnight", () => {
   it("refuses a start time plus hours that ends after 23:55, with a plain message", () => {
     expect(resolvePlanDay({ date: "2026-12-22", start_time: "21:00" }, 240, now)).toEqual({
       ok: false,
-      message: "Plans have to finish by midnight. Start earlier or plan for fewer hours.",
+      message: "Plans have to end by 11:55 PM. Start earlier or plan for fewer hours.",
     });
+  });
+
+  it("refuses 20:00 plus 4 hours, which ends at midnight itself", () => {
+    expect(resolvePlanDay({ date: "2026-12-22", start_time: "20:00" }, 240, now).ok).toBe(false);
   });
 
   it("accepts an evening plan that ends by 23:55", () => {

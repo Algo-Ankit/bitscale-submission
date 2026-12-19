@@ -1,27 +1,21 @@
 const UNIT_MINUTES: Record<string, number> = { h: 60, m: 1 };
-const HOURS_AND_MINUTES = /\b(\d{1,2}):([0-5]\d)\b/;
+const WHOLE_CLOCK = /^(\d{1,2}):([0-5]\d)$/;
 const CLOCKS = /\b\d{1,2}:\d{2}\b/g;
-const AMOUNT = /(\d+(?:\.\d+)?)\s*(h|m)?/g;
+const AMOUNT = /(\d+(?:\.\d+)?)\s*(?:(h)(?:ours?|rs?|r)?|(m)(?:in(?:ute)?s?)?)(?![a-z])/g;
+const TRAILING_MINUTES = /\d(?:\.\d+)?\s*h[a-z]*\.?\s*,?\s*(?:and\s*)?(\d{1,2})\s*$/;
 
-/** Minutes in "4 hours", "1h30", "1 hour 30", "90 min" or "1:30"; a bare number after hours counts as minutes. */
+/** Minutes in "4 hours", "1h30", "1 hour 30", "90 min" or "1:30", rounded to whole minutes. */
 export function parseDuration(text: string): number | null {
-  const lower = text.toLowerCase();
-  let total = 0;
-  let found = false;
-  let afterHours = false;
-  for (const [, amount, unit] of lower.replace(CLOCKS, " ").matchAll(AMOUNT)) {
-    if (unit) {
-      total += Number(amount) * UNIT_MINUTES[unit];
-      found = true;
-      afterHours = unit === "h";
-    } else if (afterHours) {
-      total += Number(amount);
-      afterHours = false;
-    }
-  }
-  if (found) return total;
-  const clock = HOURS_AND_MINUTES.exec(lower);
-  return clock ? Number(clock[1]) * 60 + Number(clock[2]) : null;
+  const lower = text.toLowerCase().trim();
+  const clock = WHOLE_CLOCK.exec(lower);
+  if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
+  const words = lower.replace(CLOCKS, " ");
+  const parts = [...words.matchAll(AMOUNT)];
+  if (parts.length === 0) return null;
+  let total = parts.reduce((sum, [, amount, hours, minutes]) => sum + Number(amount) * UNIT_MINUTES[hours ?? minutes], 0);
+  const tail = TRAILING_MINUTES.exec(words);
+  if (tail && Number(tail[1]) < 60) total += Number(tail[1]);
+  return Math.round(total);
 }
 
 export function clockMinutes(hhmm: string): number {

@@ -16,6 +16,13 @@ describe("parseDuration", () => {
     ["2 to 3 hours", 180],
     ["4 hours in the morning", 240],
     ["4 hours from 10:00", 240],
+    ["4 hours from 10am", 240],
+    ["3 hours from 2pm", 180],
+    ["5 hours, start at 4", 300],
+    ["2 hours with 3 mates", 120],
+    ["2 hrs 15", 135],
+    ["1 hour and 30", 90],
+    ["30.5 m", 31],
   ])("reads %s as %i minutes", (text, minutes) => {
     expect(parseDuration(text)).toBe(minutes);
   });
@@ -23,6 +30,8 @@ describe("parseDuration", () => {
   it("returns null when no duration is present", () => {
     expect(parseDuration("all day-ish")).toBeNull();
     expect(parseDuration("30")).toBeNull();
+    expect(parseDuration("from 10:00 to 14:00")).toBeNull();
+    expect(parseDuration("start 12:00")).toBeNull();
   });
 });
 
