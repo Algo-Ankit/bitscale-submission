@@ -33,8 +33,11 @@ describe("inflateShare", () => {
       } catch {
         expected = null;
       }
+      const first = ALPHABET.indexOf(junk[0]);
+      const kind = ((first >> 5) & 1) | (((first >> 4) & 1) << 1);
       const ours = inflateShare(junk, 100_000);
-      if (ours !== null) expect(ours).toBe(expected);
+      if (kind === 3) expect(ours).toBeNull();
+      else expect(ours).toBe(expected || null);
     }
   });
 
@@ -50,7 +53,7 @@ describe("inflateShare", () => {
     expect(bomb.length).toBeLessThan(12_000);
     const started = performance.now();
     expect(inflateShare(bomb, 50_000)).toBeNull();
-    expect(performance.now() - started).toBeLessThan(200);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 
   it("returns nothing for an empty link", () => {

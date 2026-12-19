@@ -502,8 +502,9 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 
 - **Rate limit:** `/p/og` draws at most 30 images a minute for one visitor and 300 a minute for the
   whole site (`OG_LIMIT_PER_MINUTE`, `OG_SITE_LIMIT_PER_MINUTE`). Over the limit it answers 429 with
-  Retry-After and no caching. It uses the planner's rate store, and lets images through if the
-  store is down, so link previews keep working.
+  Retry-After and no caching. The counts live in each server's memory, not in Upstash, so a flood of
+  image requests can't use up the planner's shared counter. The site cap is per server, which is
+  enough to protect the bill on Hobby; a burst from a few addresses can pause previews for a minute.
 - **Share link size:** links are unpacked by our own lz-string reader (`src/lib/lz-bounded.ts`), which
   stops as soon as the text passes 50,000 characters, so a short crafted link can't expand into
   megabytes. It also refuses characters a share link never contains.

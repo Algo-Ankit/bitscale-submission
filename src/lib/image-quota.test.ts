@@ -42,7 +42,7 @@ describe("checkImageQuota", () => {
 
 describe("imageLimitsFromEnv", () => {
   it("defaults to generous limits for chat apps that fetch many previews", () => {
-    expect(imageLimitsFromEnv({})).toEqual({ perMinute: 30, sitePerMinute: 300 });
+    expect(imageLimitsFromEnv({})).toEqual({ perMinute: 120, sitePerMinute: 300 });
   });
 
   it("takes whole-number overrides and ignores anything else", () => {

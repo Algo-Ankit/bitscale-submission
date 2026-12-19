@@ -8,7 +8,7 @@ export interface ImageLimits {
 
 export type ImageQuotaResult = { ok: true } | { ok: false; retryAfterSeconds: number };
 
-const DEFAULT_LIMITS: ImageLimits = { perMinute: 30, sitePerMinute: 300 };
+const DEFAULT_LIMITS: ImageLimits = { perMinute: 120, sitePerMinute: 300 };
 const MINUTE_MS = 60_000;
 
 export function imageLimitsFromEnv(env: Record<string, string | undefined>): ImageLimits {

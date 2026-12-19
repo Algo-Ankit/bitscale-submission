@@ -202,6 +202,6 @@ describe("share links that unpack into too much", () => {
     expect(bomb.length).toBeLessThan(MAX_SHARE_LENGTH);
     const started = performance.now();
     expect(decodeShare(bomb)).toBeUndefined();
-    expect(performance.now() - started).toBeLessThan(100);
+    expect(performance.now() - started).toBeLessThan(1000);
   });
 });

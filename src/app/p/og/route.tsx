@@ -5,12 +5,12 @@ import { checkImageQuota, imageLimitsFromEnv } from "@/lib/image-quota";
 import { money } from "@/lib/money";
 import { ShareCard, ogFonts } from "@/lib/og/card";
 import { OG_SIZE } from "@/lib/og/size";
+import { memoryStore, rateKeySecret } from "@/lib/plan-quota";
 import { dayLabel, decodeShare } from "@/lib/share";
-import { rateKeySecret, rateStoreFromEnv } from "@/lib/plan-quota";
 import { clockMinutes } from "@/lib/time";
 
 const MAX_STOPS = 4;
-const store = rateStoreFromEnv(process.env);
+const store = memoryStore();
 const limits = imageLimitsFromEnv(process.env);
 
 /** "10:00" as "10 AM", "13:30" as "1:30 PM": how people read times in a chat preview. */

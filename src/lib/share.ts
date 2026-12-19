@@ -1,9 +1,9 @@
 import { compressToEncodedURIComponent } from "lz-string";
 import { cache } from "react";
-import { inflateShare } from "./lz-bounded";
 import { z } from "zod";
 import type { AgentEvent } from "./agent/events";
 import { MAX_PEOPLE, MAX_SHOWN_ISSUES, planSchema } from "./domain";
+import { inflateShare } from "./lz-bounded";
 import { money } from "./money";
 import { isCalendarDate } from "./plan-day";
 
