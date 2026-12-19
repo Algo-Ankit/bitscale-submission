@@ -458,7 +458,19 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 - **Share links v2:** links carry `passed` and plain lines only. Old v1 links still open with
   their AI notes dropped. The encoder runs the decoder's schema so it never makes a dead link.
 
-## 039 — Faster plans: lookups before the AI starts, and a lookup memory (PERF-01)
+## 039 — 50 second time budget for each planner run
+
+- **Why:** Vercel stops the plan function at 60 s. A long run used to be cut off mid-stream and the
+  page blamed the user's network.
+- **Budget:** each run gets 50 s (`DEFAULT_TIME_BUDGET_MS`). At the deadline the agent cancels the
+  Gemini call and any data lookups in flight, starts nothing new, and sends one calm error asking
+  the user to try again or ask for something simpler.
+- **Client:** a stream that ends or breaks without a plan, question or error says the planner
+  stopped. Only a failure before anything arrived blames the connection. Errors show a Try again
+  button that reruns the same request through the usual quota check.
+- **Cost:** cancelling stops retries and new calls, but Gemini still bills a call it already started.
+
+## 040 — Faster plans: lookups before the AI starts, and a lookup memory (PERF-01)
 - **Where the time went:** a simulated Bangalore plan from an area (`npm run latency`, fake services with typical delays) took about 16 s: 11 s in five AI turns, the rest waiting on OpenStreetMap and the forecast, with Nominatim kept to one request a second.
 - **City and weather first:** before the first AI turn the server finds the city (and the start point) at the same time, and reads the day's forecast when the place is clear: the start point, or the only city that matched. Both go into the AI's first message under "Already looked up", so it skips one turn. With several matching cities (Springfield) the forecast is left to the AI, so it never reads the weather for the wrong city. A failed lookup is shown and left to the AI as before.
 - **Lookup memory:** city, area, place-search and forecast answers are kept in server memory per instance (cities and areas a day, places 6 hours, forecasts 30 minutes, at most 500 entries, oldest dropped first). A refine or a repeat plan then waits on no lookups. Only public map and weather answers are kept, never a failure, an empty answer, an answer where one map service failed or sent a broken reply (a Photon-only fallback), or anything read at the device location (its street name and its forecast). Every reader gets its own copy. Search points are rounded (about 10 m for places, 1 km for forecasts) so nearby requests share answers.
