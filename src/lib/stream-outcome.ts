@@ -8,6 +8,7 @@ export function unfinishedRunError(events: readonly AgentEvent[]): AgentEvent | 
   return last && FINAL_TYPES.has(last.type) ? undefined : { type: "error", message: PLANNER_STOPPED_MESSAGE };
 }
 
-export function streamFailureError(received: readonly AgentEvent[]): AgentEvent {
+export function streamFailureError(received: readonly AgentEvent[]): AgentEvent | undefined {
+  if (!unfinishedRunError(received)) return undefined;
   return { type: "error", message: received.length > 0 ? PLANNER_STOPPED_MESSAGE : NETWORK_LOST_MESSAGE };
 }

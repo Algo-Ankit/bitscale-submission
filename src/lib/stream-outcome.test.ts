@@ -34,6 +34,10 @@ describe("streamFailureError", () => {
     expect(streamFailureError([thought])).toEqual({ type: "error", message: PLANNER_STOPPED_MESSAGE });
   });
 
+  it("keeps a finished result when the connection breaks after it arrived", () => {
+    expect(streamFailureError([thought, { type: "clarify", questions: ["Any interests?"] }])).toBeUndefined();
+  });
+
   it("blames the connection only when nothing arrived at all", () => {
     expect(streamFailureError([])).toEqual({ type: "error", message: NETWORK_LOST_MESSAGE });
   });

@@ -113,7 +113,8 @@ export function Planner() {
       const unfinished = unfinishedRunError(received);
       if (unfinished) setEvents((previous) => [...previous, unfinished]);
     } catch {
-      setEvents((previous) => [...previous, streamFailureError(received)]);
+      const failed = streamFailureError(received);
+      if (failed) setEvents((previous) => [...previous, failed]);
     } finally {
       setRunning(false);
       setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
