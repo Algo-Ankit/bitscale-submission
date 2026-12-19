@@ -484,10 +484,6 @@ textarea.field {
   outline-offset: 3px;
 }
 
-.sky-band {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sky, var(--color-paper-2)) 70%, transparent) 0%, transparent 100%);
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -499,12 +495,6 @@ textarea.field {
   from {
     opacity: 0;
     transform: scale(1.14);
-  }
-}
-
-@keyframes draw-down {
-  from {
-    transform: scaleY(0);
   }
 }
 
@@ -644,7 +634,7 @@ textarea.field {
 
 .stop-button {
   display: block;
-  width: 100%;
+  width: calc(100% + 1.2rem);
   margin: 0.25rem -0.6rem 0;
   padding: 0.5rem 0.6rem 0.55rem;
   border-radius: 12px;
@@ -885,12 +875,6 @@ fieldset:disabled .field-cell {
 
 .animate-stamp {
   animation: stamp 180ms var(--ease-out) both;
-  animation-delay: var(--delay, 0ms);
-}
-
-.animate-draw-down {
-  transform-origin: top;
-  animation: draw-down var(--dur-slow) var(--ease-out) both;
   animation-delay: var(--delay, 0ms);
 }
 

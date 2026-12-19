@@ -43,9 +43,6 @@ interface Props {
 
 const SEGMENT_COLORS = ["bg-accent", "bg-gold", "bg-ink/60", "bg-ink/35"];
 
-/** The ink route starts drawing after the card settles and takes this long end to end (see route-map.css). */
-const ROUTE_START_MS = 400;
-const ROUTE_DRAW_MS = 1800;
 
 const delayStyle = (ms: number) => ({ "--delay": `${ms}ms` }) as CSSProperties;
 
@@ -124,7 +121,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
             <CountUp to={check.total_cost} format={cash} />
           </strong>
           {budget > 0 && <> of {cash(budget)}</>}
-          {people > 1 && " per person"}
+          {people > 1 && <> per person, {cash(check.total_cost * people)} for all {people}</>}
         </p>
         {budget > 0 && (
           <div
@@ -137,7 +134,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
             }
           >
             <div
-              className={`animate-fill-x h-full rounded-full ${overBudget ? "bg-alert" : "bg-accent"}`}
+              className={`animate-fill-x h-full rounded-full ${overBudget ? "bg-alert" : "bg-ink/70"}`}
               style={{ width: `${spentShare}%` }}
             />
           </div>
@@ -185,7 +182,6 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                 <StartHop
                   label={start.label}
                   first={stop}
-                  count={plan.stops.length}
                   leg={startLeg}
                   weather={weather}
                   day={day}
@@ -195,7 +191,6 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
               {i > 0 && (
                 <Hop
                   index={i}
-                  count={plan.stops.length}
                   previous={plan.stops[i - 1]}
                   next={stop}
                   leg={legBetween(plan.stops[i - 1], stop)}
@@ -231,7 +226,10 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                     aria-hidden
                     className={`mt-[7px] size-1.5 shrink-0 rounded-full ${issue.severity === "error" ? "bg-alert" : "bg-gold"}`}
                   />
-                  {issue.message}
+                  <span>
+                    {issue.severity === "error" && <strong className="font-semibold text-alert">Check this: </strong>}
+                    {issue.message}
+                  </span>
                 </li>
               ))}
             </ul>
@@ -509,9 +507,9 @@ const FORECAST_STYLE: Record<StopForecast["tone"], string> = {
   sunset: "bg-gold/15 text-sun-deep border-gold/40",
 };
 
-/** Rows land in step with the ink route reaching their pin on the map. */
-function arrivalMs(index: number, count: number): number {
-  return ROUTE_START_MS + (count > 1 ? (index / (count - 1)) * ROUTE_DRAW_MS : 0);
+/** Rows lift in with a short stagger, so the plan reads at once; the map's pins keep the long ink timing. */
+function arrivalMs(index: number): number {
+  return 120 + Math.min(index * 80, 320);
 }
 
 function Stop({ index, count, stop, place, city, forecast, day, people, countryCode, cash, onFeedback }: StopProps) {
@@ -535,7 +533,7 @@ function Stop({ index, count, stop, place, city, forecast, day, people, countryC
       data-open={open || undefined}
       data-first={index === 0 || undefined}
       data-last={index === count - 1 || undefined}
-      style={delayStyle(arrivalMs(index, count))}
+      style={delayStyle(arrivalMs(index))}
     >
       <div className="stop-rail">
         <span className="stop-pin">{index + 1}</span>
@@ -562,7 +560,7 @@ function Stop({ index, count, stop, place, city, forecast, day, people, countryC
               {hours === "closed" ? "Listed as closed at this time." : "Open for only part of this stop."}
             </span>
           )}
-          <span className={`mt-1.5 block text-[0.93rem] leading-relaxed text-ink-2 ${open ? "" : "line-clamp-2"}`}>
+          <span className={`mt-1.5 text-[0.93rem] leading-relaxed text-ink-2 ${open ? "block" : "line-clamp-2"}`}>
             {stop.why}
           </span>
           <span className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-text">
@@ -798,9 +796,9 @@ function suggestedOption(options: TravelOption[], km: number, gap?: number): Tra
 }
 
 /** The gap between two stops: one suggested way to get there, the rest one tap away (UX-04). */
-function TravelRow({ index, count, children }: { index: number; count: number; children: ReactNode }) {
+function TravelRow({ index, children }: { index: number; children: ReactNode }) {
   return (
-    <div className="hop-row" style={delayStyle(arrivalMs(index, count) - 120)}>
+    <div className="hop-row" style={delayStyle(arrivalMs(index) - 40)}>
       <div className="hop-rail" aria-hidden />
       <div className="min-w-0 py-2 text-[13px] text-muted">{children}</div>
     </div>
@@ -844,10 +842,10 @@ function TravelModes({
   return (
     <details className="hop-details">
       <summary className="inline-flex cursor-pointer list-none flex-wrap items-center gap-x-1.5 tabular-nums">
-        {lead && <span className="text-ink-2">{lead} ·</span>}
-        <span className="font-semibold text-ink">{modeWords(suggested)}</span>
+        {lead && <span className="text-ink-2">{lead} ·{" "}</span>}
+        <span className="font-semibold text-ink">{modeWords(suggested)}</span>{" "}
         <span>· {leg.km} km</span>
-        {suffix && <span className="text-ink-2">· {suffix(suggested)}</span>}
+        {suffix && <span className="text-ink-2"> · {suffix(suggested)}</span>}
         <span aria-hidden className="hop-chevron ml-0.5 text-accent-text">
           ⌄
         </span>
@@ -862,7 +860,6 @@ function TravelModes({
 
 function Hop({
   index,
-  count,
   previous,
   next,
   leg,
@@ -871,7 +868,6 @@ function Hop({
   countryCode,
 }: {
   index: number;
-  count: number;
   previous: PlanStop;
   next: PlanStop;
   leg?: Leg;
@@ -880,7 +876,7 @@ function Hop({
   countryCode?: string;
 }) {
   return (
-    <TravelRow index={index} count={count}>
+    <TravelRow index={index}>
       {leg && leg.km > 0 ? (
         <TravelModes
           leg={leg}
@@ -900,7 +896,6 @@ function Hop({
 function StartHop({
   label,
   first,
-  count,
   leg,
   weather,
   day,
@@ -908,7 +903,6 @@ function StartHop({
 }: {
   label: string;
   first: PlanStop;
-  count: number;
   leg: Leg;
   weather?: Weather;
   day: Weekday;
@@ -917,7 +911,7 @@ function StartHop({
   const leaveBy = (option: TravelOption) =>
     `leave by ${displayTime(formatClock(Math.floor((clockMinutes(first.start) - option.minutes) / 5) * 5), countryCode)}`;
   return (
-    <TravelRow index={0} count={count}>
+    <TravelRow index={0}>
       <TravelModes
         leg={leg}
         day={day}

@@ -506,7 +506,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       });
 
       if (route.path.length > 1) {
-        L.polyline(route.path, {
+        const casing = L.polyline(route.path, {
           className: "route-casing",
           color: "#fff8f0",
           weight: 9,
@@ -515,7 +515,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
           lineJoin: "round",
           interactive: false,
         }).addTo(map);
-        L.polyline(route.path, {
+        const line = L.polyline(route.path, {
           className: "route-line",
           color: "#b84d26",
           weight: 5,
@@ -524,6 +524,11 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
           lineJoin: "round",
           interactive: false,
         }).addTo(map);
+        // pathLength=1 lets the CSS draw each line over a fixed time whatever its real length.
+        // Leaflet creates the path elements only once the map has a view, so mark them on "add".
+        for (const path of [casing, line]) {
+          path.once("add", () => path.getElement()?.setAttribute("pathLength", "1"));
+        }
       }
 
       const pinIcon = (i: number, offset?: { dx: number; dy: number }, settled = false) =>
@@ -532,7 +537,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
           html: pinHtml(i + 1, stops.length, offset, settled),
           iconSize: PIN_SIZE,
           iconAnchor: [15, 15],
-          popupAnchor: [offset?.dx ?? 0, (offset?.dy ?? 0) - 16],
+          popupAnchor: [offset?.dx ?? 0, (offset?.dy ?? 0) - 4],
         });
       const markers: import("leaflet").Marker[] = [];
 
@@ -578,7 +583,10 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
         if (!map || cancelled) return;
         const screen = markers.map((marker) => map!.latLngToContainerPoint(marker.getLatLng()));
         const offsets = spreadPins(screen, PIN_GAP_PX);
-        markers.forEach((marker, i) => marker.setIcon(pinIcon(i, offsets[i], settled)));
+        markers.forEach((marker, i) => {
+          marker.setIcon(pinIcon(i, offsets[i], settled));
+          if (marker.isPopupOpen()) marker.getPopup()?.update();
+        });
         settled = true;
       };
 
