@@ -42,3 +42,8 @@ export function paperTint(hour: number): string {
   }
   return PAPER_TINTS.evening;
 }
+
+/** The paper for the light theme: night hours keep the evening paper until the night theme takes over. */
+export function dayPaperTint(hour: number): string {
+  return isNightHour(hour) ? PAPER_TINTS.evening : paperTint(hour);
+}

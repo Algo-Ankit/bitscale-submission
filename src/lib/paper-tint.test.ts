@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isNightHour, PAPER_TINTS, paperTint } from "./paper-tint";
+import { dayPaperTint, isNightHour, PAPER_TINTS, paperTint } from "./paper-tint";
 
 describe("paperTint", () => {
   it("uses the morning, afternoon and evening paper at the middle of each part of the day", () => {
@@ -34,5 +34,13 @@ describe("isNightHour", () => {
     expect(isNightHour(4.9)).toBe(true);
     expect(isNightHour(5)).toBe(false);
     expect(isNightHour(Number.NaN)).toBe(false);
+  });
+});
+
+describe("dayPaperTint", () => {
+  it("never returns the night paper, so the light theme stays readable at night hours", () => {
+    expect(dayPaperTint(22)).toBe(PAPER_TINTS.evening);
+    expect(dayPaperTint(3)).toBe(PAPER_TINTS.evening);
+    expect(dayPaperTint(8)).toBe(PAPER_TINTS.morning);
   });
 });

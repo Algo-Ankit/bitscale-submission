@@ -160,7 +160,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
           {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
         </span>
         {field.note && (
-          <span className="truncate font-normal normal-case tracking-normal text-muted/70">{field.note}</span>
+          <span className="truncate font-normal normal-case tracking-normal text-muted">{field.note}</span>
         )}
       </span>
       <input
@@ -328,7 +328,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
     <div className="field-cell col-span-2">
       <label htmlFor="area" className="field-label flex items-baseline justify-between gap-2">
         <span className="whitespace-nowrap">Starting from</span>
-        <span className="truncate font-normal normal-case tracking-normal text-muted/70">Optional</span>
+        <span className="truncate font-normal normal-case tracking-normal text-muted">Optional</span>
       </label>
       <input
         id="area"

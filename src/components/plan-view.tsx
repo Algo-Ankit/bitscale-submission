@@ -737,7 +737,7 @@ function WrongInfo({ placeId }: { placeId: string }) {
       <button
         type="button"
         onClick={() => setState("open")}
-        className="btn-text btn-text-sm text-muted decoration-ink/25"
+        className="btn-text btn-text-sm text-muted decoration-ink/30"
       >
         Report wrong info
       </button>

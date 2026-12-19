@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Weather } from "@/lib/data/weather";
-import { isNightHour, PAPER_TINTS, paperTint } from "@/lib/paper-tint";
+import { dayPaperTint } from "@/lib/paper-tint";
 import type { Mood } from "@/lib/sky";
 import { clockMinutes } from "@/lib/time";
 
@@ -57,7 +57,7 @@ function useStopInView(enabled: boolean): number | undefined {
 export function Sky({ hour, followStops }: SkyProps) {
   const focus = useStopInView(followStops);
   const at = focus ?? hour;
-  const tint = isNightHour(at) ? PAPER_TINTS.evening : paperTint(at);
+  const tint = dayPaperTint(at);
 
   useEffect(() => {
     const root = document.documentElement;
