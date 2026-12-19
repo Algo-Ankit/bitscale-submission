@@ -68,14 +68,14 @@ const askUser = defineTool(
 
 const MAX_REJECTIONS = 3;
 
-const coordinates = { lat: z.number(), lon: z.number() };
+const coordinates = { lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) };
 
 const findCity = defineTool(
   "find_city",
   "Look up a city by name. Returns up to 3 candidates with coordinates, largest places first.",
   z.object({ city: z.string() }),
   async ({ city }, ctx) => {
-    const cities = await lookup(ctx, "city", [city], () => findCities(city, ctx.fetchFn));
+    const cities = await lookup(ctx, "city", [city], (fetchFn) => findCities(city, fetchFn));
     if (cities[0]?.country_code) ctx.countryCode = cities[0].country_code;
     const summary =
       cities.length === 0
@@ -93,8 +93,8 @@ const getWeather = defineTool(
   z.object(coordinates),
   async ({ lat, lon }, ctx) => {
     const point = { lat: round(lat, WEATHER_DECIMALS), lon: round(lon, WEATHER_DECIMALS) };
-    const weather = await lookup(ctx, "weather", [ctx.day.date, point.lat, point.lon], () =>
-      dayWeather({ ...point, date: ctx.day.date }, ctx.fetchFn),
+    const weather = await lookup(ctx, "weather", [ctx.day.date, point.lat, point.lon], (fetchFn) =>
+      dayWeather({ ...point, date: ctx.day.date }, fetchFn),
     );
     ctx.weather = weather;
     return {
@@ -120,8 +120,8 @@ const searchPlacesTool = defineTool(
   }),
   async ({ query, lat, lon, radius_km }, ctx) => {
     const near = { lat: round(lat, PLACE_DECIMALS), lon: round(lon, PLACE_DECIMALS) };
-    const places = await lookup(ctx, "places", [query, near.lat, near.lon, radius_km ?? "default"], () =>
-      searchNearbyFirst({ query, near, radiusKm: radius_km }, ctx.fetchFn),
+    const places = await lookup(ctx, "places", [query, near.lat, near.lon, radius_km ?? "default"], (fetchFn) =>
+      searchNearbyFirst({ query, near, radiusKm: radius_km }, fetchFn),
     );
     ctx.placeQueries ??= new Map();
     const normalizedQuery = query.trim().toLowerCase();
@@ -257,7 +257,7 @@ export async function locateStart(ctx: AgentContext): Promise<ToolOutcome> {
   const found = origin
     ? await describeLocation(origin, ctx.fetchFn)
     : area
-      ? await lookup(ctx, "area", [area, city], () => findArea(area, city, ctx.fetchFn))
+      ? await lookup(ctx, "area", [area, city], (fetchFn) => findArea(area, city, fetchFn))
       : undefined;
   if (!found) return failure(`Couldn't find "${area}" in ${city}; planning around the city centre`);
   ctx.start = found;
@@ -280,8 +280,21 @@ const PLACE_DECIMALS = 4;
 
 const round = (value: number, decimals: number) => Math.round(value * 10 ** decimals) / 10 ** decimals;
 
-function lookup<T>(ctx: AgentContext, kind: LookupKind, parts: (string | number)[], load: () => Promise<T>): Promise<T> {
-  return ctx.cache ? ctx.cache.get(kind, parts, load) : load();
+function lookup<T>(ctx: AgentContext, kind: LookupKind, parts: (string | number)[], load: (fetchFn: typeof fetch) => Promise<T>): Promise<T> {
+  if (!ctx.cache) return load(ctx.fetchFn);
+  let complete = true;
+  const watched: typeof fetch = (input, init) =>
+    ctx.fetchFn(input, init).then(
+      (response) => {
+        if (!response.ok) complete = false;
+        return response;
+      },
+      (error) => {
+        complete = false;
+        throw error;
+      },
+    );
+  return ctx.cache.get(kind, parts, () => load(watched), () => complete);
 }
 
 function failure(message: string): ToolOutcome {

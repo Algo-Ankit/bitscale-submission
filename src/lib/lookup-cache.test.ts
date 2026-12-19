@@ -93,6 +93,32 @@ describe("lookup cache", () => {
     expect(nothing.calls()).toBe(2);
   });
 
+  it("does not keep an answer its caller marks as partial", async () => {
+    const cache = createLookupCache();
+    const source = counter(() => ["photon only"]);
+
+    await cache.get("city", ["pune"], source.load, () => false);
+    await cache.get("city", ["pune"], source.load);
+
+    expect(source.calls()).toBe(2);
+  });
+
+  it("drops a shared lookup that fails, for everyone waiting on it", async () => {
+    const cache = createLookupCache();
+    let fail = true;
+    const source = counter(() => {
+      if (fail) throw new Error("down");
+      return ["ok"];
+    });
+
+    const both = await Promise.allSettled([cache.get("places", ["a"], source.load), cache.get("places", ["a"], source.load)]);
+    fail = false;
+
+    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
+    await expect(cache.get("places", ["a"], source.load)).resolves.toEqual(["ok"]);
+    expect(source.calls()).toBe(2);
+  });
+
   it("shares one lookup between requests made at the same time", async () => {
     const cache = createLookupCache();
     const source = counter(() => ["park"]);

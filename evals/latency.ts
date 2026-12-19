@@ -2,6 +2,7 @@ import type { AgentEvent } from "../src/lib/agent/events";
 import type { LlmClient, LlmReply, ToolCall, ToolResult } from "../src/lib/agent/llm";
 import { type AgentDeps, runAgent } from "../src/lib/agent/run-agent";
 import type { PlanRequest } from "../src/lib/domain";
+import { createLookupCache } from "../src/lib/lookup-cache";
 
 const LATENCY_MS = { nominatim: 700, photon: 400, weather: 350, aiTool: 1500, aiPlan: 5000 };
 const CITY = { lat: 12.9768, lon: 77.5901 };
@@ -67,7 +68,6 @@ function forecast() {
   };
 }
 
-/** A model that follows the system prompt's workflow, skipping any lookup the request already answers. */
 function promptFollowingModel(counts: Counts): LlmClient {
   return {
     startSession() {
@@ -77,8 +77,8 @@ function promptFollowingModel(counts: Counts): LlmClient {
         async send(input: string | ToolResult[]): Promise<LlmReply> {
           counts.aiTurns++;
           const first = typeof input === "string" ? input : "";
-          const cityKnown = first.includes("Already looked up:") && first.includes("find_city");
-          if (stage === "start") weatherKnown = first.includes("Already looked up:") && first.includes("get_weather");
+          const cityKnown = first.includes("Already looked up") && first.includes("find_city");
+          if (stage === "start") weatherKnown = first.includes("Already looked up") && first.includes("get_weather");
           let calls: ToolCall[];
           if (stage === "start" && !cityKnown) {
             stage = "city";
@@ -141,10 +141,12 @@ async function timeRun(label: string, extra: Partial<AgentDeps>) {
 
 async function main() {
   console.log(`Simulated latencies (ms): ${JSON.stringify(LATENCY_MS)}\n`);
-  const cacheModule = await import("../src/lib/lookup-cache").catch(() => undefined);
-  const cache = cacheModule?.createLookupCache();
-  await timeRun("First plan", cache ? { cache } : {});
-  await timeRun("Same request again", cache ? { cache } : {});
+  const cache = createLookupCache();
+  await timeRun("First plan", { cache });
+  await timeRun("Same request again", { cache });
 }
 
-main();
+main().catch((error) => {
+  console.error(error);
+  process.exitCode = 1;
+});

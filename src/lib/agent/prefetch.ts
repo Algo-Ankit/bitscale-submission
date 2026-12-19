@@ -17,7 +17,6 @@ function lookedUpLine(call: ToolCall, where: string | undefined, outcome: ToolOu
   return `- ${call.name}(${JSON.stringify(call.args)})${where ? `, forecast for ${where}` : ""}: ${JSON.stringify(outcome.output)}`;
 }
 
-/** Finds the start point, the city and, when the place is clear, the day's weather, all before the first AI turn. */
 export async function* lookUpBeforeAi(ctx: AgentContext): AsyncGenerator<AgentEvent, string[]> {
   const { city, area, origin } = ctx.request.preferences;
   const cityCall: ToolCall = { name: "find_city", args: { city } };

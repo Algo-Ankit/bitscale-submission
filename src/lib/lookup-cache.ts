@@ -14,7 +14,7 @@ const DEFAULT_MAX_ENTRIES = 500;
 const MAX_KEY_LENGTH = 300;
 
 export interface LookupCache {
-  get<T>(kind: LookupKind, parts: (string | number)[], load: () => Promise<T>): Promise<T>;
+  get<T>(kind: LookupKind, parts: (string | number)[], load: () => Promise<T>, keep?: () => boolean): Promise<T>;
   size(): number;
 }
 
@@ -36,7 +36,7 @@ export function createLookupCache({ maxEntries = DEFAULT_MAX_ENTRIES, now = Date
   const entries = new Map<string, Entry>();
 
   return {
-    async get<T>(kind: LookupKind, parts: (string | number)[], load: () => Promise<T>): Promise<T> {
+    async get<T>(kind: LookupKind, parts: (string | number)[], load: () => Promise<T>, keep = () => true): Promise<T> {
       const key = `${kind}:${lookupKey(parts)}`;
       if (key.length > MAX_KEY_LENGTH) return load();
 
@@ -58,7 +58,7 @@ export function createLookupCache({ maxEntries = DEFAULT_MAX_ENTRIES, now = Date
       };
       try {
         const result = await value;
-        if (!worthKeeping(result)) forget();
+        if (!worthKeeping(result) || !keep()) forget();
         return structuredClone(result);
       } catch (error) {
         forget();
