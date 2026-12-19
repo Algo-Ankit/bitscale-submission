@@ -174,6 +174,7 @@ test("a plan that happens after dark turns the page to night, and a day plan tur
   await page.getByRole("button", { name: "Different places" }).click();
   await expectPlan(page, DAY_PLAN.plan.headline);
   await expect(page.locator("[data-night]")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(31, 26, 23)");
 });
 
 test("on a wide screen a finished plan folds the form into a short card that opens it again", async ({
@@ -206,4 +207,33 @@ test("on a wide screen a finished plan folds the form into a short card that ope
       expect(spot!.x + spot!.width).toBeLessThanOrEqual(box!.x + box!.width);
     }
   }).toPass();
+});
+
+test("on a wide screen, a map the reader zoomed keeps its zoom when the form opens again", async ({
+  page,
+  planApi,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, DAY_PLAN.plan.headline);
+
+  const map = page.getByRole("region", { name: "Map" });
+  const pins = map.locator(".map-pin");
+  await expect(pins).toHaveCount(DAY_PLAN.plan.stops.length);
+  const gap = async () => {
+    const [a, b] = await Promise.all([pins.nth(0).boundingBox(), pins.nth(1).boundingBox()]);
+    return Math.hypot(a!.x - b!.x, a!.y - b!.y);
+  };
+  const before = await gap();
+  await map.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(gap).toBeGreaterThan(before * 1.5);
+  const zoomed = await gap();
+
+  await page.getByRole("region", { name: "Your request" }).getByRole("button", { name: "Change details" }).click();
+  await expect(page.getByLabel("City")).toBeVisible();
+  await page.waitForTimeout(400);
+  expect(Math.abs((await gap()) - zoomed)).toBeLessThan(2);
 });

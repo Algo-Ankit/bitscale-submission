@@ -5,7 +5,7 @@
 export function LogoMark({ className, animated = false }: { className?: string; animated?: boolean }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <rect width="64" height="64" rx="16" fill="#1f1a17" />
+      <rect width="64" height="64" rx="16" style={{ fill: "var(--logo-tile, #1f1a17)" }} />
       <path
         d="M19 44C24 22 40 46 45 21"
         fill="none"

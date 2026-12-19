@@ -2,19 +2,20 @@ import type { PlanRequest } from "@/lib/domain";
 import { requestSummary } from "@/lib/request-summary";
 
 interface Props {
-  preferences: PlanRequest["preferences"];
+  request: PlanRequest;
   disabled: boolean;
   onEdit: () => void;
 }
 
 /** On wide screens a finished plan gets the room: the form folds into this short card beside it. */
-export function RequestCard({ preferences, disabled, onEdit }: Props) {
-  const summary = requestSummary(preferences);
+export function RequestCard({ request, disabled, onEdit }: Props) {
+  const summary = requestSummary(request.preferences, request.clarifications);
   const rows: [string, string | undefined][] = [
     ["When", summary.when],
     ["Who", summary.party],
     ["Budget", summary.spend],
     ["Mood", summary.mood],
+    ["Changed", summary.change],
   ];
   return (
     <section aria-label="Your request" className="glass animate-rise p-5">

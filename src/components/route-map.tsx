@@ -603,12 +603,20 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       const points = stops.map(({ place }): [number, number] => [place.lat, place.lon]);
       const allPoints: [number, number][] = [...points, ...route.path];
       const leaflet = map;
+      // Once the reader pans or zooms, a later reframe must not throw their view away.
+      let framing = false;
+      let userMoved = false;
+      leaflet.on("movestart", () => {
+        if (!framing) userMoved = true;
+      });
       const frame = () => {
+        framing = true;
         if (points.length === 1) {
           leaflet.setView(points[0], 15);
         } else if (allPoints.length > 1) {
           leaflet.fitBounds(L.latLngBounds(allPoints), { paddingTopLeft: [52, 52], paddingBottomRight: [52, 72], maxZoom: 16 });
         }
+        framing = false;
       };
       frame();
       spread();
@@ -619,7 +627,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
         if (cancelled || mapContainer.clientWidth === width) return;
         width = mapContainer.clientWidth;
         leaflet.invalidateSize();
-        frame();
+        if (!userMoved) frame();
       });
       resize.observe(mapContainer);
     });

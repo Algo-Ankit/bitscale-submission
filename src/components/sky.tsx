@@ -67,5 +67,8 @@ export function Sky({ hour, window: span, followStops, night: keepNight }: SkyPr
       root.style.removeProperty("--tint");
     };
   }, [tint]);
+  useEffect(() => {
+    document.documentElement.removeAttribute("data-night");
+  }, []);
   return night ? <span data-night hidden /> : null;
 }

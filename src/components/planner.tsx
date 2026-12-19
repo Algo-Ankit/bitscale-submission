@@ -82,6 +82,7 @@ export function Planner() {
   const startedAt = useRef(0);
   const results = useRef<HTMLDivElement>(null);
   const formColumn = useRef<HTMLDivElement>(null);
+  const fromForm = useRef(false);
 
   async function plan(preferences: PlanRequest["preferences"], clarifications: Clarifications, exclude_place_ids: string[] = []) {
     setRunning(true);
@@ -90,6 +91,9 @@ export function Planner() {
     setRunId((id) => id + 1);
     setRequest({ preferences, clarifications, exclude_place_ids });
     startedAt.current = Date.now();
+    // Fold the form after a plan from the form, or when it was folded already; never hide edits in progress.
+    const fold = fromForm.current || !editing;
+    fromForm.current = false;
     const top = results.current?.getBoundingClientRect().top;
     const phone = window.matchMedia("(max-width: 1023px)").matches;
     if (top !== undefined && (phone || top < 0 || top > window.innerHeight * 0.6)) {
@@ -113,7 +117,7 @@ export function Planner() {
         received.push(event);
         setEvents((previous) => [...previous, event]);
         if (event.type === "plan") {
-          setEditing(false);
+          if (fold) setEditing(false);
           setNight(planIsNight(skyFor(preferences, [event], false).window));
         }
       }
@@ -149,7 +153,7 @@ export function Planner() {
       <div ref={formColumn} className={`min-w-0 scroll-mt-24 ${folded ? "lg:sticky lg:top-24" : ""}`}>
         {folded && request && (
           <div className="hidden lg:block">
-            <RequestCard preferences={request.preferences} disabled={running} onEdit={edit} />
+            <RequestCard request={request} disabled={running} onEdit={edit} />
           </div>
         )}
         <div className={folded ? "lg:hidden" : undefined}>
@@ -160,6 +164,7 @@ export function Planner() {
             onPreview={setPreview}
             onSubmit={() => {
               setNight(false);
+              fromForm.current = true;
               plan(withPlanDay(toPreferences(form)), []);
             }}
           />

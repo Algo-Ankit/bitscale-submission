@@ -13,7 +13,7 @@ export const viewport: Viewport = siteViewport;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${display.variable} ${body.variable} antialiased`}>
       <body className="selection:bg-accent/20 selection:text-ink">
         <PressOrigin />
         {children}

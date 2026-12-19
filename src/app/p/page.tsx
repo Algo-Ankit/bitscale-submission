@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { LogoMark } from "@/components/logo";
 import { PlanView } from "@/components/plan-view";
 import { Sky } from "@/components/sky";
+import { NIGHT_BOOT_SCRIPT } from "@/lib/paper-tint";
 import { money } from "@/lib/money";
 import { OG_SIZE } from "@/lib/og/size";
 import { rootMetadata, shareImageUrl } from "@/lib/seo";
@@ -43,6 +44,7 @@ export async function generateMetadata({
 export default function SharedPlanPage({ searchParams }: Props) {
   return (
     <div className="flex min-h-screen flex-col">
+      <script dangerouslySetInnerHTML={{ __html: NIGHT_BOOT_SCRIPT }} />
       <header className="sticky top-3 z-20 px-3 sm:top-4 sm:px-4">
         <div className="glass-pill mx-auto flex min-h-14 w-full max-w-3xl items-center justify-between gap-3 py-1.5 pr-1.5 pl-3">
           <Link

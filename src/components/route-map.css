@@ -7,7 +7,7 @@
   filter: grayscale(0.55) sepia(0.28) saturate(0.85) brightness(1.04) contrast(0.92);
 }
 
-:root:has([data-night]) .route-map .leaflet-tile-pane {
+:root:is([data-night], :has([data-night])) .route-map .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) grayscale(0.55) sepia(0.18) brightness(0.86) contrast(0.88);
 }
 

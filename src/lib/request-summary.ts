@@ -1,5 +1,6 @@
 import { displayTime } from "./display-time";
 import { budgetLabel, usesRupees } from "./quick-picks";
+import { REFINE_QUESTION } from "./refine";
 import { dayLabel } from "./share";
 
 interface Request {
@@ -18,10 +19,23 @@ export interface RequestSummary {
   party: string;
   spend: string;
   mood?: string;
+  change?: string;
+}
+
+/** The last tweak asked for after the first plan, in short: "Make it cheaper", "start after lunch". */
+function lastChange(clarifications: { question: string; answer: string }[]): string | undefined {
+  const answer = clarifications.findLast((c) => c.question === REFINE_QUESTION)?.answer.trim();
+  if (!answer) return undefined;
+  const short = answer.split(/:|\. | because\b/)[0].trim();
+  return short.length > 80 ? `${short.slice(0, 79)}…` : short;
 }
 
 /** The short "what you asked for" card shown beside a finished plan on wide screens. */
-export function requestSummary(request: Request): RequestSummary {
+export function requestSummary(
+  request: Request,
+  clarifications: { question: string; answer: string }[] = [],
+): RequestSummary {
+  const change = lastChange(clarifications);
   const day = dayLabel(request.date);
   const mood = request.mood.trim();
   const from = request.start_time ? `${request.available_time} from ${displayTime(request.start_time)}` : request.available_time;
@@ -31,5 +45,6 @@ export function requestSummary(request: Request): RequestSummary {
     party: request.people === 1 ? "Just you" : `${request.people} people`,
     spend: `${budgetLabel(request.budget, usesRupees(request.city))} per person`,
     ...(mood && { mood }),
+    ...(change && { change }),
   };
 }

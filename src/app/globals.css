@@ -57,7 +57,7 @@
  * Night: a plan that mostly happens after dark turns the paper to ink. Same layout and accent family,
  * every text colour still passes WCAG AA on paper and on surface.
  */
-:root:has([data-night]) {
+:root:is([data-night], :has([data-night])) {
   --color-paper: #0f1014;
   --color-paper-2: #1b1c22;
   --color-surface: #16171c;
@@ -80,6 +80,7 @@
   --street: #2a2b33;
   --water: #1d2a33;
   --park: #1f2a22;
+  --logo-tile: #2a2b33;
   --surface-hi: #24252c;
   --btn-disabled: #26272e;
   --press-bg: #23242b;
@@ -88,17 +89,17 @@
   color-scheme: dark;
 }
 
-:root:has([data-night]) body::before {
+:root:is([data-night], :has([data-night])) body::before {
   mix-blend-mode: soft-light;
   opacity: 0.08;
 }
 
 /* At night the arc band is a deep dusk blue and the sun on it is a crescent moon. */
-:root:has([data-night]) .sun-arc {
+:root:is([data-night], :has([data-night])) .sun-arc {
   background: color-mix(in srgb, #2b2e4a 55%, var(--color-surface));
 }
 
-:root:has([data-night]) .sun-arc-sun {
+:root:is([data-night], :has([data-night])) .sun-arc-sun {
   background: transparent;
   box-shadow:
     inset -5px 2px 0 0 #f3e3c2,

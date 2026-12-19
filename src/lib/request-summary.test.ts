@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { REFINE_QUESTION } from "./refine";
 import { requestSummary } from "./request-summary";
 
 const BASE = { city: "Bangalore", available_time: "4 hours", people: 1, budget: 2000, mood: "" };
@@ -25,6 +26,16 @@ describe("requestSummary", () => {
     expect(requestSummary({ ...BASE, date: "2026-12-20", start_time: "19:30" }).when).toBe(
       "Sun 20 Dec · 4 hours from 7:30 PM",
     );
+  });
+
+  it("shows the latest tweak asked for after the first plan, in short", () => {
+    const tweak = (answer: string) => ({ question: REFINE_QUESTION, answer });
+    expect(requestSummary(BASE, [tweak("Make it cheaper: the last plan cost 670; aim for about 402.")]).change).toBe(
+      "Make it cheaper",
+    );
+    expect(requestSummary(BASE, [tweak("Make it cheaper: x"), tweak("start after lunch")]).change).toBe("start after lunch");
+    expect(requestSummary(BASE, [{ question: "Which Springfield?", answer: "Illinois" }]).change).toBeUndefined();
+    expect(requestSummary(BASE, [tweak("x".repeat(200))]).change).toHaveLength(80);
   });
 
   it("uses plain numbers outside India", () => {
