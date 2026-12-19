@@ -29,7 +29,8 @@ export async function* lookUpBeforeAi(ctx: AgentContext): AsyncGenerator<AgentEv
     const located = await locating;
     if (located?.ok && ctx.start) return { lat: ctx.start.lat, lon: ctx.start.lon, where: "the start point" };
     const cities = foundCities(await finding);
-    return cities.length === 1 ? { lat: cities[0].lat, lon: cities[0].lon, where: cities[0].label } : undefined;
+    const [leader] = cities;
+    return leader && (cities.length === 1 || leader.largest) ? { lat: leader.lat, lon: leader.lon, where: leader.label } : undefined;
   })().catch(() => undefined);
   const weathering = weatherPoint.then((point) => {
     if (!point) return undefined;

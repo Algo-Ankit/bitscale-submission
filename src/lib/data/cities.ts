@@ -7,6 +7,7 @@ export interface City {
   lat: number;
   lon: number;
   country_code?: string;
+  largest?: true;
 }
 
 interface Candidate extends City {
@@ -19,6 +20,7 @@ type CitySource = (query: string, fetchFn: typeof fetch) => Promise<Candidate[]>
 const MAX_CITIES = 3;
 const SAME_PLACE_KM = 15;
 const SIZE: Record<string, number> = { city: 3, town: 2 };
+const CLEARLY_BETTER_KNOWN = 1.5;
 
 export async function findCities(query: string, fetchFn: typeof fetch = fetch): Promise<City[]> {
   const results = await Promise.allSettled([nominatim(query, fetchFn), photon(query, fetchFn)]);
@@ -34,9 +36,21 @@ export async function findCities(query: string, fetchFn: typeof fetch = fetch): 
     }
   }
   if (!answered) throw failure;
-  return distinctPlaces(candidates.sort((a, b) => b.size - a.size || b.importance - a.importance))
-    .slice(0, MAX_CITIES)
-    .map(({ name, label, lat, lon, country_code }) => ({ name, label, lat, lon, ...(country_code && { country_code }) }));
+  const ranked = distinctPlaces(candidates.sort((a, b) => b.size - a.size || b.importance - a.importance)).slice(0, MAX_CITIES);
+  return ranked.map(({ name, label, lat, lon, country_code }, i) => ({
+    name,
+    label,
+    lat,
+    lon,
+    ...(country_code && { country_code }),
+    ...(i === 0 && leadsClearly(ranked) && { largest: true as const }),
+  }));
+}
+
+function leadsClearly([first, second]: Candidate[]): boolean {
+  if (!first || !second) return false;
+  if (first.size !== second.size) return first.size > second.size;
+  return first.importance > 0 && first.importance >= second.importance * CLEARLY_BETTER_KNOWN;
 }
 
 function distinctPlaces(candidates: Candidate[]): Candidate[] {

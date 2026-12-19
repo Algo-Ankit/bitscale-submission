@@ -181,7 +181,7 @@ describe("runAgent", () => {
   });
 
   it("runs independent research tool calls in parallel while preserving tool_call -> tool_result order", async () => {
-    const twoCities = [...cityResponse, { name: "Bangalore", display_name: "Bangalore, Kentucky", addresstype: "town", lat: "37.0", lon: "-85.0" }];
+    const twoCities = [...cityResponse, { name: "Bangalore", display_name: "Bangalore, Kentucky", addresstype: "city", lat: "37.0", lon: "-85.0" }];
     let weatherStarted = false;
     let searchStartedWhileWeatherInFlight = false;
     let releaseWeather!: () => void;
@@ -555,6 +555,21 @@ describe("runAgent", () => {
       expect(urls.some((url) => url.includes("open-meteo"))).toBe(false);
       expect(inputs[0]).toContain("Springfield, Missouri, United States");
       expect(inputs[0]).not.toContain("get_weather");
+    });
+
+    it("reads the forecast for the clear biggest city when villages share its name", async () => {
+      const { client, inputs } = askOnly();
+      const withVillage = [
+        { ...cityResponse[0], importance: 0.7 },
+        { name: "Bangalore", display_name: "Bangalore, Some District, India", addresstype: "village", lat: "20.1", lon: "80.1", importance: 0.2 },
+      ];
+      const { fetchFn, urls } = countingFetch((url) => (url.includes("featureType=settlement") ? withVillage : cityAndWeather(url)));
+
+      await collect(runAgent(request, { llm: client, fetchFn, today: new Date("2026-12-09") }));
+
+      const weather = new URL(urls.find((url) => url.includes("open-meteo")) ?? "http://x").searchParams;
+      expect([weather.get("latitude"), weather.get("longitude")]).toEqual(["12.98", "77.59"]);
+      expect(inputs[0]).toContain("forecast for Bengaluru, Karnataka, India");
     });
 
     it("reads the weather at the start point when one is given", async () => {
