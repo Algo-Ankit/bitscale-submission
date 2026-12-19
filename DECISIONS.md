@@ -500,7 +500,7 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 
 ## 043 — Limits on share preview images (EP-06b)
 
-- **Rate limit:** `/p/og` draws at most 30 images a minute for one visitor and 300 a minute for the
+- **Rate limit:** `/p/og` draws at most 120 images a minute for one visitor and 300 a minute for the
   whole site (`OG_LIMIT_PER_MINUTE`, `OG_SITE_LIMIT_PER_MINUTE`). Over the limit it answers 429 with
   Retry-After and no caching. The counts live in each server's memory, not in Upstash, so a flood of
   image requests can't use up the planner's shared counter. The site cap is per server, which is
