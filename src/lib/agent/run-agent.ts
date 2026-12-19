@@ -21,9 +21,10 @@ const NUDGE = "Continue. Finish by calling submit_plan, or ask_user if you truly
 
 const TIMED_OUT = Symbol("timed out");
 
-function beforeDeadline<T>(work: Promise<T>, deadline: AbortSignal): Promise<T | typeof TIMED_OUT> {
-  work.catch(() => {});
+function beforeDeadline<T>(start: () => Promise<T>, deadline: AbortSignal): Promise<T | typeof TIMED_OUT> {
   if (deadline.aborted) return Promise.resolve(TIMED_OUT);
+  const work = start();
+  work.catch(() => {});
   return new Promise((resolve, reject) => {
     const stop = () => resolve(TIMED_OUT);
     deadline.addEventListener("abort", stop, { once: true });
@@ -60,7 +61,7 @@ async function* plan(request: PlanRequest, deps: AgentDeps, deadline: AbortSigna
   const { area, origin } = request.preferences;
   if (area || origin) {
     yield { type: "tool_call", name: "locate_start", args: origin ? { origin: "current location" } : { area } };
-    const located = await beforeDeadline(locateStart(ctx), deadline);
+    const located = await beforeDeadline(() => locateStart(ctx), deadline);
     if (located === TIMED_OUT) {
       yield timedOut;
       return;
@@ -74,9 +75,9 @@ async function* plan(request: PlanRequest, deps: AgentDeps, deadline: AbortSigna
   for (let step = 0; step < MAX_STEPS; step++) {
     let reply: LlmReply | typeof TIMED_OUT;
     try {
-      reply = await beforeDeadline(session.send(input, deadline), deadline);
+      reply = await beforeDeadline(() => session.send(input, deadline), deadline);
     } catch (error) {
-      yield deadline.aborted ? timedOut : { type: "error", message: plannerFailureMessage(error) };
+      yield { type: "error", message: plannerFailureMessage(error) };
       return;
     }
     if (reply === TIMED_OUT) {
@@ -90,7 +91,7 @@ async function* plan(request: PlanRequest, deps: AgentDeps, deadline: AbortSigna
       const pending = reply.toolCalls.map((call) => ({ call, promise: runTool(call, ctx) }));
       for (const { call, promise } of pending) {
         yield { type: "tool_call", name: call.name, args: call.args };
-        const outcome = await beforeDeadline(promise, deadline);
+        const outcome = await beforeDeadline(() => promise, deadline);
         if (outcome === TIMED_OUT) {
           yield timedOut;
           return;
@@ -101,7 +102,7 @@ async function* plan(request: PlanRequest, deps: AgentDeps, deadline: AbortSigna
     } else {
       for (const call of reply.toolCalls) {
         yield { type: "tool_call", name: call.name, args: call.args };
-        const outcome = await beforeDeadline(runTool(call, ctx), deadline);
+        const outcome = await beforeDeadline(() => runTool(call, ctx), deadline);
         if (outcome === TIMED_OUT) {
           yield timedOut;
           return;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent } from "./agent/events";
-import { PLANNER_STOPPED_MESSAGE, PLANNER_TIMEOUT_MESSAGE } from "./errors";
-import { unfinishedRunError } from "./stream-outcome";
+import { NETWORK_LOST_MESSAGE, PLANNER_STOPPED_MESSAGE, PLANNER_TIMEOUT_MESSAGE } from "./errors";
+import { streamFailureError, unfinishedRunError } from "./stream-outcome";
 
 const thought: AgentEvent = { type: "thought", text: "thinking" };
 
@@ -26,5 +26,15 @@ describe("unfinishedRunError", () => {
   it("never blames the network for a run that stopped early", () => {
     expect(PLANNER_STOPPED_MESSAGE.toLowerCase()).not.toContain("network");
     expect(PLANNER_TIMEOUT_MESSAGE.toLowerCase()).not.toContain("network");
+  });
+});
+
+describe("streamFailureError", () => {
+  it("says the planner stopped when the stream broke after events had arrived", () => {
+    expect(streamFailureError([thought])).toEqual({ type: "error", message: PLANNER_STOPPED_MESSAGE });
+  });
+
+  it("blames the connection only when nothing arrived at all", () => {
+    expect(streamFailureError([])).toEqual({ type: "error", message: NETWORK_LOST_MESSAGE });
   });
 });

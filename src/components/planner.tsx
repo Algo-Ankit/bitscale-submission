@@ -3,10 +3,9 @@
 import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
-import { NETWORK_LOST_MESSAGE } from "@/lib/errors";
 import { readNdjson } from "@/lib/read-ndjson";
 import { moodOf } from "@/lib/sky";
-import { unfinishedRunError } from "@/lib/stream-outcome";
+import { streamFailureError, unfinishedRunError } from "@/lib/stream-outcome";
 import { clockMinutes, parseDuration } from "@/lib/time";
 import { AgentTrace, planningProgress } from "./agent-trace";
 import { ClarifyBox } from "./clarify-box";
@@ -93,6 +92,7 @@ export function Planner() {
     setRequest({ preferences, clarifications });
     startedAt.current = Date.now();
     if (window.matchMedia("(max-width: 1023px)").matches) results.current?.scrollIntoView({ behavior: "smooth" });
+    const received: AgentEvent[] = [];
     try {
       const response = await fetch("/api/plan", {
         method: "POST",
@@ -106,7 +106,6 @@ export function Planner() {
         setEvents([{ type: "error", message }]);
         return;
       }
-      const received: AgentEvent[] = [];
       for await (const event of readNdjson<AgentEvent>(response.body)) {
         received.push(event);
         setEvents((previous) => [...previous, event]);
@@ -114,7 +113,7 @@ export function Planner() {
       const unfinished = unfinishedRunError(received);
       if (unfinished) setEvents((previous) => [...previous, unfinished]);
     } catch {
-      setEvents((previous) => [...previous, { type: "error", message: NETWORK_LOST_MESSAGE }]);
+      setEvents((previous) => [...previous, streamFailureError(received)]);
     } finally {
       setRunning(false);
       setSeconds(Math.round((Date.now() - startedAt.current) / 1000));

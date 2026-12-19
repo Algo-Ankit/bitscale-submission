@@ -14,27 +14,25 @@ function geminiClient(apiKey: string, model: string): LlmClient {
   const ai = new GoogleGenAI({ apiKey, httpOptions: { retryOptions: RETRY } });
   return {
     startSession(system, tools) {
-      const chat = ai.chats.create({
-        model,
-        config: {
-          systemInstruction: system,
-          tools: [
-            {
-              functionDeclarations: tools.map((tool) => ({
-                name: tool.name,
-                description: tool.description,
-                parametersJsonSchema: tool.parameters,
-              })),
-            },
-          ],
-          thinkingConfig: { includeThoughts: true },
-        },
-      });
+      const config = {
+        systemInstruction: system,
+        tools: [
+          {
+            functionDeclarations: tools.map((tool) => ({
+              name: tool.name,
+              description: tool.description,
+              parametersJsonSchema: tool.parameters,
+            })),
+          },
+        ],
+        thinkingConfig: { includeThoughts: true },
+      };
+      const chat = ai.chats.create({ model, config });
       return {
         async send(input, signal) {
           const response = await chat.sendMessage({
             message: typeof input === "string" ? input : toFunctionResponses(input),
-            config: { abortSignal: signal },
+            config: { ...config, abortSignal: signal },
           });
           const parts = response.candidates?.[0]?.content?.parts ?? [];
           return {

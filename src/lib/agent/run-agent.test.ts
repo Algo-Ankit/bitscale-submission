@@ -473,7 +473,7 @@ describe("runAgent time budget", () => {
     expect(calls).toBeLessThanOrEqual(2);
   });
 
-  it("does not report a second error when the model call fails after the deadline", async () => {
+  it("reports only the timeout, not a model failure, when the deadline aborts the model call", async () => {
     const lateFailure: LlmClient = {
       startSession: () => ({
         send: (_input, signal) =>
