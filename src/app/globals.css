@@ -407,7 +407,7 @@ h3,
 
 /* Placeholders stay lighter than typed text so an empty field never looks filled in. */
 .field::placeholder {
-  color: rgb(31 26 23 / 0.6);
+  color: rgb(31 26 23 / 0.65);
 }
 
 .field:hover {
@@ -718,10 +718,13 @@ textarea.field {
   display: block;
   padding: 0.6rem 0.9rem 0.65rem;
   background: var(--color-surface);
-  cursor: text;
   transition:
     background-color 200ms ease,
     box-shadow 200ms ease;
+}
+
+.field-cell > label {
+  cursor: text;
 }
 
 .field-cell:hover {

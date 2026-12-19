@@ -128,7 +128,7 @@ const WHERE: Field[] = [
 const TIME: Field = {
   name: "available_time",
   label: "Time you have",
-  placeholder: "4 hours",
+  placeholder: "e.g. 3 hours",
   required: true,
   span: true,
   picksLabel: "Common lengths",
@@ -141,7 +141,7 @@ const TIME: Field = {
 
 const WHEN: Field[] = [
   { name: "start_time", label: "Start around", placeholder: "10:00", type: "time" },
-  { name: "people", label: "People", placeholder: "1", note: "Including you", type: "number" },
+  { name: "people", label: "People", placeholder: "1", note: "With you", type: "number" },
 ];
 
 function budgetField(city: string): Field {
@@ -149,7 +149,7 @@ function budgetField(city: string): Field {
   return {
     name: "budget",
     label: "Budget",
-    placeholder: "1500",
+    placeholder: "e.g. 1200",
     note: "Per person",
     required: true,
     type: "number",
@@ -215,7 +215,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
           inputMode={field.type === "number" ? "numeric" : undefined}
           placeholder={field.placeholder}
           onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-          className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/60 focus:outline-none"
+          className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/65 focus:outline-none"
         />
       </label>
       {field.picks && (
@@ -225,7 +225,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
               key={pick.value}
               type="button"
               aria-pressed={pick.pressed(values)}
-              onClick={() => onChange({ ...values, [field.name]: pick.pressed(values) ? "" : pick.value })}
+              onClick={() => !pick.pressed(values) && onChange({ ...values, [field.name]: pick.value })}
               className="chip chip-sm"
             >
               {pick.label}
@@ -396,7 +396,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
         value={values.area}
         placeholder="Sector 57, Indiranagar, Le Marais…"
         onChange={(event) => onChange({ ...values, area: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/60 focus:outline-none"
+        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/65 focus:outline-none"
       />
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {usingDevice ? (

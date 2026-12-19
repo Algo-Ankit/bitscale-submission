@@ -130,7 +130,7 @@ export function Planner() {
   return (
     <div className="grid gap-6 lg:grid-cols-[24rem_1fr] lg:items-start lg:gap-8">
       <Sky {...skyFor(wish, events, running)} />
-      <div className="lg:sticky lg:top-20">
+      <div>
         <PreferencesForm
           values={form}
           disabled={running}
