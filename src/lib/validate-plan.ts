@@ -1,4 +1,4 @@
-import type { Issue, Place, Plan, PlanCheck, StartPoint } from "./domain";
+import { MAX_SHOWN_ISSUES, type Place, type Plan, type PlanCheck, type StartPoint } from "./domain";
 import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
@@ -7,6 +7,18 @@ import { openStatus, type Weekday } from "./intelligence/opening-hours";
 import { nameOfDay } from "./plan-day";
 import { clockMinutes, formatClock } from "./time";
 import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
+
+export interface CheckIssue {
+  severity: "error" | "warning";
+  message: string;
+  user_message: string;
+}
+
+export interface PlanReview {
+  total_cost: number;
+  total_minutes: number;
+  issues: CheckIssue[];
+}
 
 interface Rules {
   budget: number;
@@ -56,7 +68,7 @@ const OUTDOOR_CATEGORIES = new Set([
   "marketplace",
 ]);
 
-export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
+export function validatePlan(plan: Plan, rules: Rules): PlanReview {
   const { stops } = plan;
   const total_cost = stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
   const firstLeg = firstLegMinutes(stops[0], rules);
@@ -80,15 +92,27 @@ export function validatePlan(plan: Plan, rules: Rules): PlanCheck {
   };
 }
 
-function budgetIssues(cost: number, budget: number): Issue[] {
+function budgetIssues(cost: number, budget: number): CheckIssue[] {
   if (cost <= budget) return [];
   if (cost <= budget * BUDGET_TOLERANCE) {
-    return [{ severity: "warning", message: `Plan costs ${cost}, slightly over the ${budget} budget. Explain why in tradeoffs.` }];
+    return [
+      {
+        severity: "warning",
+        message: `Plan costs ${cost}, slightly over the ${budget} budget. Explain why in tradeoffs.`,
+        user_message: `This plan costs ${cost}, a little over your ${budget} budget.`,
+      },
+    ];
   }
-  return [{ severity: "error", message: `Plan costs ${cost} but the budget is ${budget}. Cut ${cost - budget}.` }];
+  return [
+    {
+      severity: "error",
+      message: `Plan costs ${cost} but the budget is ${budget}. Cut ${cost - budget}.`,
+      user_message: `This plan costs ${cost}, which is ${cost - budget} over your ${budget} budget.`,
+    },
+  ];
 }
 
-function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
+function costBreakdownIssues(stops: Plan["stops"]): CheckIssue[] {
   return stops.flatMap((stop) => {
     const items = stop.cost_breakdown ?? [];
     if (items.length === 0) {
@@ -97,6 +121,7 @@ function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
           {
             severity: "error",
             message: `"${stop.title}" has estimated_cost ${stop.estimated_cost} without a cost_breakdown. Add itemized cost_breakdown entries that sum to ${stop.estimated_cost}.`,
+            user_message: `"${stop.title}" has a price with no breakdown of what it pays for.`,
           },
         ];
       }
@@ -108,6 +133,7 @@ function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
         {
           severity: "error",
           message: `"${stop.title}" cost_breakdown sums to ${Number(sum.toFixed(2))}, which doesn't match estimated_cost ${stop.estimated_cost}.`,
+          user_message: `The price items for "${stop.title}" don't add up to its total.`,
         },
       ];
     }
@@ -122,7 +148,7 @@ function firstLegMinutes(first: Plan["stops"][number], rules: Rules): number {
   return travelAllowance(distanceKm(origin, place), startTime ?? first.start, weather, rules.day).minutes;
 }
 
-function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): Issue[] {
+function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): CheckIssue[] {
   const lastEnd = stops[stops.length - 1].end;
   const startMin = clockMinutes(stops[0].start) - firstLeg;
   const from = formatClock(startMin);
@@ -134,6 +160,7 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
       {
         severity: "error",
         message: `Plan spans ${minutes} min (${span}) but the user only has ${available} min. End the last stop by ${maxEnd} (trim ${minutes - available} min).`,
+        user_message: `This plan takes ${minutes} min, more than the ${available} min you have.`,
       },
     ];
   }
@@ -144,10 +171,34 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
       {
         severity: "error",
         message: `Plan spans ${minutes} min (${span}) but the user has ${available} min. Extend stops so the last stop ends between ${minEnd} and ${maxEnd} (add at least ${shortfall} min).`,
+        user_message: `This plan fills only ${minutes} of your ${available} min.`,
       },
     ];
   }
   return [];
+}
+
+const MAX_SHOWN_LINE = 300;
+
+function clip(text: string): string {
+  const characters = Array.from(text);
+  return characters.length > MAX_SHOWN_LINE ? `${characters.slice(0, MAX_SHOWN_LINE - 1).join("")}…` : text;
+}
+
+export function toPlanCheck({ total_cost, total_minutes, issues }: PlanReview): PlanCheck {
+  const lines = new Map<string, "error" | "warning">();
+  for (const severity of ["error", "warning"] as const) {
+    for (const issue of issues) {
+      const line = clip(issue.user_message);
+      if (issue.severity === severity && !lines.has(line)) lines.set(line, severity);
+    }
+  }
+  return {
+    total_cost,
+    total_minutes,
+    passed: !issues.some((issue) => issue.severity === "error"),
+    issues: [...lines].slice(0, MAX_SHOWN_ISSUES).map(([message, severity]) => ({ severity, message })),
+  };
 }
 
 export function moodForStopCount(mood: string, clarifications: { answer: string }[] = []): string {
@@ -163,17 +214,23 @@ export function stopRange(availableMinutes: number, mood = ""): { min: number; m
   return { min, max };
 }
 
-function stopCountIssues(count: number, available: number, mood?: string): Issue[] {
+function stopCountIssues(count: number, available: number, mood?: string): CheckIssue[] {
   const base = stopRange(available);
   const { min, max } = stopRange(available, mood);
   if (count >= min && count <= max) return [];
   const needed = min === max ? `${min}` : `${min} to ${max}`;
   const reason = min === max && base.min !== base.max ? " for this mood" : "";
   const fix = count < min ? "Add a stop." : "Merge or drop a stop.";
-  return [{ severity: "error", message: `Plan has ${count} stops but ${available} min${reason} needs ${needed}. ${fix}` }];
+  return [
+    {
+      severity: "error",
+      message: `Plan has ${count} stops but ${available} min${reason} needs ${needed}. ${fix}`,
+      user_message: `This plan has ${count} ${count === 1 ? "stop" : "stops"}, but ${needed} would suit ${available} min better.`,
+    },
+  ];
 }
 
-function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number): Issue[] {
+function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number): CheckIssue[] {
   if (!wanted) return [];
   const early = Math.min(clockMinutes(wanted) + firstLeg, LAST_CLOCK_SLOT);
   const latest = Math.max(early, Math.min(early + START_WINDOW_MINUTES, LAST_CLOCK_SLOT));
@@ -187,11 +244,12 @@ function startIssues(first: Plan["stops"][number], wanted: string | undefined, f
     {
       severity: "error",
       message: `${reason} Start the first stop between ${formatClock(early)} and ${formatClock(latest)}.`,
+      user_message: `The first stop starts at ${first.start}, but you wanted to start around ${wanted}${firstLeg > 0 ? ` (plus ${firstLeg} min to get there)` : ""}.`,
     },
   ];
 }
 
-function todayIssues(first: Plan["stops"][number], notBefore: string | undefined, firstLeg: number): Issue[] {
+function todayIssues(first: Plan["stops"][number], notBefore: string | undefined, firstLeg: number): CheckIssue[] {
   if (!notBefore) return [];
   const earliest = roundUpToClockStep(clockMinutes(notBefore) + firstLeg);
   if (clockMinutes(first.start) >= earliest) return [];
@@ -199,13 +257,14 @@ function todayIssues(first: Plan["stops"][number], notBefore: string | undefined
     {
       severity: "error",
       message: `This plan is for today, so the first stop must start at ${formatClock(earliest)} or later, not ${first.start}.`,
+      user_message: `The first stop starts at ${first.start}, too soon to get there today. ${formatClock(earliest)} or later works.`,
     },
   ];
 }
 
-function timelineIssues(stops: Plan["stops"]): Issue[] {
+function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
   return stops.flatMap((stop, i) => {
-    const issues: Issue[] = [];
+    const issues: CheckIssue[] = [];
     const startMin = clockMinutes(stop.start);
     const endMin = clockMinutes(stop.end);
     if (startMin % CLOCK_STEP_MINUTES !== 0 || endMin % CLOCK_STEP_MINUTES !== 0) {
@@ -214,27 +273,37 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
       issues.push({
         severity: "error",
         message: `"${stop.title}" uses unrounded times (${stop.start}–${stop.end}). Round every start and end to 5 minutes (e.g. ${roundedStart}–${roundedEnd}).`,
+        user_message: `"${stop.title}" has times that aren't rounded (${stop.start} to ${stop.end}).`,
       });
     }
     const length = endMin - startMin;
     if (length <= 0) {
-      issues.push({ severity: "error", message: `"${stop.title}" ends before it starts.` });
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" ends before it starts.`,
+        user_message: `"${stop.title}" ends before it starts.`,
+      });
     } else if (length < SHORTEST_STOP_MINUTES) {
       const deficit = SHORTEST_STOP_MINUTES - length;
       issues.push({
         severity: "error",
         message: `"${stop.title}" lasts only ${length} min (${stop.start}–${stop.end}). Give every stop at least ${SHORTEST_STOP_MINUTES} min — shorten earlier stops by at least ${deficit} min and shift later stops earlier so the plan still finishes on time.`,
+        user_message: `"${stop.title}" is only ${length} min long, too short to enjoy.`,
       });
     }
     const previous = stops[i - 1];
     if (previous && startMin < clockMinutes(previous.end)) {
-      issues.push({ severity: "error", message: `"${stop.title}" starts before "${previous.title}" ends.` });
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" starts before "${previous.title}" ends.`,
+        user_message: `"${stop.title}" starts before "${previous.title}" ends.`,
+      });
     }
     return issues;
   });
 }
 
-function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday): Issue[] {
+function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday): CheckIssue[] {
   const seen = new Set<string>();
   return stops.flatMap((stop) => {
     if (!stop.place_id) return [];
@@ -243,12 +312,19 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday
         {
           severity: "error",
           message: `"${stop.title}" uses unknown place_id "${stop.place_id}". Only use ids returned by search_places.`,
+          user_message: `We couldn't confirm the place for "${stop.title}" on the map.`,
         },
       ];
     }
     if (seen.has(stop.place_id)) {
       const name = places.get(stop.place_id)?.name ?? stop.place_id;
-      return [{ severity: "error", message: `"${stop.title}" repeats ${name} (${stop.place_id}). Use each place at most once.` }];
+      return [
+        {
+          severity: "error",
+          message: `"${stop.title}" repeats ${name} (${stop.place_id}). Use each place at most once.`,
+          user_message: `${name} appears more than once in this plan.`,
+        },
+      ];
     }
     seen.add(stop.place_id);
     const place = places.get(stop.place_id);
@@ -259,6 +335,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday
         {
           severity: "error",
           message: `"${stop.title}" (${place?.name}) is closed on ${nameOfDay(day)} ${stop.start}-${stop.end} (hours: ${hours}). Move it to an open slot or pick another place.`,
+          user_message: `${place?.name} looks closed from ${stop.start} to ${stop.end}.`,
         },
       ];
     }
@@ -267,6 +344,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday
         {
           severity: "error",
           message: `"${stop.title}" (${place?.name}) is only open for part of ${stop.start}-${stop.end} on ${nameOfDay(day)} (hours: ${hours}). Fit the stop inside its hours.`,
+          user_message: `${place?.name} is open for only part of ${stop.start} to ${stop.end}.`,
         },
       ];
     }
@@ -274,7 +352,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"], day: Weekday
   });
 }
 
-function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [], weather = [], day }: Rules): Issue[] {
+function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [], weather = [], day }: Rules): CheckIssue[] {
   const walkable = LOW_ENERGY_MOOD.test(mood) || WALK_INTEREST.test(interests.join(" "));
   const maxHopKm = walkable ? WALKABLE_MAX_HOP_KM : DEFAULT_MAX_HOP_KM;
   return stops.slice(1).flatMap((stop, i) => {
@@ -288,6 +366,7 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
         {
           severity: "error",
           message: `"${previous.title}" (${from.name}) and "${stop.title}" (${to.name}) are ${km.toFixed(1)} km apart — too spread out. Call search_places near ${from.name} (lat ${from.lat.toFixed(4)}, lon ${from.lon.toFixed(4)}, radius_km: 1.5) to pick a stop in the same walkable neighborhood.`,
+          user_message: `${from.name} and ${to.name} are ${km.toFixed(1)} km apart, which is a long trip between stops.`,
         },
       ];
     }
@@ -299,6 +378,10 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
       {
         severity: "error",
         message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km${trafficNote}). Allow ${needed} min: start "${stop.title}" at ${earliest} or later.`,
+        user_message:
+          gap > 0
+            ? `There are only ${gap} min to get from "${previous.title}" to "${stop.title}", and the trip needs about ${needed} min.`
+            : `There's no time to get from "${previous.title}" to "${stop.title}", and the trip needs about ${needed} min.`,
       },
     ];
   });
@@ -323,23 +406,25 @@ function travelAllowance(
 const roundUpToClockStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES;
 const roundToClockStep = (minutes: number) => Math.min(LAST_CLOCK_SLOT, Math.round(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES);
 
-function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules): Issue[] {
+function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules): CheckIssue[] {
   const wanted = constraints.join(" ").toLowerCase();
   const diet = wanted.includes("vegan") ? "vegan" : wanted.includes("vegetarian") ? "vegetarian" : undefined;
   return stops.flatMap((stop) => {
     const place = stop.place_id ? places.get(stop.place_id) : undefined;
     if (!place) return [];
-    const issues: Issue[] = [];
+    const issues: CheckIssue[] = [];
     if (wanted.includes("wheelchair")) {
       if (place.details.wheelchair === "no") {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is tagged wheelchair=no (not wheelchair accessible). Pick an accessible place instead.`,
+          user_message: `${place.name} is listed as not wheelchair accessible.`,
         });
       } else if (place.details.wheelchair !== "yes" && !/check ahead/i.test(stop.why)) {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is not tagged wheelchair accessible. Say "check ahead" in its why.`,
+          user_message: `${place.name} isn't listed as wheelchair accessible. Check ahead before you go.`,
         });
       }
     }
@@ -348,16 +433,19 @@ function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules):
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is tagged diet:vegan=no. Pick a vegan-friendly place instead.`,
+          user_message: `${place.name} is listed as having no vegan food.`,
         });
       } else if (place.details["diet:vegetarian"] === "no") {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is tagged diet:vegetarian=no. Pick a ${diet}-friendly place instead.`,
+          user_message: `${place.name} is listed as having no vegetarian food.`,
         });
       } else if (!CONFIRMED.has(place.details[`diet:${diet}`]) && !/check/i.test(stop.why)) {
         issues.push({
           severity: "error",
           message: `"${stop.title}": ${place.name} is not tagged diet:${diet}. Say "check the menu" in its why.`,
+          user_message: `${place.name} isn't listed as ${diet}-friendly. Check the menu before you go.`,
         });
       }
     }
@@ -365,7 +453,7 @@ function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules):
   });
 }
 
-function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): Issue[] {
+function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): CheckIssue[] {
   return stops.flatMap((stop) => {
     const place = stop.place_id ? places.get(stop.place_id) : undefined;
     if (!place || !OUTDOOR_CATEGORIES.has(place.category)) return [];
@@ -375,6 +463,7 @@ function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): Issu
       {
         severity: "error",
         message: `"${stop.title}" at ${place.name} is outdoors while rain is likely (${wet.rain_chance_pct}% at ${wet.time}). Move it to a dry hour or pick an indoor place.`,
+        user_message: `${place.name} is outdoors, and rain is likely (${wet.rain_chance_pct}% at ${wet.time}).`,
       },
     ];
   });

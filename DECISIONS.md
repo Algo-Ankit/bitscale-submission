@@ -446,6 +446,18 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 - **Known limit:** the clock is the browser's zone (India when an API caller sends none), not the planned city's. Planning another country's city for today can use the wrong "now"; working the zone out from the city is left for the data-provider ticket (EP-03).
 - **Evals plan the coming Saturday after today**, so runs never depend on the hour they start and stay comparable with earlier reports.
 
+## 038 — Honest results when a plan fails its checks (BUG-01, UX-01)
+
+- **Two texts per issue:** the checker writes a fix note for the AI and a plain line for people.
+  Only the plain line and a `passed` flag leave the server; the AI still gets the full note.
+- **Keep the plan, say it failed:** after the last retry a plan with errors is still shown, under
+  a banner that says it didn't pass, because a rough plan can still be refined. At most 20 lines,
+  errors first, no repeats.
+- **Retries are not failures:** a rejected or badly formed draft shows as a calm step, never a
+  red cross. Red is kept for a plan that ends with problems.
+- **Share links v2:** links carry `passed` and plain lines only. Old v1 links still open with
+  their AI notes dropped. The encoder runs the decoder's schema so it never makes a dead link.
+
 ## 039 — Faster plans: lookups before the AI starts, and a lookup memory (PERF-01)
 - **Where the time went:** a simulated Bangalore plan from an area (`npm run latency`, fake services with typical delays) took about 16 s: 11 s in five AI turns, the rest waiting on OpenStreetMap and the forecast, with Nominatim kept to one request a second.
 - **City and weather first:** before the first AI turn the server finds the city (and the start point) at the same time, and reads the day's forecast when the place is clear: the start point, or the only city that matched. Both go into the AI's first message under "Already looked up", so it skips one turn. With several matching cities (Springfield) the forecast is left to the AI, so it never reads the weather for the wrong city. A failed lookup is shown and left to the AI as before.

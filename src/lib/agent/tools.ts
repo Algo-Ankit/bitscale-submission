@@ -4,13 +4,13 @@ import { findCities } from "../data/cities";
 import { searchNearbyFirst } from "../data/places";
 import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg } from "../data/route";
 import { dayWeather, type Weather } from "../data/weather";
-import { type Place, type PlanRequest, planSchema, type StartPoint } from "../domain";
+import { type Place, type PlanCheck, type PlanRequest, planSchema, type StartPoint } from "../domain";
 import { errorMessage } from "../errors";
 import type { LookupCache, LookupKind } from "../lookup-cache";
 import { type PlanDay, zonedUnix } from "../plan-day";
 import { type ClusterHop, clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
 import { travelOptions } from "../intelligence/travel-modes";
-import { moodForStopCount, validatePlan } from "../validate-plan";
+import { moodForStopCount, toPlanCheck, validatePlan } from "../validate-plan";
 import { weatherAdvice } from "../weather-advice";
 import type { AgentEvent } from "./events";
 import type { ToolCall, ToolSpec } from "./llm";
@@ -67,6 +67,7 @@ const askUser = defineTool(
 );
 
 const MAX_REJECTIONS = 3;
+const ADJUSTING = "Checked the draft, adjusting a few details";
 
 const coordinates = { lat: z.number().min(-90).max(90), lon: z.number().min(-180).max(180) };
 
@@ -213,10 +214,10 @@ const submitPlan = defineTool(
       day: ctx.day.weekday,
       notBefore: ctx.day.earliestStart,
     });
-    const errors = check.issues.filter((issue) => issue.severity === "error").map((issue) => issue.message);
+    const errors = check.issues.filter((issue) => issue.severity === "error");
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {
       ctx.rejections++;
-      return { output: { accepted: false, issues: errors }, ok: false, summary: `Plan rejected: ${errors.join(" ")}` };
+      return { output: { accepted: false, issues: errors.map((issue) => issue.message) }, ok: true, summary: ADJUSTING };
     }
     const places = Object.fromEntries(
       plan.stops.flatMap((stop) => {
@@ -224,14 +225,17 @@ const submitPlan = defineTool(
         return place ? [[place.id, place]] : [];
       }),
     );
+    const shown = toPlanCheck(check);
     return {
-      output: { accepted: true, check },
-      ok: true,
-      summary: `Plan accepted: ${check.total_cost} total, ${check.total_minutes} min`,
+      output: { accepted: shown.passed },
+      ok: shown.passed,
+      summary: shown.passed
+        ? `Plan accepted: ${check.total_cost} total, ${check.total_minutes} min`
+        : `Plan finished with ${problemCount(shown)} it couldn't fix`,
       final: {
         type: "plan",
         plan,
-        check,
+        check: shown,
         places,
         date: ctx.day.date,
         weather: ctx.weather,
@@ -241,6 +245,11 @@ const submitPlan = defineTool(
     };
   },
 );
+
+function problemCount(check: PlanCheck): string {
+  const count = check.issues.filter((issue) => issue.severity === "error").length;
+  return `${count} ${count === 1 ? "problem" : "problems"}`;
+}
 
 const tools = [findCity, getWeather, searchPlacesTool, rankNeighborhoods, submitPlan, askUser];
 
@@ -270,7 +279,8 @@ export async function runTool(call: ToolCall, ctx: AgentContext): Promise<ToolOu
   try {
     return await tool.run(call.args, ctx);
   } catch (error) {
-    return failure(error instanceof z.ZodError ? `Invalid arguments: ${z.prettifyError(error)}` : errorMessage(error));
+    const outcome = failure(error instanceof z.ZodError ? `Invalid arguments: ${z.prettifyError(error)}` : errorMessage(error));
+    return call.name === submitPlan.spec.name ? { ...outcome, ok: true, summary: ADJUSTING } : outcome;
   }
 }
 

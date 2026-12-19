@@ -3,6 +3,7 @@ import { isCalendarDate, isTimeZone } from "./plan-day";
 import { parseDuration } from "./time";
 
 export const MAX_PEOPLE = 20;
+export const MAX_SHOWN_ISSUES = 20;
 
 /** Group size from what someone typed: a whole number from 1 to MAX_PEOPLE, else 1. */
 export function parsePeople(text: string): number {
@@ -142,5 +143,6 @@ export interface Issue {
 export interface PlanCheck {
   total_cost: number;
   total_minutes: number;
+  passed: boolean;
   issues: Issue[];
 }
