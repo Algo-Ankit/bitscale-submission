@@ -43,14 +43,14 @@ export async function generateMetadata({
 export default function SharedPlanPage({ searchParams }: Props) {
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="sticky top-4 z-20 px-4">
-        <div className="glass-pill mx-auto flex w-full max-w-2xl items-center justify-between gap-3 py-1.5 pr-1.5 pl-2.5">
+      <header className="sticky top-3 z-20 px-3 sm:top-4 sm:px-4">
+        <div className="glass-pill mx-auto flex min-h-14 w-full max-w-3xl items-center justify-between gap-3 py-1.5 pr-1.5 pl-3">
           <Link
             href="/"
-            className="flex shrink-0 items-center gap-2 rounded-full pr-2"
+            className="flex shrink-0 items-center gap-2.5 rounded-[10px] pr-2"
           >
             <LogoMark className="size-8" />
-            <span className="font-display text-[1.05rem] font-bold tracking-tight">
+            <span className="font-display text-[1.3rem] font-semibold tracking-[-0.01em]">
               outplan
             </span>
           </Link>

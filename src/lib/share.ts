@@ -1,8 +1,9 @@
-import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from "lz-string";
+import { compressToEncodedURIComponent } from "lz-string";
 import { cache } from "react";
 import { z } from "zod";
 import type { AgentEvent } from "./agent/events";
 import { MAX_PEOPLE, MAX_SHOWN_ISSUES, planSchema } from "./domain";
+import { inflateShare } from "./lz-bounded";
 import { money } from "./money";
 import { isCalendarDate } from "./plan-day";
 
@@ -143,8 +144,8 @@ export function encodeShare({ result, budget, people, city }: ShareInput): strin
 function decode(encoded: string | undefined | null): SharedPlan | undefined {
   if (!encoded || encoded.length > MAX_SHARE_LENGTH) return undefined;
   try {
-    const json = decompressFromEncodedURIComponent(encoded);
-    if (!json || json.length > MAX_JSON_LENGTH) return undefined;
+    const json = inflateShare(encoded, MAX_JSON_LENGTH);
+    if (!json) return undefined;
     const parsed = sharedPlanSchema.safeParse(JSON.parse(json));
     return parsed.success ? parsed.data : undefined;
   } catch {
