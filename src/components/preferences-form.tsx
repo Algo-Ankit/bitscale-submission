@@ -3,8 +3,6 @@
 import { useState, useSyncExternalStore } from "react";
 import { MAX_PEOPLE, parsePeople, type Preferences } from "@/lib/domain";
 import { DEFAULT_TIMEZONE, dayChoicesFrom, defaultPlanDate, isTimeZone, pickPlanDate, todayIn } from "@/lib/plan-day";
-import { moodOf, skyScene } from "@/lib/sky";
-import { clockMinutes } from "@/lib/time";
 import { JsonImport } from "./json-import";
 import { PRESETS } from "./presets";
 
@@ -144,12 +142,6 @@ function sameValues(a: FormValues, b: FormValues): boolean {
   return (Object.keys(EMPTY_FORM) as (keyof FormValues)[]).every((key) => key === "date" || a[key] === b[key]);
 }
 
-function skySwatch(values: FormValues): string {
-  const hour = values.start_time ? clockMinutes(values.start_time) / 60 : 10;
-  const { top, horizon } = skyScene({ hour, mood: moodOf(values.mood) });
-  return `linear-gradient(160deg, ${top}, ${horizon})`;
-}
-
 export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmit }: Props) {
   const hasText = Object.entries(values).some(([key, v]) => key !== "date" && v.trim() !== "");
 
@@ -165,10 +157,10 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       <span className="field-label flex items-baseline justify-between gap-2">
         <span className="whitespace-nowrap">
           {field.label}
-          {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-sun align-middle" />}
+          {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
         </span>
         {field.note && (
-          <span className="truncate font-normal normal-case tracking-normal text-muted/70">{field.note}</span>
+          <span className="truncate font-normal normal-case tracking-normal text-muted">{field.note}</span>
         )}
       </span>
       <input
@@ -181,7 +173,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
         inputMode={field.type === "number" ? "numeric" : undefined}
         placeholder={field.placeholder}
         onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-[0.97rem] text-ink placeholder:text-muted/40 focus:outline-none"
+        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
       />
     </label>
   );
@@ -196,13 +188,13 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       }}
     >
       <div className="flex items-center justify-between gap-2">
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">Start from an example</p>
+        <p className="text-[13px] font-medium text-muted">Start from an example</p>
         {hasText && (
           <button
             type="button"
             disabled={disabled}
             onClick={() => onChange({ ...EMPTY_FORM, date: values.date })}
-            className="rounded-full px-2 py-0.5 text-xs font-medium text-muted transition-colors hover:bg-white/60 hover:text-ink disabled:opacity-40"
+            className="btn-text btn-text-sm"
           >
             Clear
           </button>
@@ -220,17 +212,8 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
               aria-pressed={active}
               onClick={() => onChange(presetValues)}
               {...previewProps(presetValues)}
-              className={`flex items-center gap-2 rounded-full py-1 pr-3 pl-1 text-xs font-medium transition-[color,background-color,box-shadow,transform] active:scale-[0.96] disabled:opacity-50 ${
-                active
-                  ? "bg-white text-ink shadow-[0_0_0_2px_var(--color-sun),0_4px_12px_-4px_rgb(60_40_110/0.3)]"
-                  : "bg-white/40 text-ink-2 hover:bg-white/75 hover:text-ink"
-              }`}
+              className="chip chip-sm"
             >
-              <span
-                aria-hidden
-                className="size-5 rounded-full shadow-[inset_0_0_0_1px_rgb(255_255_255/0.8)]"
-                style={{ background: skySwatch(presetValues) }}
-              />
               {preset.label}
             </button>
           );
@@ -238,10 +221,10 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       </div>
 
       <fieldset disabled={disabled} className="mt-5">
-        <legend className="flex w-full items-center justify-between font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
+        <legend className="flex w-full items-center justify-between text-[13px] font-medium text-muted">
           Where and when
           <span className="flex items-center gap-1 normal-case tracking-normal">
-            <span aria-hidden className="size-1.5 rounded-full bg-sun" />
+            <span aria-hidden className="size-1.5 rounded-full bg-accent" />
             required
           </span>
         </legend>
@@ -254,7 +237,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       </fieldset>
 
       <fieldset disabled={disabled} className="mt-5">
-        <legend className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">About you</legend>
+        <legend className="text-[13px] font-medium text-muted">About you</legend>
         <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Quick moods">
           {MOODS.map((mood) => {
             const next = { ...values, mood };
@@ -266,9 +249,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
                 aria-pressed={active}
                 onClick={() => onChange(next)}
                 {...previewProps(next)}
-                className={`rounded-full px-3 py-1 text-xs font-medium transition-[color,background-color,transform] active:scale-[0.94] ${
-                  active ? "bg-ink text-white" : "bg-white/40 text-ink-2 hover:bg-white/75 hover:text-ink"
-                }`}
+                className="chip"
               >
                 {mood}
               </button>
@@ -281,22 +262,10 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       <button
         type="submit"
         disabled={disabled}
-        className="submit-sheen mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-ink px-5 py-3.5 font-display text-base font-semibold text-white shadow-[0_10px_24px_-10px_rgb(29_26_51/0.7)] transition-[background-color,transform,box-shadow] hover:shadow-[0_14px_30px_-10px_rgb(29_26_51/0.8)] active:scale-[0.97] disabled:opacity-60"
+        aria-busy={disabled || undefined}
+        className="btn btn-primary btn-block mt-6"
       >
-        {disabled ? (
-          <>
-            <span aria-hidden className="relative grid size-4 place-items-center">
-              <span className="animate-ripple absolute inset-0 rounded-full bg-sun/60" />
-              <span className="size-3 rounded-full bg-sun" />
-            </span>
-            Planning your day…
-          </>
-        ) : (
-          <>
-            <span aria-hidden className="size-3 rounded-full bg-sun shadow-[0_0_12px_2px_rgb(240_176_44/0.7)]" />
-            Plan my day
-          </>
-        )}
+        {disabled ? "Planning your day…" : "Plan my day"}
       </button>
       <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
     </form>
@@ -322,9 +291,7 @@ function DayPicker({ values, onChange }: { values: FormValues; onChange(values: 
               type="button"
               aria-pressed={active}
               onClick={() => onChange({ ...values, date: choice.date })}
-              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,transform] active:scale-[0.94] ${
-                active ? "bg-ink text-white" : "bg-white/40 text-ink-2 hover:bg-white/75 hover:text-ink"
-              }`}
+              className="chip chip-sm"
             >
               {choice.label}
             </button>
@@ -361,7 +328,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
     <div className="field-cell col-span-2">
       <label htmlFor="area" className="field-label flex items-baseline justify-between gap-2">
         <span className="whitespace-nowrap">Starting from</span>
-        <span className="truncate font-normal normal-case tracking-normal text-muted/70">Optional</span>
+        <span className="truncate font-normal normal-case tracking-normal text-muted">Optional</span>
       </label>
       <input
         id="area"
@@ -369,7 +336,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
         value={values.area}
         placeholder="Sector 57, Indiranagar, Le Marais…"
         onChange={(event) => onChange({ ...values, area: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-[0.97rem] text-ink placeholder:text-muted/40 focus:outline-none"
+        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-muted focus:outline-none"
       />
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {usingDevice ? (
@@ -378,7 +345,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
             <button
               type="button"
               onClick={() => onChange({ ...values, origin: "" })}
-              className="rounded-full px-2 py-0.5 font-medium transition-colors hover:bg-white/60 hover:text-ink"
+              className="btn-text btn-text-sm"
             >
               Stop using it
             </button>
@@ -388,7 +355,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
             type="button"
             onClick={useMyLocation}
             disabled={locate.status === "locating"}
-            className="rounded-full bg-white/40 px-2.5 py-0.5 font-medium text-ink-2 transition-colors hover:bg-white/75 hover:text-ink disabled:opacity-60"
+            className="chip chip-sm"
           >
             {locate.status === "locating" ? "Finding you…" : "Use my location"}
           </button>

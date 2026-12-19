@@ -61,7 +61,7 @@ export default function SharedPlanPage({ searchParams }: Props) {
           </Link>
           <Link
             href="/"
-            className="rounded-full bg-ink px-4 py-2 text-sm font-medium text-white transition-[background-color,transform] hover:bg-ink/85 active:scale-[0.96]"
+            className="btn btn-primary btn-sm"
           >
             Plan your own
           </Link>
@@ -121,7 +121,7 @@ async function SharedPlan({ searchParams }: Props) {
       </p>
       <Link
         href="/"
-        className="mt-5 inline-block rounded-full bg-ink px-4 py-2 text-sm font-medium text-white"
+        className="btn btn-primary mt-5"
       >
         Plan your day
       </Link>
