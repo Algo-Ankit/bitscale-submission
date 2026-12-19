@@ -22,10 +22,10 @@ export async function generateMetadata({
 }: Props): Promise<Metadata> {
   const encoded = first((await searchParams).d);
   const shared = decodeShare(encoded);
-  if (!shared) return { title: "Saturday Planner", robots: { index: false } };
-  const title = `${shared.plan.headline} | Saturday Planner`;
+  if (!shared) return { title: "Outplan", robots: { index: false } };
+  const title = `${shared.plan.headline} | Outplan`;
   const cost = money(shared.check.total_cost, shared.country_code);
-  const day = dayLabel(shared.weather?.date) ?? "Saturday";
+  const day = dayLabel(shared.date ?? shared.weather?.date) ?? "A day out";
   const group = shared.people > 1 ? ` for ${shared.people}, ${cost} each` : `, ${cost}`;
   const description = `${day}: ${shared.plan.stops.length} stops${group}`.slice(0, 80);
   return {
@@ -56,7 +56,7 @@ export default function SharedPlanPage({ searchParams }: Props) {
           >
             <LogoMark className="size-8" />
             <span className="font-display text-[1.05rem] font-bold tracking-tight">
-              saturday
+              outplan
             </span>
           </Link>
           <Link
@@ -96,7 +96,7 @@ async function SharedPlan({ searchParams }: Props) {
         followStops
       />
       <p className="mb-1 text-sm font-medium text-ink-2">
-        {`${dayLabel(shared.weather?.date) ?? "A Saturday"}${shared.city ? ` in ${shared.city}` : ""}${
+        {`${dayLabel(shared.date ?? shared.weather?.date) ?? "A day out"}${shared.city ? ` in ${shared.city}` : ""}${
           shared.people > 1 ? ` for ${shared.people} people` : ""
         }, shared with you`}
       </p>
@@ -117,13 +117,13 @@ async function SharedPlan({ searchParams }: Props) {
       </h1>
       <p className="mx-auto mt-2 max-w-sm text-sm leading-relaxed text-muted">
         Part of the link was lost when it was copied. Ask for the link again, or
-        plan a Saturday of your own.
+        plan a day of your own.
       </p>
       <Link
         href="/"
         className="mt-5 inline-block rounded-full bg-ink px-4 py-2 text-sm font-medium text-white"
       >
-        Plan a Saturday
+        Plan your day
       </Link>
     </section>
   );

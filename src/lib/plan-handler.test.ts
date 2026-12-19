@@ -40,6 +40,16 @@ describe("POST /api/plan", () => {
     expect(await response.json()).toEqual({ error: "Say how long you're free, e.g. '4 hours'." });
   });
 
+  it("rejects a day that is not a real date, a bad zone, or a day already gone", async () => {
+    const send = (extra: object) => planHandler(deps)(post({ preferences: { ...validBody.preferences, ...extra } }));
+
+    expect((await send({ date: "2026-02-30" })).status).toBe(400);
+    expect(await (await send({ date: "2026-02-30" })).json()).toEqual({ error: "Pick a real day, e.g. 2026-12-20." });
+    expect(await (await send({ timezone: "Mars/Olympus" })).json()).toEqual({ error: "That time zone isn't recognised." });
+    expect(await (await send({ date: "2026-12-01" })).json()).toEqual({ error: "Pick today or a later day." });
+    expect((await send({ date: "2026-12-14", timezone: "Asia/Kolkata" })).status).toBe(200);
+  });
+
   it("reports a misconfigured server instead of crashing", async () => {
     const broken = () => {
       throw new Error("The server is missing GEMINI_API_KEY.");

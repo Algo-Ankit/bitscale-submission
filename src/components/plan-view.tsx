@@ -16,6 +16,8 @@ import { clockMinutes, formatClock, formatSpan } from "@/lib/time";
 import { hoursDuring, type StopForecast, stopForecast } from "@/lib/weather-advice";
 import { RiseWords } from "./rise-words";
 import { type MapStop, RouteMap } from "./route-map";
+import type { Weekday } from "@/lib/intelligence/opening-hours";
+import { plannedWeekday } from "@/lib/plan-day";
 
 type PlanStop = Plan["stops"][number];
 
@@ -59,6 +61,7 @@ function lightAt(start: string, weather?: Weather): string {
 export function PlanView({ result, budget, city, people = 1, onFeedback, share }: Props) {
   const { plan, check, places, weather, start, country_code: countryCode } = result;
   const notice = failedCheckNotice(check);
+  const day = plannedWeekday(result.date ?? weather?.date);
   const mapStops = useMemo(
     () =>
       plan.stops.flatMap((stop): MapStop[] =>
@@ -119,7 +122,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
         className="sky-band p-6 sm:p-8"
         style={{ "--sky": skyFor(plan.stops[0]?.start) } as CSSProperties}
       >
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2">Your Saturday itinerary</p>
+        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2">Your day plan</p>
         <h2 className="mt-1.5 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
           <RiseWords text={plan.headline} delay={80} />
         </h2>
@@ -204,7 +207,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
           {plan.stops.map((stop, i) => (
             <li key={`${i}-${stop.start}-${stop.title}`}>
               {i === 0 && start && startLeg && (
-                <StartHop label={start.label} first={stop} leg={startLeg} weather={weather} countryCode={countryCode} />
+                <StartHop label={start.label} first={stop} leg={startLeg} weather={weather} day={day} countryCode={countryCode} />
               )}
               {i > 0 && (
                 <Hop
@@ -213,6 +216,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                   next={stop}
                   leg={legBetween(plan.stops[i - 1], stop)}
                   weather={weather}
+                  day={day}
                   countryCode={countryCode}
                 />
               )}
@@ -223,6 +227,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                 city={city}
                 forecast={weather && stopForecast(weather, stop.start, stop.end)}
                 light={lightAt(stop.start, weather)}
+                day={day}
                 people={people}
                 cash={cash}
                 onFeedback={onFeedback}
@@ -530,6 +535,7 @@ interface StopProps {
   city?: string;
   forecast?: StopForecast;
   light: string;
+  day: Weekday;
   people: number;
   cash(amount: number): string;
   onFeedback?(feedback: StopFeedback): void;
@@ -542,7 +548,7 @@ const FORECAST_STYLE: Record<StopForecast["tone"], string> = {
   sunset: "bg-sun/15 text-sun-deep border-sun/40",
 };
 
-function Stop({ index, stop, place, city, forecast, light, people, cash, onFeedback }: StopProps) {
+function Stop({ index, stop, place, city, forecast, light, day, people, cash, onFeedback }: StopProps) {
   const [open, setOpen] = useState(false);
   const detailsId = useId();
   const breakdown = stop.cost_breakdown ?? [];
@@ -553,7 +559,7 @@ function Stop({ index, stop, place, city, forecast, light, people, cash, onFeedb
   const showAddress = Boolean(address && address.toLowerCase() !== place?.name.trim().toLowerCase());
   const arrives = index * STOP_STAGGER_MS;
   const minutes = clockMinutes(stop.end) - clockMinutes(stop.start);
-  const hours = openStatus(place?.details.opening_hours, "Sa", clockMinutes(stop.start), clockMinutes(stop.end));
+  const hours = openStatus(place?.details.opening_hours, day, clockMinutes(stop.start), clockMinutes(stop.end));
   const allIn = breakdown.some((entry) => ALL_IN_ITEM.test(entry.item));
 
   return (
@@ -852,6 +858,7 @@ function TravelPill({ index, children }: { index: number; children: ReactNode })
 
 function TravelModes({
   leg,
+  day,
   departAt,
   gap,
   rainChancePct,
@@ -859,6 +866,7 @@ function TravelModes({
   suffix,
 }: {
   leg: Leg;
+  day: Weekday;
   departAt: string;
   gap?: number;
   rainChancePct?: number;
@@ -866,6 +874,7 @@ function TravelModes({
   suffix?(suggested: TravelOption): string;
 }) {
   const { options, traffic } = travelOptions({
+    day,
     km: leg.km,
     walkMinutes: leg.minutes,
     baseDriveMinutes: leg.driveMinutes,
@@ -899,6 +908,7 @@ function Hop({
   next,
   leg,
   weather,
+  day,
   countryCode,
 }: {
   index: number;
@@ -906,6 +916,7 @@ function Hop({
   next: PlanStop;
   leg?: Leg;
   weather?: Weather;
+  day: Weekday;
   countryCode?: string;
 }) {
   return (
@@ -913,6 +924,7 @@ function Hop({
       {leg && leg.km > 0 ? (
         <TravelModes
           leg={leg}
+          day={day}
           departAt={previous.end}
           gap={clockMinutes(next.start) - clockMinutes(previous.end)}
           rainChancePct={maxRainChance(weather, previous.end, next.start)}
@@ -932,12 +944,14 @@ function StartHop({
   first,
   leg,
   weather,
+  day,
   countryCode,
 }: {
   label: string;
   first: PlanStop;
   leg: Leg;
   weather?: Weather;
+  day: Weekday;
   countryCode?: string;
 }) {
   const leaveBy = (option: TravelOption) =>
@@ -948,6 +962,7 @@ function StartHop({
       <span aria-hidden className="text-ink/25">/</span>
       <TravelModes
         leg={leg}
+        day={day}
         departAt={first.start}
         rainChancePct={maxRainChance(weather, first.start, first.end)}
         countryCode={countryCode}

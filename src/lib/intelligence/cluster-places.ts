@@ -3,6 +3,7 @@ import type { Bounds, Place } from "../domain";
 import { distanceKm } from "../geo";
 import { clockMinutes } from "../time";
 import { LIKELY_RAIN_PCT } from "../weather-advice";
+import type { Weekday } from "./opening-hours";
 import type { TrafficLevel } from "./traffic";
 import { type TravelOption, travelOptions } from "./travel-modes";
 
@@ -12,6 +13,7 @@ interface Point {
 }
 
 export interface ClusterOptions {
+  day: Weekday;
   places: Iterable<Place>;
   placeQueries: ReadonlyMap<string, ReadonlySet<string>>;
   constraints?: string[];
@@ -106,6 +108,7 @@ export function extractExcludedNames(clarifications: { answer: string }[]): stri
 }
 
 export function clusterPlaces({
+  day,
   places,
   placeQueries,
   constraints = [],
@@ -171,7 +174,7 @@ export function clusterPlaces({
       originKm: origin && Math.min(...ordered.map((place) => distanceKm(origin, place))),
     });
 
-    const travel = (km: number) => travelOptions({ km, departAt, rainChancePct: departRainPct, countryCode });
+    const travel = (km: number) => travelOptions({ day, km, departAt, rainChancePct: departRainPct, countryCode });
     const hops: ClusterHop[] = ordered.slice(1).map((to, i) => {
       const from = ordered[i];
       const km = round2(distanceKm(from, to));

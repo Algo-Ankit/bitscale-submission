@@ -25,7 +25,7 @@ const places = new Map([cubbonPark, cafeNearby].map((p) => [p.id, p]));
 
 function plan(stops: Partial<Plan["stops"][number]>[], travel_cost = 100): Plan {
   return {
-    headline: "Slow Saturday",
+    headline: "Slow day",
     summary: "Easy and green.",
     travel_cost,
     tradeoffs: [],
@@ -47,7 +47,7 @@ function plan(stops: Partial<Plan["stops"][number]>[], travel_cost = 100): Plan 
   };
 }
 
-const rules = { budget: 2000, availableMinutes: 60, places, constraints: [] as string[] };
+const rules = { budget: 2000, availableMinutes: 60, places, constraints: [] as string[], day: "Sa" as const };
 const fourHours = { ...rules, availableMinutes: 240 };
 
 describe("validatePlan", () => {
@@ -200,6 +200,27 @@ describe("validatePlan", () => {
     expect(check.issues).toEqual([
       { severity: "error", message: '"Mystery bar" uses unknown place_id "osm:node/999". Only use ids returned by search_places.' },
     ]);
+  });
+
+  it("checks opening hours on the day being planned", () => {
+    const shut: Place = { ...cafeNearby, id: "osm:node/4", details: { opening_hours: "Tu-Su 10:00-22:00" } };
+    const monday = { ...rules, day: "Mo" as const, places: new Map([...places, [shut.id, shut]]) };
+
+    expect(validatePlan(plan([{ title: "Lunch", place_id: shut.id, start: "11:00", end: "12:00" }]), monday).issues).toContainEqual({
+      severity: "error",
+      message: '"Lunch" (Matteo) is closed on Monday 11:00-12:00 (hours: Tu-Su 10:00-22:00). Move it to an open slot or pick another place.',
+    });
+    expect(validatePlan(plan([{ title: "Lunch", place_id: shut.id, start: "11:00", end: "12:00" }]), { ...monday, day: "Tu" }).issues).toEqual([]);
+  });
+
+  it("refuses a plan for today that starts before the user can get going", () => {
+    const today = { ...rules, notBefore: "10:30" };
+
+    expect(validatePlan(plan([{ start: "10:00", end: "11:00" }]), today).issues).toContainEqual({
+      severity: "error",
+      message: "This plan is for today, so the first stop must start at 10:30 or later, not 10:00.",
+    });
+    expect(validatePlan(plan([{ start: "10:30", end: "11:30" }]), today).issues).toEqual([]);
   });
 
   it("rejects a stop at a place that is closed or only partly open at that hour", () => {
@@ -454,7 +475,7 @@ describe("validatePlan", () => {
     expect(energeticAllowed.issues).toEqual([]);
   });
 
-  it("increases required travel allowance during Saturday peak evening traffic and rain", () => {
+  it("increases required travel allowance during Saturday weekend peak evening traffic and rain", () => {
     const midtown: Place = { ...cafeNearby, id: "osm:node/22", name: "Evening Cafe", lat: cubbonPark.lat + 0.0216, lon: cubbonPark.lon };
     const map = new Map([...places, [midtown.id, midtown]]);
     const rainyEvening = [{ time: "18:00", conditions: "rain", temp_c: 20, rain_chance_pct: 80 }];

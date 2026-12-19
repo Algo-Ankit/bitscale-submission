@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import type { AgentEvent } from "../src/lib/agent/events";
 import type { Place, Plan } from "../src/lib/domain";
-import { type EvalCase, gradeRun } from "./graders";
+import { resolvePlanDay } from "../src/lib/plan-day";
+import { parseDuration } from "../src/lib/time";
+import { CASES } from "./cases";
+import { type EvalCase, evalRequest, gradeRun } from "./graders";
 
 const veggie: Place = {
   id: "N1",
@@ -165,5 +168,17 @@ describe("gradeRun", () => {
 
     expect(failed(gradeRun(replaceCase, [planEvent(goodStops)]))).toEqual(["replaces rejected stop"]);
     expect(failed(gradeRun(replaceCase, [planEvent(replacedStops)]))).toEqual([]);
+  });
+});
+
+describe("evalRequest", () => {
+  it("plans every case for the coming Saturday after today, so runs never hit today's clock", () => {
+    const now = new Date("2026-12-19T16:00:00Z");
+    for (const evalCase of CASES) {
+      const request = evalRequest(evalCase, now);
+      expect(request.preferences.date).toBe("2026-12-26");
+      const minutes = parseDuration(request.preferences.available_time) ?? 0;
+      expect(resolvePlanDay(request.preferences, minutes, now)).toMatchObject({ ok: true, day: { today: false } });
+    }
   });
 });

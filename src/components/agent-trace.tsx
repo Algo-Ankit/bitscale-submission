@@ -9,9 +9,9 @@ type Args = Record<string, unknown>;
 const STEP_LABELS: Record<string, (args: Args) => string> = {
   locate_start: (args) => (args.area ? `Find ${args.area}` : "Use your current location"),
   find_city: (args) => `Find ${args.city}`,
-  get_weather: () => "Check Saturday's forecast",
+  get_weather: () => "Check the day's forecast",
   search_places: (args) => `Search for “${args.query}”`,
-  rank_neighborhoods: () => "Cluster venues & check Saturday traffic",
+  rank_neighborhoods: () => "Cluster venues & check traffic for the day",
   submit_plan: () => "Check budget, time and travel",
   ask_user: () => "Ask you a question",
 };
@@ -19,7 +19,7 @@ const STEP_LABELS: Record<string, (args: Args) => string> = {
 const NOW_LABELS: Record<string, (args: Args) => string> = {
   locate_start: (args) => (args.area ? `Finding ${args.area}` : "Finding where you are"),
   find_city: (args) => `Finding ${args.city} on the map`,
-  get_weather: () => "Reading Saturday's forecast, hour by hour",
+  get_weather: () => "Reading the day's forecast, hour by hour",
   search_places: (args) => `Looking for ${args.query}`,
   rank_neighborhoods: () => "Grouping places by neighbourhood and traffic",
   submit_plan: () => "Checking budget, time and travel",
@@ -85,7 +85,7 @@ function LivePlanning({ steps, progress }: { steps: Step[]; progress: number }) 
           <DayArc progress={progress} live className="w-24 shrink-0 sm:w-28" />
           <div className="min-w-0">
             <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">
-              Planning your Saturday · <Elapsed />
+              Planning your day · <Elapsed />
             </p>
             <p
               key={now}
