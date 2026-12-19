@@ -77,6 +77,7 @@ const findCity = defineTool(
   "Look up a city by name. Returns up to 3 candidates with coordinates, largest places first.",
   z.object({ city: z.string() }),
   async ({ city }, ctx) => {
+    ctx.clearCityLeader = undefined;
     const found = await lookup(ctx, "city", [city], (fetchFn) => findCities(city, fetchFn));
     if (found[0]?.country_code) ctx.countryCode = found[0].country_code;
     ctx.clearCityLeader = found.length === 1 || found[0]?.largest ? found[0] : undefined;
