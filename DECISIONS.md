@@ -477,7 +477,23 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 - **Simulated result:** 16 s to 14.6 s for a first plan, 9.5 s for a repeat or refine.
 - **Not done here, each needs a live eval first:** a lower Gemini thinking level, running `rank_neighborhoods` without its own AI turn, and fixing small timing slips without a resubmit.
 
-## 041 — Forecast up front for the clear biggest city (PERF-02)
+## 041 — Search, share previews and visitor stats (EP-06)
+
+- **One home:** titles, descriptions, robots, sitemap and JSON-LD live in `src/lib/seo.ts`, so screen
+  redesigns don't touch them. The canonical site is https://outplan.vercel.app, switchable with
+  `NEXT_PUBLIC_SITE_URL` (https only). Canonical is set per page, never in the root layout.
+- **Shared plans:** stay `noindex` and out of the sitemap, but are not blocked in robots.txt, because
+  chat and social preview bots obey robots.txt and would show no card.
+- **Share cards:** one editorial card (paper, ink, terracotta, Fraunces and Plus Jakarta Sans) for the
+  home page and for each shared plan. Font files are bundled under OFL; Jakarta latin-ext carries ₹.
+- **Visitor stats:** Vercel Web Analytics, which sets no cookies. The query and hash are stripped
+  before a visit is sent, so the plan inside a share link never leaves the browser through it.
+- **Referrer:** `/p` sends `Referrer-Policy: no-referrer`, so the plan in its address never reaches
+  analytics or other sites as a referrer. The OpenStreetMap fallback tiles ask for `strict-origin`,
+  which sends only the site's origin, as OSM's tile policy wants.
+- **Search Console:** `GOOGLE_SITE_VERIFICATION` adds Google's verification tag without a code change.
+
+## 042 — Forecast up front for the clear biggest city (PERF-02)
 - **Why:** live, "Bangalore" matched three places, so the forecast waited for the AI's pick and the AI spent a step on it.
 - **Rule:** `findCities` marks its first answer `largest` when it clearly leads: it is a bigger kind of place than the next match (a city over towns or villages), or the same kind and at least 1.5 times as well known by Nominatim's importance. The forecast is then read before the AI starts, as for a single match. Springfield (Illinois 0.6 against Missouri 0.5), ties, and a runner-up whose importance is unknown (Photon gives none) stay with the AI. After the user answers a question the leader rule is off, since the answer may name another city; a lone match still gets its forecast. The mark stays inside the server: the AI never sees it, so it cannot sway which city the AI picks.
 - **Safety:** the forecast says which place it is for, and the prompt already tells the AI to read the weather again if it picks another match.
