@@ -53,10 +53,11 @@ export function useStopInView(enabled: boolean): number | undefined {
 /**
  * The page's paper follows the time of day: warm in the morning, neutral at noon, amber in the evening.
  * While a day plan is on screen it follows the stop in the middle of the screen as you scroll.
- * A plan that mostly happens after dark switches the whole page to the night theme.
+ * A plan that mostly happens after dark switches the whole page to the night theme. The theme keys off
+ * a marker rendered here, so a shared night plan is dark from the first paint, before any script runs.
  */
-export function Sky({ hour, window: span, followStops }: SkyProps) {
-  const night = followStops && planIsNight(span);
+export function Sky({ hour, window: span, followStops, night: keepNight }: SkyProps & { night?: boolean }) {
+  const night = keepNight ?? (followStops && planIsNight(span));
   const focus = useStopInView(followStops && !night);
   const tint = night ? PAPER_TINTS.night : dayPaperTint(focus ?? hour);
   useEffect(() => {
@@ -66,13 +67,5 @@ export function Sky({ hour, window: span, followStops }: SkyProps) {
       root.style.removeProperty("--tint");
     };
   }, [tint]);
-  useEffect(() => {
-    if (!night) return;
-    const root = document.documentElement;
-    root.dataset.theme = "night";
-    return () => {
-      delete root.dataset.theme;
-    };
-  }, [night]);
-  return null;
+  return night ? <span data-night hidden /> : null;
 }

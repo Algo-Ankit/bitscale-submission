@@ -21,6 +21,12 @@ describe("requestSummary", () => {
     expect(summary.when).toBe("4 hours");
   });
 
+  it("says when the day starts if a start time was asked for", () => {
+    expect(requestSummary({ ...BASE, date: "2026-12-20", start_time: "19:30" }).when).toBe(
+      "Sun 20 Dec · 4 hours from 7:30 PM",
+    );
+  });
+
   it("uses plain numbers outside India", () => {
     expect(requestSummary({ ...BASE, city: "Paris", budget: 40 }).spend).toBe("40 per person");
   });

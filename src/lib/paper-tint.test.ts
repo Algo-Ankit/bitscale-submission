@@ -68,5 +68,6 @@ describe("planIsNight", () => {
     expect(planIsNight({ from: Number.NaN, to: 20 })).toBe(false);
     expect(planIsNight({ from: 20, to: 20 })).toBe(true);
     expect(planIsNight({ from: 12, to: 12 })).toBe(false);
+    expect(planIsNight({ from: 0, to: 1e9 })).toBe(false);
   });
 });

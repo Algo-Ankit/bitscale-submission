@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
+import { planIsNight } from "@/lib/paper-tint";
 import { readNdjson } from "@/lib/read-ndjson";
 import { mergeAnswers, mergeExcluded, REFINE_QUESTION, replaceRequest, retryArgs } from "@/lib/refine";
 import { moodOf } from "@/lib/sky";
@@ -77,6 +78,7 @@ export function Planner() {
   const [seconds, setSeconds] = useState<number>();
   const [runId, setRunId] = useState(0);
   const [editing, setEditing] = useState(true);
+  const [night, setNight] = useState(false);
   const startedAt = useRef(0);
   const results = useRef<HTMLDivElement>(null);
   const formColumn = useRef<HTMLDivElement>(null);
@@ -89,7 +91,8 @@ export function Planner() {
     setRequest({ preferences, clarifications, exclude_place_ids });
     startedAt.current = Date.now();
     const top = results.current?.getBoundingClientRect().top;
-    if (top !== undefined && (top < 0 || top > window.innerHeight * 0.6)) {
+    const phone = window.matchMedia("(max-width: 1023px)").matches;
+    if (top !== undefined && (phone || top < 0 || top > window.innerHeight * 0.6)) {
       results.current?.scrollIntoView({ behavior: "smooth" });
     }
     const received: AgentEvent[] = [];
@@ -109,7 +112,10 @@ export function Planner() {
       for await (const event of readNdjson<AgentEvent>(response.body)) {
         received.push(event);
         setEvents((previous) => [...previous, event]);
-        if (event.type === "plan") setEditing(false);
+        if (event.type === "plan") {
+          setEditing(false);
+          setNight(planIsNight(skyFor(preferences, [event], false).window));
+        }
       }
       const unfinished = unfinishedRunError(received);
       if (unfinished) setEvents((previous) => [...previous, unfinished]);
@@ -131,12 +137,15 @@ export function Planner() {
 
   function edit() {
     setEditing(true);
-    requestAnimationFrame(() => formColumn.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+    requestAnimationFrame(() => {
+      formColumn.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      formColumn.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    });
   }
 
   return (
     <div className={`grid gap-6 lg:items-start lg:gap-8 ${folded ? "lg:grid-cols-[19rem_1fr]" : "lg:grid-cols-[27rem_1fr]"}`}>
-      <Sky {...skyFor(wish, events, running)} />
+      <Sky {...skyFor(wish, events, running)} night={night} />
       <div ref={formColumn} className={`min-w-0 scroll-mt-24 ${folded ? "lg:sticky lg:top-24" : ""}`}>
         {folded && request && (
           <div className="hidden lg:block">
@@ -149,7 +158,10 @@ export function Planner() {
             disabled={running}
             onChange={setForm}
             onPreview={setPreview}
-            onSubmit={() => plan(withPlanDay(toPreferences(form)), [])}
+            onSubmit={() => {
+              setNight(false);
+              plan(withPlanDay(toPreferences(form)), []);
+            }}
           />
         </div>
       </div>

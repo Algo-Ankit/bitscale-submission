@@ -54,6 +54,7 @@ export function planIsNight(window: { from: number; to: number } | undefined): b
   const from = Math.round(window.from * 60);
   let to = Math.round(window.to * 60);
   if (to < from) to += 24 * 60;
+  to = Math.min(to, from + 24 * 60);
   if (to === from) return isNightHour(window.from);
   let night = 0;
   for (let minute = from; minute < to; minute++) if (isNightHour(minute / 60)) night++;

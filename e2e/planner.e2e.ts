@@ -161,14 +161,19 @@ test("an evening plan keeps its evening times", async ({ page, planApi }) => {
 
 test("a plan that happens after dark turns the page to night, and a day plan turns it back", async ({ page, planApi }) => {
   planApi.reply([NIGHT_PLAN], [DAY_PLAN]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await fillRequired(page, { city: "Bangalore", time: "3 hours", budget: "2000" });
   await submitPlan(page);
   await expectPlan(page, NIGHT_PLAN.plan.headline);
-  await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
+  await expect(page.locator("[data-night]")).toHaveCount(1);
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(243, 236, 227)");
+  // Both strokes of the route draw themselves in, in either theme.
+  await expect(page.locator(".route-line")).toHaveCSS("animation-name", "route-draw");
+  await expect(page.locator(".route-casing")).toHaveCSS("animation-name", "route-draw");
 
   await page.getByRole("button", { name: "Different places" }).click();
   await expectPlan(page, DAY_PLAN.plan.headline);
-  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "night");
+  await expect(page.locator("[data-night]")).toHaveCount(0);
 });
 
 test("on a wide screen a finished plan folds the form into a short card that opens it again", async ({
@@ -182,12 +187,23 @@ test("on a wide screen a finished plan folds the form into a short card that ope
   await submitPlan(page);
   await expectPlan(page, DAY_PLAN.plan.headline);
 
-  const card = page.getByRole("region", { name: "Bangalore" });
+  const card = page.getByRole("region", { name: "Your request" });
   await expect(card).toContainText("4 hours");
   await expect(card).toContainText("₹2,000 per person");
   await expect(page.getByLabel("City")).toBeHidden();
 
-  await card.getByRole("button", { name: "Change details" }).click();
+  const map = page.getByRole("region", { name: "Map" });
+  await card.getByRole("button", { name: "Change details" }).press("Enter");
   await expect(page.getByLabel("City")).toHaveValue("Bangalore");
-  await expect(page.getByLabel("City")).toBeVisible();
+  await expect(page.getByLabel("City")).toBeFocused();
+
+  // The plan column narrows; the map reframes so every pin stays inside it.
+  await expect(async () => {
+    const box = await map.locator(".leaflet-container").boundingBox();
+    for (const pin of await map.locator(".map-pin").all()) {
+      const spot = await pin.boundingBox();
+      expect(spot!.x).toBeGreaterThanOrEqual(box!.x);
+      expect(spot!.x + spot!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    }
+  }).toPass();
 });

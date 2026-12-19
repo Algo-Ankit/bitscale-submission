@@ -17,9 +17,9 @@ export function RequestCard({ preferences, disabled, onEdit }: Props) {
     ["Mood", summary.mood],
   ];
   return (
-    <section aria-labelledby="request-card-title" className="glass animate-rise p-5">
+    <section aria-label="Your request" className="glass animate-rise p-5">
       <p className="text-[13px] text-muted">You asked for</p>
-      <h2 id="request-card-title" className="mt-0.5 font-display text-xl font-semibold tracking-[-0.01em] text-ink">
+      <h2 className="mt-0.5 font-display text-xl font-semibold tracking-[-0.01em] text-ink">
         {summary.place}
       </h2>
       <dl className="mt-3 space-y-2 text-sm">

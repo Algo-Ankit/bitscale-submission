@@ -7,7 +7,7 @@
   filter: grayscale(0.55) sepia(0.28) saturate(0.85) brightness(1.04) contrast(0.92);
 }
 
-:root[data-theme="night"] .route-map .leaflet-tile-pane {
+:root:has([data-night]) .route-map .leaflet-tile-pane {
   filter: invert(1) hue-rotate(180deg) grayscale(0.55) sepia(0.18) brightness(0.86) contrast(0.88);
 }
 
@@ -17,7 +17,7 @@
 
 .route-map {
   position: relative;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-ink) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--shade) 10%, transparent);
 }
 
 /* A soft paper edge so the map sits in the card instead of on it. */
@@ -35,7 +35,7 @@
   border: 1px solid color-mix(in srgb, var(--hl) 55%, transparent);
   border-radius: 12px;
   overflow: hidden;
-  box-shadow: 0 8px 24px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--shade) 12%, transparent);
 }
 
 .leaflet-control-zoom.leaflet-bar a {
@@ -43,19 +43,19 @@
   height: 34px;
   line-height: 34px;
   color: var(--color-ink);
-  background: color-mix(in srgb, var(--color-surface) 62%, transparent);
+  background: color-mix(in srgb, var(--sheet) 62%, transparent);
   -webkit-backdrop-filter: blur(16px);
   backdrop-filter: blur(16px);
   border-bottom-color: color-mix(in srgb, var(--color-ink) 10%, transparent);
 }
 
 .leaflet-control-zoom.leaflet-bar a:hover {
-  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
+  background: color-mix(in srgb, var(--sheet) 85%, transparent);
   color: var(--color-ink);
 }
 
-.leaflet-control-attribution {
-  background: color-mix(in srgb, var(--color-surface) 78%, transparent);
+.route-map .leaflet-control-attribution {
+  background: color-mix(in srgb, var(--sheet) 78%, transparent);
   color: var(--color-muted);
   font-size: 10px;
   -webkit-backdrop-filter: blur(6px);
@@ -70,8 +70,8 @@
   border-radius: 50%;
   background: var(--color-accent);
   box-shadow:
-    0 0 0 2.5px var(--color-surface),
-    0 6px 14px -6px color-mix(in srgb, var(--color-ink) 60%, transparent);
+    0 0 0 2.5px var(--sheet),
+    0 6px 14px -6px color-mix(in srgb, var(--shade) 60%, transparent);
   color: var(--color-on-accent);
   font-family: var(--font-sans);
   font-size: 13px;
@@ -98,7 +98,7 @@
   height: 8px;
   border-radius: 50%;
   background: var(--color-accent);
-  box-shadow: 0 0 0 2px var(--color-surface);
+  box-shadow: 0 0 0 2px var(--sheet);
 }
 
 .map-pin:hover {
@@ -113,15 +113,15 @@
 }
 
 /* The ink route: 1.8s, like ink soaking along the streets. Each path has pathLength=1. */
-.route-line,
 .route-map .route-casing {
-  stroke: var(--color-surface);
+  stroke: var(--sheet);
 }
 
 .route-map .route-line {
   stroke: var(--color-accent);
 }
 
+.route-line,
 .route-casing {
   stroke-dasharray: 1 1;
   /* Keep the easing in step with INK_EASE in src/lib/ink-timing.ts. */
@@ -153,12 +153,12 @@
 .route-map-popup .leaflet-popup-content-wrapper {
   padding: 0;
   border-radius: 20px;
-  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
+  background: color-mix(in srgb, var(--sheet) 90%, transparent);
   -webkit-backdrop-filter: blur(24px) saturate(140%);
   backdrop-filter: blur(24px) saturate(140%);
   color: var(--color-ink);
   border: 1px solid color-mix(in srgb, var(--hl) 55%, transparent);
-  box-shadow: 0 8px 32px color-mix(in srgb, var(--color-ink) 16%, transparent);
+  box-shadow: 0 8px 32px color-mix(in srgb, var(--shade) 16%, transparent);
   overflow: hidden;
   animation: popup-in 260ms cubic-bezier(0.34, 1.5, 0.5, 1);
   transform-origin: 50% 100%;
@@ -179,8 +179,8 @@
 }
 
 .route-map-popup .leaflet-popup-tip {
-  background: color-mix(in srgb, var(--color-surface) 90%, transparent);
-  box-shadow: 0 4px 10px color-mix(in srgb, var(--color-ink) 12%, transparent);
+  background: color-mix(in srgb, var(--sheet) 90%, transparent);
+  box-shadow: 0 4px 10px color-mix(in srgb, var(--shade) 12%, transparent);
 }
 
 .leaflet-container .route-map-popup a.leaflet-popup-close-button {
@@ -402,8 +402,8 @@
   bottom: 7px;
   padding: 2px 7px;
   border-radius: 8px;
-  background: color-mix(in srgb, var(--color-ink) 72%, transparent);
-  color: var(--surface-hi);
+  background: rgb(31 26 23 / 0.72);
+  color: #ffffff;
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -608,4 +608,8 @@
 /* Before tiles arrive the map shows plain paper, never Leaflet's grey. */
 .route-map.leaflet-container {
   background: var(--color-paper-2);
+}
+
+.route-map .leaflet-control-attribution a {
+  color: var(--color-ink-2);
 }

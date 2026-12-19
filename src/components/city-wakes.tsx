@@ -19,8 +19,8 @@ export function CityWakes({ progress }: { progress: number }) {
   return (
     <svg viewBox="0 0 320 140" className="city-wakes block h-auto w-full" aria-hidden>
       <rect width="320" height="140" className="fill-paper-2" />
-      <path d="M232 92c14-10 34-8 40 4s-6 26-24 24-28-18-16-28z" className="fill-[#c9d8da] opacity-70" />
-      <path d="M30 86c18-8 40-2 44 12s-14 22-32 18-24-22-12-30z" className="fill-[#dce3c8]" />
+      <path d="M232 92c14-10 34-8 40 4s-6 26-24 24-28-18-16-28z" className="fill-[var(--water)] opacity-70" />
+      <path d="M30 86c18-8 40-2 44 12s-14 22-32 18-24-22-12-30z" className="fill-[var(--park)]" />
       {STREETS.map((d) => (
         <path key={d} d={d} className="city-street" />
       ))}

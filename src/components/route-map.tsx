@@ -475,6 +475,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
   useEffect(() => {
     let cancelled = false;
     let map: import("leaflet").Map | undefined;
+    let resize: ResizeObserver | undefined;
     import("leaflet").then((L) => {
       if (cancelled || !container.current) return;
       const mapContainer = container.current;
@@ -601,16 +602,30 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       map.invalidateSize();
       const points = stops.map(({ place }): [number, number] => [place.lat, place.lon]);
       const allPoints: [number, number][] = [...points, ...route.path];
-      if (points.length === 1) {
-        map.setView(points[0], 15);
-      } else if (allPoints.length > 1) {
-        map.fitBounds(L.latLngBounds(allPoints), { paddingTopLeft: [52, 52], paddingBottomRight: [52, 72], maxZoom: 16 });
-      }
+      const leaflet = map;
+      const frame = () => {
+        if (points.length === 1) {
+          leaflet.setView(points[0], 15);
+        } else if (allPoints.length > 1) {
+          leaflet.fitBounds(L.latLngBounds(allPoints), { paddingTopLeft: [52, 52], paddingBottomRight: [52, 72], maxZoom: 16 });
+        }
+      };
+      frame();
       spread();
       map.on("zoomend", spread);
+      // The column can change width with the plan still on screen (the form folds or opens again).
+      let width = mapContainer.clientWidth;
+      resize = new ResizeObserver(() => {
+        if (cancelled || mapContainer.clientWidth === width) return;
+        width = mapContainer.clientWidth;
+        leaflet.invalidateSize();
+        frame();
+      });
+      resize.observe(mapContainer);
     });
     return () => {
       cancelled = true;
+      resize?.disconnect();
       map?.remove();
     };
   }, [stops, route, city, idPrefix]);

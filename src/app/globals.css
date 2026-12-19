@@ -15,7 +15,7 @@
   --color-accent: #b84d26;
   --color-accent-press: #a44322;
   --color-accent-text: #a44322;
-  --color-on-accent: var(--color-surface);
+  --color-on-accent: #fff8f0;
   --color-gold: #e9a23b;
   --color-dusk: #8e86b5;
   --color-sun: #b84d26;
@@ -40,6 +40,11 @@
   --route-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14'%3E%3Ccircle cx='2.2' cy='10.5' r='1.9'/%3E%3Ccircle cx='11.8' cy='3.5' r='1.9'/%3E%3Cpath d='M2.6 8.6C4 3.2 9.6 10.8 11.4 5.4' fill='none' stroke='%23000' stroke-width='1.5' stroke-linecap='round'/%3E%3C/svg%3E");
   --tint: var(--color-paper);
   --hl: #ffffff;
+  --sheet: #fff8f0;
+  --shade: #1f1a17;
+  --street: #fffdf8;
+  --water: #c9d8da;
+  --park: #dce3c8;
   --surface-hi: #ffffff;
   --btn-disabled: #e7ddcf;
   --press-bg: #f1e8db;
@@ -52,7 +57,7 @@
  * Night: a plan that mostly happens after dark turns the paper to ink. Same layout and accent family,
  * every text colour still passes WCAG AA on paper and on surface.
  */
-:root[data-theme="night"] {
+:root:has([data-night]) {
   --color-paper: #0f1014;
   --color-paper-2: #1b1c22;
   --color-surface: #16171c;
@@ -70,6 +75,11 @@
   --color-alert: #ee9070;
   --color-rain: #8cb6d8;
   --hl: rgb(255 255 255 / 0.1);
+  --sheet: #16171c;
+  --shade: #000000;
+  --street: #2a2b33;
+  --water: #1d2a33;
+  --park: #1f2a22;
   --surface-hi: #24252c;
   --btn-disabled: #26272e;
   --press-bg: #23242b;
@@ -78,17 +88,17 @@
   color-scheme: dark;
 }
 
-:root[data-theme="night"] body::before {
+:root:has([data-night]) body::before {
   mix-blend-mode: soft-light;
   opacity: 0.08;
 }
 
 /* At night the arc band is a deep dusk blue and the sun on it is a crescent moon. */
-:root[data-theme="night"] .sun-arc {
+:root:has([data-night]) .sun-arc {
   background: color-mix(in srgb, #2b2e4a 55%, var(--color-surface));
 }
 
-:root[data-theme="night"] .sun-arc-sun {
+:root:has([data-night]) .sun-arc-sun {
   background: transparent;
   box-shadow:
     inset -5px 2px 0 0 #f3e3c2,
@@ -104,7 +114,9 @@ body {
   background: var(--tint);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  transition: background-color 300ms var(--ease-io);
+  transition:
+    background-color 300ms var(--ease-io),
+    color 300ms var(--ease-io);
 }
 
 /* Paper grain over the whole page: quiet texture at 5%, multiplied, under all content. */
@@ -159,8 +171,8 @@ h3,
   border-radius: 20px;
   box-shadow:
     0 1px 0 color-mix(in srgb, var(--hl) 70%, transparent) inset,
-    0 1px 2px color-mix(in srgb, var(--color-ink) 4%, transparent),
-    0 18px 40px -28px color-mix(in srgb, var(--color-ink) 28%, transparent);
+    0 1px 2px color-mix(in srgb, var(--shade) 4%, transparent),
+    0 18px 40px -28px color-mix(in srgb, var(--shade) 28%, transparent);
 }
 
 .glass-pill {
@@ -169,7 +181,7 @@ h3,
   backdrop-filter: blur(10px);
   border: 1px solid color-mix(in srgb, var(--color-ink) 9%, transparent);
   border-radius: 16px;
-  box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--color-ink) 35%, transparent);
+  box-shadow: 0 10px 30px -22px color-mix(in srgb, var(--shade) 35%, transparent);
 }
 
 /* ---------- Ink and paper buttons ---------- */
@@ -235,7 +247,7 @@ h3,
   color: var(--color-on-accent);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--hl) 22%, transparent),
-    inset 0 -2px 0 color-mix(in srgb, var(--color-ink) 18%, transparent),
+    inset 0 -2px 0 color-mix(in srgb, var(--shade) 18%, transparent),
     0 8px 18px -10px color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 
@@ -268,7 +280,7 @@ h3,
   background-color: var(--color-accent-press);
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, var(--hl) 18%, transparent),
-    inset 0 -1px 0 color-mix(in srgb, var(--color-ink) 18%, transparent),
+    inset 0 -1px 0 color-mix(in srgb, var(--shade) 18%, transparent),
     0 2px 6px -3px color-mix(in srgb, var(--color-accent) 40%, transparent);
 }
 
@@ -311,7 +323,7 @@ h3,
   color: var(--color-ink);
   font-weight: 500;
   border: 1px solid color-mix(in srgb, var(--color-ink) 16%, transparent);
-  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--color-ink) 10%, transparent);
+  box-shadow: inset 0 -1px 0 color-mix(in srgb, var(--shade) 10%, transparent);
 }
 
 .btn-secondary:not(.btn-sm) {
@@ -753,7 +765,7 @@ textarea.field {
 /* City wakes up (planning): ink dots fade on, drift into neighbourhoods, the chosen few glow. */
 .city-street {
   fill: none;
-  stroke: #fffdf8;
+  stroke: var(--street);
   stroke-width: 3;
   stroke-linecap: round;
 }
