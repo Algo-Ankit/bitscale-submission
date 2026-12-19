@@ -37,3 +37,16 @@ describe("inkArrivalMs", () => {
     expect(INK_EASE).toMatch(/^cubic-bezier\(/);
   });
 });
+
+describe("routeFractions on a loop", () => {
+  it("puts a last stop that is also the start at the end of the route", () => {
+    const loop: [number, number][] = [
+      [0, 0],
+      [0, 1],
+      [1, 1],
+      [1, 0],
+      [0, 0],
+    ];
+    expect(routeFractions(loop, [[0, 0], [0, 1], [1, 1], [0, 0]])).toEqual([0, 0.25, 0.5, 1]);
+  });
+});

@@ -33,12 +33,12 @@ export function routeFractions(path: LatLon[], stops: LatLon[]): number[] {
   for (let i = 1; i < path.length; i++) along.push(along[i - 1] + step(path[i - 1], path[i]));
   const total = along.at(-1) ?? 0;
   if (total === 0) return even;
-  // Stops are visited in order, so a stop never sits before the one before it (a looping path can't reorder them).
-  let floor = 0;
+  // Each search starts where the previous stop was found, so a loop's end isn't mistaken for its start.
+  let from = 0;
   return stops.map((stop) => {
-    let best = 0;
-    for (let i = 1; i < path.length; i++) if (step(path[i], stop) < step(path[best], stop)) best = i;
-    floor = Math.max(floor, Math.round((along[best] / total) * 1000) / 1000);
-    return floor;
+    let best = from;
+    for (let i = from + 1; i < path.length; i++) if (step(path[i], stop) < step(path[best], stop)) best = i;
+    from = best;
+    return Math.round((along[best] / total) * 1000) / 1000;
   });
 }
