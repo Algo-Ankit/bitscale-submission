@@ -475,6 +475,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
   useEffect(() => {
     let cancelled = false;
     let map: import("leaflet").Map | undefined;
+    let resize: ResizeObserver | undefined;
     import("leaflet").then((L) => {
       if (cancelled || !container.current) return;
       const mapContainer = container.current;
@@ -601,16 +602,43 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       map.invalidateSize();
       const points = stops.map(({ place }): [number, number] => [place.lat, place.lon]);
       const allPoints: [number, number][] = [...points, ...route.path];
-      if (points.length === 1) {
-        map.setView(points[0], 15);
-      } else if (allPoints.length > 1) {
-        map.fitBounds(L.latLngBounds(allPoints), { paddingTopLeft: [52, 52], paddingBottomRight: [52, 72], maxZoom: 16 });
-      }
+      const leaflet = map;
+      // Once the reader pans or zooms, a later reframe must not throw their view away.
+      let framing = false;
+      let userMoved = false;
+      leaflet.on("movestart", () => {
+        if (!framing) userMoved = true;
+      });
+      const frame = () => {
+        framing = true;
+        if (points.length === 1) {
+          leaflet.setView(points[0], 15, { animate: false });
+        } else if (allPoints.length > 1) {
+          leaflet.fitBounds(L.latLngBounds(allPoints), {
+            paddingTopLeft: [52, 52],
+            paddingBottomRight: [52, 72],
+            maxZoom: 16,
+            animate: false,
+          });
+        }
+        framing = false;
+      };
+      frame();
       spread();
       map.on("zoomend", spread);
+      // The column can change width with the plan still on screen (the form folds or opens again).
+      let width = mapContainer.clientWidth;
+      resize = new ResizeObserver(() => {
+        if (cancelled || mapContainer.clientWidth === width) return;
+        width = mapContainer.clientWidth;
+        leaflet.invalidateSize();
+        if (!userMoved) frame();
+      });
+      resize.observe(mapContainer);
     });
     return () => {
       cancelled = true;
+      resize?.disconnect();
       map?.remove();
     };
   }, [stops, route, city, idPrefix]);

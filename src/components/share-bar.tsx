@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useSyncExternalStore } from "react";
+import { planIsNight, stopsWindow } from "@/lib/paper-tint";
 import { encodeShare, shareMessage, whatsappLink } from "@/lib/share";
 import type { PlanEvent } from "./plan-view";
 
@@ -19,7 +20,7 @@ export function ShareBar({ result, budget, people, city }: Props) {
   const encoded = useMemo(() => encodeShare({ result, budget, people, city }), [result, budget, people, city]);
   if (!encoded) return null;
 
-  const link = `${origin}/p?d=${encoded}`;
+  const link = `${origin}/p?d=${encoded}${planIsNight(stopsWindow(result.plan.stops)) ? "&n=1" : ""}`;
   const message = shareMessage({
     headline: result.plan.headline,
     perPerson: result.check.total_cost,

@@ -1,4 +1,4 @@
-import { DAY_PLAN } from "./fixtures";
+import { DAY_PLAN, NIGHT_PLAN } from "./fixtures";
 import { expect, expectPlan, fillRequired, openPlanner, submitPlan, test } from "./support";
 
 async function planAndGetShareLink(page: import("@playwright/test").Page): Promise<string> {
@@ -27,6 +27,22 @@ test("a shared link opens the same plan read-only", async ({ page, planApi }) =>
   await expect(page.getByText("Soft idlis and strong coffee")).toBeVisible();
   await expect(page.getByRole("button", { name: "Swap this stop" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Plan your own" })).toBeVisible();
+});
+
+test("a shared night plan is dark from the first paint, before the page's scripts load", async ({ page, planApi }) => {
+  planApi.reply([NIGHT_PLAN]);
+  await openPlanner(page);
+  await fillRequired(page, { city: "Bangalore", time: "3 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, NIGHT_PLAN.plan.headline);
+  const text = new URL((await page.getByRole("link", { name: "Send on WhatsApp" }).getAttribute("href")) ?? "").searchParams.get("text") ?? "";
+  const link = new URL(text.match(/https?:\/\/\S+\/p\?d=\S+/)![0]);
+  expect(link.searchParams.get("n")).toBe("1");
+
+  // With the app's scripts blocked, only the tiny inline script in the page shell can set the theme.
+  await page.route("**/_next/static/**/*.js", (route) => route.abort());
+  await page.goto(link.pathname + link.search);
+  await expect(page.locator("body")).toHaveCSS("background-color", "rgb(15, 16, 20)");
 });
 
 test("copy link puts the plan link on the clipboard", async ({ page, planApi, context, isMobile }) => {

@@ -198,7 +198,7 @@ function StatusDot({ result }: { result?: Step["result"] }) {
   return (
     <span
       aria-label={result.ok ? "Done" : "Problem"}
-      className={`animate-stamp mt-1 grid size-3.5 place-items-center rounded-full text-[9px] font-bold text-white ${
+      className={`animate-stamp mt-1 grid size-3.5 place-items-center rounded-full text-[9px] font-bold text-on-accent ${
         result.ok ? "bg-ok" : "bg-alert"
       }`}
     >

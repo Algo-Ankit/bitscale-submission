@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
+import { planIsNight, stopsWindow } from "@/lib/paper-tint";
 import { readNdjson } from "@/lib/read-ndjson";
 import { mergeAnswers, mergeExcluded, REFINE_QUESTION, replaceRequest, retryArgs } from "@/lib/refine";
 import { moodOf } from "@/lib/sky";
@@ -14,6 +15,7 @@ import { DayArc } from "./day-arc";
 import { PlanView, type StopFeedback } from "./plan-view";
 import { EMPTY_FORM, type FormValues, PreferencesForm, toPreferences, withPlanDay } from "./preferences-form";
 import { RefineBar } from "./refine-bar";
+import { RequestCard } from "./request-card";
 import { ShareBar } from "./share-bar";
 import { Sky, type SkyProps } from "./sky";
 
@@ -42,12 +44,11 @@ function skyFor(wish: DayWish, events: AgentEvent[], running: boolean): SkyProps
   if (outcome?.type === "plan") {
     const { stops } = outcome.plan;
     const marks = stops.map((stop) => clockMinutes(stop.start) / 60);
-    const last = stops.at(-1);
     return {
       hour: marks[0] ?? DEFAULT_START_HOUR,
       mood,
       weather: outcome.weather,
-      window: last ? { from: marks[0], to: clockMinutes(last.end) / 60 } : undefined,
+      window: stopsWindow(stops),
       marks,
       lit: 1,
       followStops: true,
@@ -75,8 +76,12 @@ export function Planner() {
   const [request, setRequest] = useState<PlanRequest>();
   const [seconds, setSeconds] = useState<number>();
   const [runId, setRunId] = useState(0);
+  const [editing, setEditing] = useState(true);
+  const [night, setNight] = useState(false);
   const startedAt = useRef(0);
   const results = useRef<HTMLDivElement>(null);
+  const formColumn = useRef<HTMLDivElement>(null);
+  const fromForm = useRef(false);
 
   async function plan(preferences: PlanRequest["preferences"], clarifications: Clarifications, exclude_place_ids: string[] = []) {
     setRunning(true);
@@ -85,7 +90,13 @@ export function Planner() {
     setRunId((id) => id + 1);
     setRequest({ preferences, clarifications, exclude_place_ids });
     startedAt.current = Date.now();
-    if (window.matchMedia("(max-width: 1023px)").matches) results.current?.scrollIntoView({ behavior: "smooth" });
+    // Fold the form after a plan from the form, or when it was folded already; never hide edits in progress.
+    const fold = fromForm.current || !editing;
+    const top = results.current?.getBoundingClientRect().top;
+    const phone = window.matchMedia("(max-width: 1023px)").matches;
+    if (top !== undefined && (phone || top < 0 || top > window.innerHeight * 0.6)) {
+      results.current?.scrollIntoView({ behavior: "smooth" });
+    }
     const received: AgentEvent[] = [];
     try {
       const response = await fetch("/api/plan", {
@@ -103,6 +114,10 @@ export function Planner() {
       for await (const event of readNdjson<AgentEvent>(response.body)) {
         received.push(event);
         setEvents((previous) => [...previous, event]);
+        if (event.type === "plan") {
+          if (fold) setEditing(false);
+          setNight(planIsNight(skyFor(preferences, [event], false).window));
+        }
       }
       const unfinished = unfinishedRunError(received);
       if (unfinished) setEvents((previous) => [...previous, unfinished]);
@@ -120,18 +135,39 @@ export function Planner() {
     request && plan(request.preferences, mergeAnswers(request.clarifications, more), mergeExcluded(request.exclude_place_ids, exclude));
 
   const wish = (running || events.length > 0) && request ? request.preferences : (preview ?? form);
+  const folded = !editing && request !== undefined;
+
+  function edit() {
+    fromForm.current = false;
+    setEditing(true);
+    requestAnimationFrame(() => {
+      formColumn.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      formColumn.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    });
+  }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[27rem_1fr] lg:items-start lg:gap-8">
-      <Sky {...skyFor(wish, events, running)} />
-      <div>
-        <PreferencesForm
-          values={form}
-          disabled={running}
-          onChange={setForm}
-          onPreview={setPreview}
-          onSubmit={() => plan(withPlanDay(toPreferences(form)), [])}
-        />
+    <div className={`grid gap-6 lg:items-start lg:gap-8 ${folded ? "lg:grid-cols-[19rem_1fr]" : "lg:grid-cols-[27rem_1fr]"}`}>
+      <Sky {...skyFor(wish, events, running)} night={night} />
+      <div ref={formColumn} className={`min-w-0 scroll-mt-24 ${folded ? "lg:sticky lg:top-24" : ""}`}>
+        {folded && request && (
+          <div className="hidden lg:block">
+            <RequestCard request={request} disabled={running} onEdit={edit} />
+          </div>
+        )}
+        <div className={folded ? "lg:hidden" : undefined}>
+          <PreferencesForm
+            values={form}
+            disabled={running}
+            onChange={setForm}
+            onPreview={setPreview}
+            onSubmit={() => {
+              setNight(false);
+              fromForm.current = true;
+              plan(withPlanDay(toPreferences(form)), []);
+            }}
+          />
+        </div>
       </div>
       <div ref={results} className="min-w-0 scroll-mt-20 space-y-5">
         {events.length === 0 && !running && (

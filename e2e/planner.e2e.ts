@@ -158,3 +158,119 @@ test("an evening plan keeps its evening times", async ({ page, planApi }) => {
   }
   expect(planApi.bodies()[0].preferences.start_time).toBe("19:30");
 });
+
+test("a plan that happens after dark turns the page to night, and a day plan turns it back", async ({ page, planApi }) => {
+  planApi.reply([NIGHT_PLAN], [DAY_PLAN]);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await fillRequired(page, { city: "Bangalore", time: "3 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, NIGHT_PLAN.plan.headline);
+  await expect(page.locator("[data-night]")).toHaveCount(1);
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(243, 236, 227)");
+  // Both strokes of the route draw themselves in, in either theme.
+  await expect(page.locator(".route-line")).toHaveCSS("animation-name", "route-draw");
+  await expect(page.locator(".route-casing")).toHaveCSS("animation-name", "route-draw");
+
+  await page.getByRole("button", { name: "Different places" }).click();
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  await expect(page.locator("[data-night]")).toHaveCount(0);
+  await expect(page.locator("body")).toHaveCSS("color", "rgb(31, 26, 23)");
+});
+
+test("on a wide screen a finished plan folds the form into a short card that opens it again", async ({
+  page,
+  planApi,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, DAY_PLAN.plan.headline);
+
+  const card = page.getByRole("region", { name: "Your request" });
+  await expect(card).toContainText("4 hours");
+  await expect(card).toContainText("₹2,000 per person");
+  await expect(page.getByLabel("City")).toBeHidden();
+
+  const map = page.getByRole("region", { name: "Map" });
+  await card.getByRole("button", { name: "Change details" }).press("Enter");
+  await expect(page.getByLabel("City")).toHaveValue("Bangalore");
+  await expect(page.getByLabel("City")).toBeFocused();
+
+  // The plan column narrows; the map reframes so every pin stays inside it.
+  await expect(async () => {
+    const box = await map.locator(".leaflet-container").boundingBox();
+    for (const pin of await map.locator(".map-pin").all()) {
+      const spot = await pin.boundingBox();
+      expect(spot!.x).toBeGreaterThanOrEqual(box!.x);
+      expect(spot!.x + spot!.width).toBeLessThanOrEqual(box!.x + box!.width);
+    }
+  }).toPass();
+});
+
+test("on a wide screen, a map the reader zoomed keeps its zoom when the form opens again", async ({
+  page,
+  planApi,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, DAY_PLAN.plan.headline);
+
+  const map = page.getByRole("region", { name: "Map" });
+  const pins = map.locator(".map-pin");
+  await expect(pins).toHaveCount(DAY_PLAN.plan.stops.length);
+  const gap = async () => {
+    const [a, b] = await Promise.all([pins.nth(0).boundingBox(), pins.nth(1).boundingBox()]);
+    return Math.hypot(a!.x - b!.x, a!.y - b!.y);
+  };
+  const before = await gap();
+  await map.getByRole("button", { name: "Zoom in" }).click();
+  await expect.poll(gap).toBeGreaterThan(before * 1.5);
+  const zoomed = await gap();
+
+  await page.getByRole("region", { name: "Your request" }).getByRole("button", { name: "Change details" }).click();
+  await expect(page.getByLabel("City")).toBeVisible();
+  await expect.poll(async () => Math.abs((await gap()) - zoomed)).toBeLessThan(2);
+});
+
+test("on a wide screen, the map reframes on every width change until the reader moves it", async ({
+  page,
+  planApi,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  const map = page.getByRole("region", { name: "Map" });
+  const pinsInside = async () => {
+    const box = (await map.locator(".leaflet-container").boundingBox())!;
+    for (const pin of await map.locator(".map-pin").all()) {
+      const spot = (await pin.boundingBox())!;
+      expect(spot.x).toBeGreaterThanOrEqual(box.x);
+      expect(spot.x + spot.width).toBeLessThanOrEqual(box.x + box.width);
+    }
+  };
+  await page.getByRole("region", { name: "Your request" }).getByRole("button", { name: "Change details" }).click();
+  await expect(pinsInside).toPass();
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(pinsInside).toPass();
+});
+
+test("on a wide screen, the form folds after a plan that needed a question first", async ({ page, planApi, isMobile }) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([CLARIFY], [DAY_PLAN]);
+  await fillRequired(page, { city: "Springfield", time: "3 hours", budget: "60" });
+  await submitPlan(page);
+  await page.getByLabel("Which Springfield do you mean?").fill("Springfield, Illinois");
+  await page.getByRole("button", { name: "Answer and plan" }).click();
+
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  await expect(page.getByRole("region", { name: "Your request" })).toBeVisible();
+  await expect(page.getByLabel("City")).toBeHidden();
+});

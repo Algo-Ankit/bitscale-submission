@@ -1,4 +1,5 @@
 import { mixHex } from "./sky";
+import { clockMinutes } from "./time";
 
 /** The page's paper warms and cools with the time of day the plan is about. */
 export const PAPER_TINTS = {
@@ -47,3 +48,30 @@ export function paperTint(hour: number): string {
 export function dayPaperTint(hour: number): string {
   return isNightHour(hour) ? PAPER_TINTS.evening : paperTint(hour);
 }
+
+/** A plan is a night plan when more than half of its time falls in night hours. */
+export function planIsNight(window: { from: number; to: number } | undefined): boolean {
+  if (!window || !Number.isFinite(window.from) || !Number.isFinite(window.to)) return false;
+  const from = Math.round(window.from * 60);
+  let to = Math.round(window.to * 60);
+  if (to < from) to += 24 * 60;
+  to = Math.min(to, from + 24 * 60);
+  if (to === from) return isNightHour(window.from);
+  let night = 0;
+  for (let minute = from; minute < to; minute++) if (isNightHour(minute / 60)) night++;
+  return night * 2 > to - from;
+}
+
+/** The hours a plan covers, from its first stop's start to its last stop's end. */
+export function stopsWindow(stops: { start: string; end: string }[]): { from: number; to: number } | undefined {
+  const first = stops[0];
+  const last = stops.at(-1);
+  return first && last ? { from: clockMinutes(first.start) / 60, to: clockMinutes(last.end) / 60 } : undefined;
+}
+
+/**
+ * Share links to a night plan carry n=1, and this script reads it before the page paints, so the
+ * shared page never shows light paper first. It reads the address only; nothing from it is written out.
+ */
+export const NIGHT_BOOT_SCRIPT =
+  'if(new URLSearchParams(location.search).get("n")==="1")document.documentElement.setAttribute("data-night","")';

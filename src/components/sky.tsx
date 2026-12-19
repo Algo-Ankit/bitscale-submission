@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { Weather } from "@/lib/data/weather";
-import { dayPaperTint } from "@/lib/paper-tint";
+import { dayPaperTint, PAPER_TINTS, planIsNight } from "@/lib/paper-tint";
 import type { Mood } from "@/lib/sky";
 import { clockMinutes } from "@/lib/time";
 
@@ -52,13 +52,14 @@ export function useStopInView(enabled: boolean): number | undefined {
 
 /**
  * The page's paper follows the time of day: warm in the morning, neutral at noon, amber in the evening.
- * While a plan is on screen it follows the stop in the middle of the screen as you scroll.
+ * While a day plan is on screen it follows the stop in the middle of the screen as you scroll.
+ * A plan that mostly happens after dark switches the whole page to the night theme through a marker
+ * rendered here. A shared night link is dark even sooner: the /p page's boot script reads its n=1 flag.
  */
-export function Sky({ hour, followStops }: SkyProps) {
-  const focus = useStopInView(followStops);
-  const at = focus ?? hour;
-  const tint = dayPaperTint(at);
-
+export function Sky({ hour, window: span, followStops, night: keepNight }: SkyProps & { night?: boolean }) {
+  const night = keepNight ?? (followStops && planIsNight(span));
+  const focus = useStopInView(followStops && !night);
+  const tint = night ? PAPER_TINTS.night : dayPaperTint(focus ?? hour);
   useEffect(() => {
     const root = document.documentElement;
     root.style.setProperty("--tint", tint);
@@ -66,6 +67,8 @@ export function Sky({ hour, followStops }: SkyProps) {
       root.style.removeProperty("--tint");
     };
   }, [tint]);
-
-  return null;
+  useEffect(() => {
+    document.documentElement.removeAttribute("data-night");
+  }, []);
+  return night ? <span data-night hidden /> : null;
 }
