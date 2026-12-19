@@ -31,9 +31,10 @@ function geminiClient(apiKey: string, model: string): LlmClient {
         },
       });
       return {
-        async send(input) {
+        async send(input, signal) {
           const response = await chat.sendMessage({
             message: typeof input === "string" ? input : toFunctionResponses(input),
+            config: { abortSignal: signal },
           });
           const parts = response.candidates?.[0]?.content?.parts ?? [];
           return {

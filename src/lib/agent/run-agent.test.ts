@@ -4,7 +4,8 @@ import type { Plan, PlanRequest } from "../domain";
 import type { AgentEvent } from "./events";
 import type { LlmClient, LlmReply, ToolCall } from "./llm";
 import { describeRequest } from "./prompt";
-import { runAgent } from "./run-agent";
+import { DEFAULT_TIME_BUDGET_MS, runAgent } from "./run-agent";
+import { PLANNER_TIMEOUT_MESSAGE } from "../errors";
 
 function scriptedLlm(...replies: (ToolCall[] | Error)[]) {
   const inputs: unknown[] = [];
@@ -394,5 +395,93 @@ describe("runAgent", () => {
 
       expect(events.at(-1)).toMatchObject({ type: "plan", start: { label: "your current location", lat: 12.9763, lon: 77.5929 } });
     });
+  });
+});
+
+describe("runAgent time budget", () => {
+  const today = new Date("2026-12-09");
+  const neverAnswers = (seen: (AbortSignal | undefined)[]): LlmClient => ({
+    startSession: () => ({
+      send: (_input, signal) => {
+        seen.push(signal);
+        return new Promise(() => {});
+      },
+    }),
+  });
+  const hangingFetch = (seen: (AbortSignal | null | undefined)[]) =>
+    ((_input: string | URL | Request, init?: RequestInit) => {
+      seen.push(init?.signal);
+      return new Promise<Response>((_resolve, reject) => {
+        init?.signal?.addEventListener("abort", () => reject(new Error("aborted")));
+      });
+    }) as typeof fetch;
+
+  async function timed(events: AsyncIterable<AgentEvent>) {
+    const started = Date.now();
+    const all = await collect(events);
+    return { all, elapsed: Date.now() - started };
+  }
+
+  it("keeps its default budget well under the 60 second function limit", () => {
+    expect(DEFAULT_TIME_BUDGET_MS).toBeLessThanOrEqual(50_000);
+  });
+
+  it("ends with a calm timeout error when the model never answers", async () => {
+    const signals: (AbortSignal | undefined)[] = [];
+    const { all, elapsed } = await timed(runAgent(request, { llm: neverAnswers(signals), fetchFn: noNetwork, today, timeBudgetMs: 50 }));
+
+    expect(all.at(-1)).toEqual({ type: "error", message: PLANNER_TIMEOUT_MESSAGE });
+    expect(all.filter((e) => e.type === "error")).toHaveLength(1);
+    expect(elapsed).toBeLessThan(1000);
+    expect(signals[0]?.aborted).toBe(true);
+  });
+
+  it("ends with the timeout error when a data lookup hangs, and cancels the lookup", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const { client } = scriptedLlm([{ name: "get_weather", args: { lat: 12.9768, lon: 77.5901 } }]);
+    const { all, elapsed } = await timed(runAgent(request, { llm: client, fetchFn: hangingFetch(signals), today, timeBudgetMs: 50 }));
+
+    expect(all.at(-1)).toEqual({ type: "error", message: PLANNER_TIMEOUT_MESSAGE });
+    expect(elapsed).toBeLessThan(1000);
+    expect(signals.length).toBeGreaterThan(0);
+    expect(signals.every((signal) => signal?.aborted)).toBe(true);
+  });
+
+  it("ends with the timeout error when finding the start area hangs", async () => {
+    const withArea: PlanRequest = { ...request, preferences: { ...request.preferences, area: "Indiranagar" } };
+    const { client } = scriptedLlm();
+    const { all, elapsed } = await timed(runAgent(withArea, { llm: client, fetchFn: hangingFetch([]), today, timeBudgetMs: 50 }));
+
+    expect(all.at(-1)).toEqual({ type: "error", message: PLANNER_TIMEOUT_MESSAGE });
+    expect(elapsed).toBeLessThan(1000);
+  });
+
+  it("stops between steps once the budget is spent instead of starting another model call", async () => {
+    let calls = 0;
+    const slowNudges: LlmClient = {
+      startSession: () => ({
+        send: async () => {
+          calls++;
+          await new Promise((resolve) => setTimeout(resolve, 30));
+          return { thoughts: [], toolCalls: [] };
+        },
+      }),
+    };
+    const { all } = await timed(runAgent(request, { llm: slowNudges, fetchFn: noNetwork, today, timeBudgetMs: 50 }));
+
+    expect(all.at(-1)).toEqual({ type: "error", message: PLANNER_TIMEOUT_MESSAGE });
+    expect(calls).toBeLessThanOrEqual(2);
+  });
+
+  it("does not report a second error when the model call fails after the deadline", async () => {
+    const lateFailure: LlmClient = {
+      startSession: () => ({
+        send: (_input, signal) =>
+          new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(new Error("aborted by deadline")))),
+      }),
+    };
+    const { all } = await timed(runAgent(request, { llm: lateFailure, fetchFn: noNetwork, today, timeBudgetMs: 50 }));
+
+    expect(all.filter((e) => e.type === "error")).toEqual([{ type: "error", message: PLANNER_TIMEOUT_MESSAGE }]);
   });
 });

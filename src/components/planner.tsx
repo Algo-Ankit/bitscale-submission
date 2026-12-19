@@ -3,8 +3,10 @@
 import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
+import { NETWORK_LOST_MESSAGE } from "@/lib/errors";
 import { readNdjson } from "@/lib/read-ndjson";
 import { moodOf } from "@/lib/sky";
+import { unfinishedRunError } from "@/lib/stream-outcome";
 import { clockMinutes, parseDuration } from "@/lib/time";
 import { AgentTrace, planningProgress } from "./agent-trace";
 import { ClarifyBox } from "./clarify-box";
@@ -104,12 +106,15 @@ export function Planner() {
         setEvents([{ type: "error", message }]);
         return;
       }
-      for await (const event of readNdjson<AgentEvent>(response.body)) setEvents((previous) => [...previous, event]);
+      const received: AgentEvent[] = [];
+      for await (const event of readNdjson<AgentEvent>(response.body)) {
+        received.push(event);
+        setEvents((previous) => [...previous, event]);
+      }
+      const unfinished = unfinishedRunError(received);
+      if (unfinished) setEvents((previous) => [...previous, unfinished]);
     } catch {
-      setEvents((previous) => [
-        ...previous,
-        { type: "error", message: "Lost the connection to the planner. Check your network and try again." },
-      ]);
+      setEvents((previous) => [...previous, { type: "error", message: NETWORK_LOST_MESSAGE }]);
     } finally {
       setRunning(false);
       setSeconds(Math.round((Date.now() - startedAt.current) / 1000));
@@ -182,7 +187,18 @@ export function Planner() {
             <span aria-hidden className="mt-0.5 font-bold">
               !
             </span>
-            <p className="leading-relaxed font-medium">{outcome.message}</p>
+            <div className="space-y-3">
+              <p className="leading-relaxed font-medium">{outcome.message}</p>
+              {request && !running && (
+                <button
+                  type="button"
+                  onClick={() => plan(request.preferences, request.clarifications)}
+                  className="rounded-full border border-alert/40 px-4 py-1.5 font-semibold transition hover:bg-alert/10"
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           </div>
         )}
       </div>
