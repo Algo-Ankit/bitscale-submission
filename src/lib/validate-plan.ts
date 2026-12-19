@@ -60,6 +60,15 @@ const PACE_OVERRIDE = /\b(relax\w*|slower|fewer|more stops|faster|packed|energet
 const WALK_INTEREST = /\b(walk\w*|stroll\w*)\b/i;
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const CONFIRMED = new Set(["yes", "only"]);
+const USUALLY_PAID = new Set([
+  "museum", "gallery", "zoo", "aquarium", "theme_park", "water_park", "cinema", "theatre",
+  "planetarium", "escape_game", "bowling_alley", "amusement_arcade", "attraction",
+]);
+const FREE_FEES = new Set(["no", "donation"]);
+const BY_APPOINTMENT = /appointment|on request|by arrangement/i;
+const BOOKING_NEEDED = new Set(["required", "only"]);
+const SAYS_BOOK = /\b(book|booking|reserv\w*|appointment)\b/i;
+const SAYS_FREE = /\bfree\b/i;
 const OUTDOOR_CATEGORIES = new Set([
   "park",
   "garden",
@@ -100,6 +109,7 @@ export function validatePlan(plan: Plan, rules: Rules): PlanReview {
       ...travelIssues(stops, rules),
       ...constraintIssues(stops, rules),
       ...rainIssues(stops, rules),
+      ...entryIssues(stops, rules.places),
     ],
   };
 }
@@ -518,5 +528,67 @@ function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): Chec
         user_message: `${place.name} is outdoors, and rain is likely (${wet.rain_chance_pct}% at ${wet.time}).`,
       },
     ];
+  });
+}
+
+function entryIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[] {
+  return stops.flatMap((stop) => {
+    const place = stop.place_id ? places.get(stop.place_id) : undefined;
+    if (!place) return [];
+    const { fee, charge, opening_hours: hours = "", reservation } = place.details;
+    const issues: CheckIssue[] = [];
+    const tagged = (fee && !FREE_FEES.has(fee.toLowerCase())) || Boolean(charge?.trim());
+    if (stop.estimated_cost === 0 && tagged) {
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}": ${place.name} is tagged as charging entry (${fee ? `fee=${fee}` : `charge=${charge}`}), but estimated_cost is 0. Add the adult ticket price to cost_breakdown.`,
+        user_message: `${place.name} charges for entry, but this plan lists it as free.`,
+      });
+    } else if (stop.estimated_cost === 0 && USUALLY_PAID.has(place.category) && !FREE_FEES.has(fee?.toLowerCase() ?? "")) {
+      issues.push(
+        SAYS_FREE.test(stop.why)
+          ? {
+              severity: "warning",
+              message: `"${stop.title}": ${place.name} is listed as free without a tag confirming it.`,
+              user_message: `${place.name} is listed as free. Entry may cost money, so check before you go.`,
+            }
+          : {
+              severity: "error",
+              message: `"${stop.title}": ${place.name} is a ${place.category.replace(/_/g, " ")}, which usually charges entry, but estimated_cost is 0. Add the adult ticket price, or say "free entry" in its why only if entry really is free.`,
+              user_message: `${place.name} usually charges for entry, but this plan lists it as free.`,
+            },
+      );
+    }
+    const booked = SAYS_BOOK.test(stop.why);
+    if (BY_APPOINTMENT.test(hours)) {
+      issues.push(
+        booked
+          ? {
+              severity: "warning",
+              message: `"${stop.title}": ${place.name} opens only by appointment.`,
+              user_message: `${place.name} opens only by appointment. Book before you go.`,
+            }
+          : {
+              severity: "error",
+              message: `"${stop.title}": ${place.name} opens only by appointment (hours: ${hours}). Pick a walk-in place, or say "book ahead" in its why.`,
+              user_message: `${place.name} opens only by appointment.`,
+            },
+      );
+    } else if (reservation && BOOKING_NEEDED.has(reservation.toLowerCase())) {
+      issues.push(
+        booked
+          ? {
+              severity: "warning",
+              message: `"${stop.title}": ${place.name} needs a booking.`,
+              user_message: `${place.name} needs a booking. Book before you go.`,
+            }
+          : {
+              severity: "error",
+              message: `"${stop.title}": ${place.name} needs a booking (reservation=${reservation}). Say "book ahead" in its why.`,
+              user_message: `${place.name} needs a booking.`,
+            },
+      );
+    }
+    return issues;
   });
 }

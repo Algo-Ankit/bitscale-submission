@@ -35,6 +35,7 @@ const DETAIL_KEYS = [
   "website:menu",
   "fee",
   "charge",
+  "reservation",
   "description",
   "image",
   "wikipedia",

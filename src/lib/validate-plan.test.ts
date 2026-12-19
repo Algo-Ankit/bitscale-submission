@@ -419,6 +419,48 @@ describe("validatePlan", () => {
     });
   });
 
+  describe("entry prices and bookings", () => {
+    const louvre: Place = { ...cafeNearby, id: "W20", name: "Louvre", category: "museum", details: { fee: "yes" } };
+    const gallery: Place = { ...cafeNearby, id: "N21", name: "Small Gallery", category: "gallery", details: {} };
+    const freeMuseum: Place = { ...cafeNearby, id: "N22", name: "City Museum", category: "museum", details: { fee: "no" } };
+    const studio: Place = { ...cafeNearby, id: "N23", name: "Studio 9", category: "gallery", details: { opening_hours: '"by appointment"' } };
+    const tasting: Place = { ...cafeNearby, id: "N24", name: "Tasting Room", category: "restaurant", details: { reservation: "required" } };
+    const where = new Map([louvre, gallery, freeMuseum, studio, tasting].map((place) => [place.id, place]));
+    const check = (stop: Partial<Plan["stops"][number]>) => runValidator(plan([stop]), { ...rules, places: where }).issues;
+
+    it("rejects a free stop at a place tagged as charging entry", () => {
+      expect(check({ title: "Art", place_id: louvre.id, why: "Free and famous" })).toContainEqual({
+        severity: "error",
+        message: '"Art": Louvre is tagged as charging entry (fee=yes), but estimated_cost is 0. Add the adult ticket price to cost_breakdown.',
+        user_message: "Louvre charges for entry, but this plan lists it as free.",
+      });
+      expect(check({ title: "Art", place_id: louvre.id, estimated_cost: 22, cost_breakdown: [{ item: "Adult ticket", amount: 22 }] })).toEqual([]);
+    });
+
+    it("asks for a ticket price at a museum or gallery listed as free with no tag saying so", () => {
+      expect(check({ title: "Art", place_id: gallery.id, why: "Nice art" }).map((issue) => issue.severity)).toEqual(["error"]);
+      expect(check({ title: "Art", place_id: freeMuseum.id, why: "Nice" })).toEqual([]);
+      const claimed = check({ title: "Art", place_id: gallery.id, why: "Free entry, nice art" });
+      expect(claimed).toEqual([
+        { severity: "warning", message: expect.any(String), user_message: "Small Gallery is listed as free. Entry may cost money, so check before you go." },
+      ]);
+    });
+
+    it("rejects an appointment-only place planned as walk-in, and asks to book ahead", () => {
+      expect(check({ title: "Studio visit", place_id: studio.id, why: "Lovely prints" })).toContainEqual({
+        severity: "error",
+        message: '"Studio visit": Studio 9 opens only by appointment (hours: "by appointment"). Pick a walk-in place, or say "book ahead" in its why.',
+        user_message: "Studio 9 opens only by appointment.",
+      });
+      expect(check({ title: "Studio visit", place_id: studio.id, why: "Book ahead: lovely prints", estimated_cost: 5, cost_breakdown: [{ item: "Entry", amount: 5 }] })).toEqual([
+        { severity: "warning", message: expect.any(String), user_message: "Studio 9 opens only by appointment. Book before you go." },
+      ]);
+      expect(check({ title: "Dinner", place_id: tasting.id, why: "Great food", estimated_cost: 40, cost_breakdown: [{ item: "Menu", amount: 40 }] }).map((i) => i.user_message)).toEqual([
+        "Tasting Room needs a booking.",
+      ]);
+    });
+  });
+
   it("starts the day within 30 minutes of the time the user asked for", () => {
     const late = validatePlan(plan([{ start: "11:00", end: "12:00" }]), { ...rules, startTime: "10:00" });
     const onTime = validatePlan(plan([{ start: "10:15", end: "11:15" }]), { ...rules, startTime: "10:00" });
