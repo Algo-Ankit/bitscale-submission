@@ -8,7 +8,11 @@ const askingLlm: AgentDeps["llm"] = {
   }),
 };
 
-const deps = (): AgentDeps => ({ llm: askingLlm, fetchFn: fetch, today: new Date("2026-12-09") });
+const noNetwork = (async () => {
+  throw new Error("no network in this test");
+}) as typeof fetch;
+
+const deps = (): AgentDeps => ({ llm: askingLlm, fetchFn: noNetwork, today: new Date("2026-12-09") });
 
 const validBody = {
   preferences: { city: "Bangalore", budget: 2000, available_time: "4 hours", mood: "", interests: [], constraints: [] },
