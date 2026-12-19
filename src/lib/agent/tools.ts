@@ -120,9 +120,10 @@ const searchPlacesTool = defineTool(
   }),
   async ({ query, lat, lon, radius_km }, ctx) => {
     const near = { lat: round(lat, PLACE_DECIMALS), lon: round(lon, PLACE_DECIMALS) };
-    const places = await lookup(ctx, "places", [query, near.lat, near.lon, radius_km ?? "default"], (fetchFn) =>
-      searchNearbyFirst({ query, near, radiusKm: radius_km }, fetchFn),
-    );
+    const search = (fetchFn: typeof fetch) => searchNearbyFirst({ query, near, radiusKm: radius_km }, fetchFn);
+    const places = ctx.request.preferences.origin
+      ? await search(ctx.fetchFn)
+      : await lookup(ctx, "places", [query, near.lat, near.lon, radius_km ?? "default"], search);
     ctx.placeQueries ??= new Map();
     const normalizedQuery = query.trim().toLowerCase();
     for (const place of places) {

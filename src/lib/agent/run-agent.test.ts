@@ -630,6 +630,20 @@ describe("runAgent", () => {
       expect(urls.filter((url) => url.includes("featureType=settlement"))).toHaveLength(2);
     });
 
+    it("never keeps place searches made around the device location", async () => {
+      const cache = createLookupCache();
+      const fromDevice = { ...request, preferences: { ...request.preferences, origin: { lat: 12.9719, lon: 77.6412 } } };
+      const search = { name: "search_places", args: { query: "park", lat: 12.9719, lon: 77.6412, radius_km: 1.5 } };
+      const { fetchFn, urls } = countingFetch(cityAndWeather);
+
+      for (let i = 0; i < 2; i++) {
+        const { client } = scriptedLlm([search], [{ name: "ask_user", args: { questions: ["?"] } }]);
+        await collect(runAgent(fromDevice, { llm: client, fetchFn, today: new Date("2026-12-09"), cache }));
+      }
+
+      expect(urls.filter((url) => url.includes("nominatim") && url.includes("q=park"))).toHaveLength(2);
+    });
+
     it("never keeps the forecast read at the device location", async () => {
       const cache = createLookupCache();
       const fromDevice = { ...request, preferences: { ...request.preferences, origin: { lat: 12.9719, lon: 77.6412 } } };

@@ -103,20 +103,27 @@ describe("lookup cache", () => {
     expect(source.calls()).toBe(2);
   });
 
-  it("drops a shared lookup that fails, for everyone waiting on it", async () => {
+  it("loads again for a request that joined a shared lookup which then fails", async () => {
     const cache = createLookupCache();
-    let fail = true;
-    const source = counter(() => {
-      if (fail) throw new Error("down");
-      return ["ok"];
-    });
+    let reject!: (error: Error) => void;
+    const first = cache.get("city", ["pune"], () => new Promise<string[]>((_, r) => (reject = r)));
+    const second = cache.get("city", ["pune"], async () => ["fresh"]);
+    reject(new Error("aborted"));
 
-    const both = await Promise.allSettled([cache.get("places", ["a"], source.load), cache.get("places", ["a"], source.load)]);
-    fail = false;
+    await expect(first).rejects.toThrow("aborted");
+    await expect(second).resolves.toEqual(["fresh"]);
+    await expect(cache.get("city", ["pune"], async () => ["unused"])).resolves.toEqual(["fresh"]);
+  });
 
-    expect(both.map((r) => r.status)).toEqual(["rejected", "rejected"]);
-    await expect(cache.get("places", ["a"], source.load)).resolves.toEqual(["ok"]);
-    expect(source.calls()).toBe(2);
+  it("never hands a joined request a partial answer that was not kept", async () => {
+    const cache = createLookupCache();
+    let resolve!: (value: string[]) => void;
+    const first = cache.get("city", ["pune"], () => new Promise<string[]>((r) => (resolve = r)), () => false);
+    const second = cache.get("city", ["pune"], async () => ["complete"]);
+    resolve(["partial"]);
+
+    await expect(first).resolves.toEqual(["partial"]);
+    await expect(second).resolves.toEqual(["complete"]);
   });
 
   it("shares one lookup between requests made at the same time", async () => {

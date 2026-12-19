@@ -21,6 +21,7 @@ export interface LookupCache {
 interface Entry {
   expires: number;
   value: Promise<unknown>;
+  kept: Promise<boolean>;
 }
 
 export function lookupKey(parts: (string | number)[]): string {
@@ -35,36 +36,40 @@ function worthKeeping(value: unknown): boolean {
 export function createLookupCache({ maxEntries = DEFAULT_MAX_ENTRIES, now = Date.now } = {}): LookupCache {
   const entries = new Map<string, Entry>();
 
-  return {
-    async get<T>(kind: LookupKind, parts: (string | number)[], load: () => Promise<T>, keep = () => true): Promise<T> {
-      const key = `${kind}:${lookupKey(parts)}`;
-      if (key.length > MAX_KEY_LENGTH) return load();
+  async function get<T>(kind: LookupKind, parts: (string | number)[], load: () => Promise<T>, keep = () => true): Promise<T> {
+    const key = `${kind}:${lookupKey(parts)}`;
+    if (key.length > MAX_KEY_LENGTH) return load();
 
-      const found = entries.get(key);
-      if (found && found.expires > now()) {
-        entries.delete(key);
-        entries.set(key, found);
-        return structuredClone((await found.value) as T);
-      }
-      if (found) entries.delete(key);
+    const found = entries.get(key);
+    if (found && found.expires > now()) {
+      entries.delete(key);
+      entries.set(key, found);
+      if (await found.kept) return structuredClone((await found.value) as T);
+      return get(kind, parts, load, keep);
+    }
+    if (found) entries.delete(key);
 
-      const value = load();
-      const entry: Entry = { expires: now() + TTL_MS[kind], value };
-      entries.set(key, entry);
-      while (entries.size > maxEntries) entries.delete(entries.keys().next().value as string);
+    const value = load();
+    let settle!: (kept: boolean) => void;
+    const entry: Entry = { expires: now() + TTL_MS[kind], value, kept: new Promise((resolve) => (settle = resolve)) };
+    entries.set(key, entry);
+    while (entries.size > maxEntries) entries.delete(entries.keys().next().value as string);
 
-      const forget = () => {
-        if (entries.get(key) === entry) entries.delete(key);
-      };
-      try {
-        const result = await value;
-        if (!worthKeeping(result) || !keep()) forget();
-        return structuredClone(result);
-      } catch (error) {
-        forget();
-        throw error;
-      }
-    },
-    size: () => entries.size,
-  };
+    const forget = () => {
+      if (entries.get(key) === entry) entries.delete(key);
+    };
+    try {
+      const result = await value;
+      const kept = worthKeeping(result) && keep();
+      if (!kept) forget();
+      settle(kept);
+      return structuredClone(result);
+    } catch (error) {
+      forget();
+      settle(false);
+      throw error;
+    }
+  }
+
+  return { get, size: () => entries.size };
 }
