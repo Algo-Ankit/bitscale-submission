@@ -1,8 +1,8 @@
 import { DAY_PLAN } from "./fixtures";
-import { expect, expectPlan, fillRequired, submitPlan, test } from "./support";
+import { expect, expectPlan, fillRequired, openPlanner, submitPlan, test } from "./support";
 
 async function planAndGetShareLink(page: import("@playwright/test").Page): Promise<string> {
-  await page.goto("/");
+  await openPlanner(page);
   await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
   await submitPlan(page);
   await expectPlan(page, DAY_PLAN.plan.headline);
@@ -21,7 +21,7 @@ test("a shared link opens the same plan read-only", async ({ page, planApi }) =>
   await expectPlan(page, DAY_PLAN.plan.headline);
   await expect(page.getByText(/shared with you/)).toBeVisible();
   for (const stop of DAY_PLAN.plan.stops) {
-    await expect(page.getByRole("button", { name: new RegExp(stop.title) })).toBeVisible();
+    await expect(page.getByRole("button", { name: stop.title })).toBeVisible();
   }
   await expect(page.getByRole("button", { name: "Swap this stop" })).toHaveCount(0);
   await expect(page.getByRole("link", { name: "Plan your own" })).toBeVisible();
@@ -36,6 +36,24 @@ test("copy link puts the plan link on the clipboard", async ({ page, planApi, co
   await page.getByRole("button", { name: "Copy link" }).click();
   await expect(page.getByRole("button", { name: "Link copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(link);
+});
+
+test("on a phone, Copy link opens the share sheet with the plan link", async ({ page, planApi, isMobile }) => {
+  test.skip(!isMobile, "desktops use the clipboard");
+  await page.addInitScript(() => {
+    const shared: ShareData[] = [];
+    Object.assign(window, { __shared: shared });
+    navigator.share = async (data?: ShareData) => {
+      if (data) shared.push(data);
+    };
+  });
+  planApi.reply([DAY_PLAN]);
+  const link = await planAndGetShareLink(page);
+
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as unknown as { __shared: ShareData[] }).__shared[0]?.url))
+    .toBe(link);
 });
 
 test("a broken link explains itself instead of crashing", async ({ page }) => {

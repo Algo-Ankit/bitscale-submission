@@ -1,8 +1,8 @@
 import { CHEAPER_PLAN, CLARIFY, DAY_PLAN, NIGHT_PLAN, TRACE } from "./fixtures";
-import { expect, expectPlan, fillRequired, submitPlan, test } from "./support";
+import { expect, expectPlan, fillRequired, openPlanner, submitPlan, test } from "./support";
 
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await openPlanner(page);
 });
 
 test("an example fills the form and plans a day from the stream", async ({ page, planApi }) => {
@@ -13,13 +13,24 @@ test("an example fills the form and plans a day from the stream", async ({ page,
 
   await expectPlan(page, DAY_PLAN.plan.headline);
   for (const stop of DAY_PLAN.plan.stops) {
-    await expect(page.getByRole("button", { name: new RegExp(stop.title) })).toBeVisible();
+    await expect(page.getByRole("button", { name: stop.title })).toBeVisible();
   }
   const [body] = planApi.bodies();
   expect(body.preferences).toMatchObject({ city: "Bangalore", budget: 2000, available_time: "4 hours" });
-  expect(body.preferences.date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
-  expect(body.preferences.timezone).toBeTruthy();
   expect(body.clarifications).toEqual([]);
+  await expect(page.getByText("Found 3 places")).toBeAttached();
+});
+
+test("the picked day and the browser's time zone are sent", async ({ page, planApi }) => {
+  await page.clock.setFixedTime(new Date("2026-12-24T10:00:00+05:30"));
+  await openPlanner(page);
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await page.getByRole("group", { name: "Day", exact: true }).getByRole("button", { name: "Tomorrow" }).click();
+  await submitPlan(page);
+
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  expect(planApi.bodies()[0].preferences).toMatchObject({ date: "2026-12-25", timezone: "Asia/Kolkata" });
 });
 
 test("a hand-typed form sends exactly what was typed", async ({ page, planApi }) => {
@@ -65,8 +76,9 @@ test.describe("after a plan", () => {
     await expectPlan(page, CHEAPER_PLAN.plan.headline);
     const refined = planApi.bodies()[1];
     expect(refined.preferences.city).toBe("Bangalore");
-    expect(refined.clarifications).toHaveLength(1);
-    expect(refined.clarifications[0].answer).toContain("cheaper");
+    expect(refined.clarifications).toEqual([
+      { question: "How should the plan change?", answer: "Make it cheaper: the last plan cost 670; aim for about 402." },
+    ]);
   });
 
   test("a typed change replans with those words", async ({ page, planApi }) => {
@@ -97,19 +109,22 @@ test.describe("after a plan", () => {
     for (const place of Object.values(DAY_PLAN.places)) {
       await expect(page.getByTitle(place.name, { exact: true })).toBeVisible();
     }
-    expect(routingRequests.some((path) => path.includes("routed-foot"))).toBe(true);
+    expect(routingRequests.filter((path) => path.includes("routed-foot"))).toHaveLength(1);
+    expect(routingRequests.filter((path) => path.includes("routed-car"))).toHaveLength(1);
   });
 
   test("reporting wrong info on a place says thanks", async ({ page }) => {
     const stop = page.getByRole("listitem").filter({ hasText: "Shaded walk in Cubbon Park" });
     await stop.getByRole("button", { name: /Shaded walk in Cubbon Park/ }).click();
     await stop.getByRole("button", { name: "Report wrong info" }).click();
+    const sent = page.waitForRequest((request) => request.url().endsWith("/api/report") && request.method() === "POST");
     await stop.getByRole("button", { name: "Was closed" }).click();
+    expect((await sent).postDataJSON()).toEqual({ place_id: "osm-n1", reason: "closed" });
     await expect(stop.getByText("Thanks, noted")).toBeVisible();
   });
 });
 
-test("an evening plan renders after dark", async ({ page, planApi }) => {
+test("an evening plan keeps its evening times", async ({ page, planApi }) => {
   planApi.reply([NIGHT_PLAN]);
   await fillRequired(page, { city: "Bangalore", time: "3 hours", budget: "2000" });
   await page.getByLabel("Start around").fill("19:30");
@@ -117,5 +132,6 @@ test("an evening plan renders after dark", async ({ page, planApi }) => {
 
   await expectPlan(page, NIGHT_PLAN.plan.headline);
   await expect(page.getByRole("button", { name: /^19:30/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^22:00/ })).toBeVisible();
   expect(planApi.bodies()[0].preferences.start_time).toBe("19:30");
 });

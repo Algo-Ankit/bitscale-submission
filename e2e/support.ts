@@ -32,6 +32,9 @@ interface Fixtures {
   pageErrors: Error[];
 }
 
+/** Hosts the app may call that have no fake answer here; their requests are refused quietly. */
+const QUIET_HOSTS = [/(^|\.)wikimedia\.org$/, /(^|\.)wikipedia\.org$/, /(^|\.)wikidata\.org$/];
+
 const ndjson = (events: AgentEvent[]) => events.map((event) => JSON.stringify(event)).join("\n") + "\n";
 
 /**
@@ -53,6 +56,7 @@ export const test = base.extend<Fixtures>({
   routingRequests: [
     async ({ context }, provide) => {
       const seen: string[] = [];
+      const unexpected: string[] = [];
       await context.route(
         (url) => url.hostname !== "127.0.0.1" && url.hostname !== "localhost",
         async (route) => {
@@ -62,10 +66,12 @@ export const test = base.extend<Fixtures>({
             return route.fulfill({ json: ROUTE_RESPONSE, headers: { "access-control-allow-origin": "*" } });
           }
           if (TILE_HOSTS.includes(url.hostname)) return route.fulfill({ body: BLANK_TILE, contentType: "image/png" });
+          if (!QUIET_HOSTS.some((host) => host.test(url.hostname))) unexpected.push(url.hostname);
           return route.abort("blockedbyclient");
         },
       );
       await provide(seen);
+      expect(unexpected, "the page called an outside service the tests don't know about").toEqual([]);
     },
     { auto: true },
   ],
@@ -92,7 +98,16 @@ export const test = base.extend<Fixtures>({
 
 export { expect };
 
-/** Fills the four required fields by their visible labels, the way a person would. */
+/** Opens the planner and waits until React has hydrated, so the first click or key is never lost. */
+export async function openPlanner(page: Page) {
+  await page.goto("/");
+  await expect(page.getByRole("group", { name: "Day", exact: true }).getByRole("button").first()).toBeVisible();
+}
+
+/** The planner's own error box. Next.js also renders a hidden role=alert route announcer outside <main>. */
+export const planError = (page: Page) => page.getByRole("main").getByRole("alert");
+
+/** Fills the required fields by their visible labels, the way a person would. */
 export async function fillRequired(page: Page, values: { city: string; time: string; budget: string }) {
   await page.getByLabel("City").fill(values.city);
   await page.getByLabel("Time you have").fill(values.time);
