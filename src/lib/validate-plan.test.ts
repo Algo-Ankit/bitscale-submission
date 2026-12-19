@@ -419,6 +419,113 @@ describe("validatePlan", () => {
     });
   });
 
+  describe("entry prices and bookings", () => {
+    const louvre: Place = { ...cafeNearby, id: "W20", name: "Louvre", category: "museum", details: { fee: "yes" } };
+    const gallery: Place = { ...cafeNearby, id: "N21", name: "Small Museum", category: "museum", details: {} };
+    const freeMuseum: Place = { ...cafeNearby, id: "N22", name: "City Museum", category: "museum", details: { fee: "no" } };
+    const studio: Place = { ...cafeNearby, id: "N23", name: "Studio 9", category: "gallery", details: { opening_hours: '"by appointment"' } };
+    const tasting: Place = { ...cafeNearby, id: "N24", name: "Tasting Room", category: "restaurant", details: { reservation: "required" } };
+    const where = new Map([louvre, gallery, freeMuseum, studio, tasting].map((place) => [place.id, place]));
+    const check = (stop: Partial<Plan["stops"][number]>) => runValidator(plan([stop]), { ...rules, places: where }).issues;
+
+    it("rejects a free stop at a place tagged as charging entry", () => {
+      expect(check({ title: "Art", place_id: louvre.id, why: "Free and famous" })).toContainEqual({
+        severity: "error",
+        message: '"Art": Louvre is tagged as charging entry (fee=yes), but estimated_cost is 0. Add the adult ticket price to cost_breakdown.',
+        user_message: "Louvre charges for entry, but this plan lists it as free.",
+      });
+      expect(check({ title: "Art", place_id: louvre.id, estimated_cost: 22, cost_breakdown: [{ item: "Adult ticket", amount: 22 }] })).toEqual([]);
+    });
+
+    it("asks for a ticket price at a museum or gallery listed as free with no tag saying so", () => {
+      expect(check({ title: "Art", place_id: gallery.id, why: "Nice art" }).map((issue) => issue.severity)).toEqual(["error"]);
+      expect(check({ title: "Art", place_id: freeMuseum.id, why: "Nice" })).toEqual([]);
+      const claimed = check({ title: "Art", place_id: gallery.id, why: "Free entry, nice art" });
+      expect(claimed).toEqual([
+        { severity: "warning", message: expect.any(String), user_message: "Small Museum is listed as free. Entry may cost money, so check before you go." },
+      ]);
+    });
+
+    it("never fails free landmarks, galleries or places whose tags mean free", () => {
+      const free: { category: string; details: Record<string, string> }[] = [
+        { category: "attraction", details: {} },
+        { category: "gallery", details: {} },
+        { category: "museum", details: { fee: "free" } },
+        { category: "museum", details: { fee: "No " } },
+        { category: "park", details: { fee: "none" } },
+        { category: "park", details: { charge: "0" } },
+        { category: "park", details: { fee: "no", charge: "₹25 camera" } },
+        { category: "museum", details: { fee: "donations" } },
+      ];
+      for (const [i, { category, details }] of free.entries()) {
+        const place: Place = { ...cafeNearby, id: `N4${i}`, name: "Gateway of India", category, details };
+        const issues = runValidator(plan([{ place_id: place.id, why: "Sea views" }]), { ...rules, places: new Map([[place.id, place]]) }).issues;
+        expect(issues, JSON.stringify(details) + category).toEqual([]);
+      }
+    });
+
+    it("only explicit wording counts as free entry or booking ahead", () => {
+      const museum: Place = { ...cafeNearby, id: "N60", name: "Big Museum", category: "museum", details: {} };
+      const studio: Place = { ...cafeNearby, id: "N61", name: "Studio 9", category: "gallery", details: { opening_hours: '"appointment only"' } };
+      const at = (place: Place, why: string) =>
+        runValidator(plan([{ place_id: place.id, why, estimated_cost: place === studio ? 5 : 0, cost_breakdown: place === studio ? [{ item: "Entry", amount: 5 }] : [] }]), {
+          ...rules,
+          places: new Map([[place.id, place]]),
+        }).issues.map((issue) => issue.severity);
+      expect(at(museum, "A stress-free indoor escape with free Wi-Fi")).toEqual(["error"]);
+      expect(at(museum, "Admission is free on Sundays... entry is free")).toEqual(["warning"]);
+      expect(at(studio, "Next to the nature reserve, a book lover's corner")).toEqual(["error"]);
+      expect(at(studio, "No booking needed, just walk in")).toEqual(["error"]);
+      expect(at(studio, "Book ahead for a slot")).toEqual(["warning"]);
+    });
+
+    it("reads free charges, foreign appointment wording and mixed day-off rules", () => {
+      const at = (category: string, details: Record<string, string>) => {
+        const place: Place = { ...cafeNearby, id: "N62", name: "Spot", category, details };
+        return runValidator(plan([{ place_id: place.id, why: "Nice", estimated_cost: 5, cost_breakdown: [{ item: "Entry", amount: 5 }] }]), {
+          ...rules,
+          places: new Map([[place.id, place]]),
+        }).issues.map((issue) => issue.user_message);
+      };
+      const free = (details: Record<string, string>) =>
+        runValidator(plan([{ place_id: "N63", why: "Nice" }]), { ...rules, places: new Map([["N63", { ...cafeNearby, id: "N63", category: "museum", details }]]) }).issues;
+      expect(free({ charge: "0 EUR" })).toEqual([]);
+      expect(free({ charge: "INR 0" })).toEqual([]);
+      expect(free({ charge: "free" })).toEqual([]);
+      expect(at("gallery", { opening_hours: "sur rendez-vous" })).toEqual(["Spot opens only by appointment."]);
+      expect(at("gallery", { opening_hours: 'Mo-Sa sunrise-sunset; Su "by appointment"' })).toEqual([]);
+      expect(at("gallery", { opening_hours: 'Su off; Mo-Sa "by appointment"' })).toEqual(["Spot opens only by appointment."]);
+      expect(at("restaurant", { reservation: "required " })).toEqual(["Spot needs a booking."]);
+    });
+
+    it("checks very long opening_hours quickly", () => {
+      const slow: Place = { ...cafeNearby, id: "N64", name: "Slow", category: "gallery", details: { opening_hours: " ".repeat(100_000) + "x", charge: " ".repeat(100_000) + "x" } };
+      const started = performance.now();
+      runValidator(plan([{ place_id: slow.id, why: "x" }]), { ...rules, places: new Map([[slow.id, slow]]) });
+      expect(performance.now() - started).toBeLessThan(100);
+    });
+
+    it("a place open on weekdays and by appointment on Saturday is walk-in on Monday", () => {
+      const shop: Place = { ...cafeNearby, id: "N50", name: "Print Shop", category: "gallery", details: { opening_hours: 'Mo-Fr 10:00-18:00; Sa "by appointment"' } };
+      const issues = runValidator(plan([{ place_id: shop.id, why: "Nice" }]), { ...rules, day: "Mo", places: new Map([[shop.id, shop]]) }).issues;
+      expect(issues).toEqual([]);
+    });
+
+    it("rejects an appointment-only place planned as walk-in, and asks to book ahead", () => {
+      expect(check({ title: "Studio visit", place_id: studio.id, why: "Lovely prints" })).toContainEqual({
+        severity: "error",
+        message: '"Studio visit": Studio 9 opens only by appointment (hours: "by appointment"). Pick a walk-in place, or say "book ahead" in its why.',
+        user_message: "Studio 9 opens only by appointment.",
+      });
+      expect(check({ title: "Studio visit", place_id: studio.id, why: "Book ahead: lovely prints", estimated_cost: 5, cost_breakdown: [{ item: "Entry", amount: 5 }] })).toEqual([
+        { severity: "warning", message: expect.any(String), user_message: "Studio 9 opens only by appointment. Book before you go." },
+      ]);
+      expect(check({ title: "Dinner", place_id: tasting.id, why: "Great food", estimated_cost: 40, cost_breakdown: [{ item: "Menu", amount: 40 }] }).map((i) => i.user_message)).toEqual([
+        "Tasting Room needs a booking.",
+      ]);
+    });
+  });
+
   it("starts the day within 30 minutes of the time the user asked for", () => {
     const late = validatePlan(plan([{ start: "11:00", end: "12:00" }]), { ...rules, startTime: "10:00" });
     const onTime = validatePlan(plan([{ start: "10:15", end: "11:15" }]), { ...rules, startTime: "10:00" });

@@ -60,6 +60,24 @@ const PACE_OVERRIDE = /\b(relax\w*|slower|fewer|more stops|faster|packed|energet
 const WALK_INTEREST = /\b(walk\w*|stroll\w*)\b/i;
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const CONFIRMED = new Set(["yes", "only"]);
+const USUALLY_PAID = new Set([
+  "museum", "zoo", "aquarium", "theme_park", "water_park", "cinema", "theatre",
+  "planetarium", "escape_game", "bowling_alley", "amusement_arcade",
+]);
+const FREE_FEES = new Set(["no", "free", "none", "0", "donation", "donations"]);
+const FREE_CHARGE = /^(?:0|free|none|no)(?:\s*[a-z₹€$£]{1,3})?$|^[a-z₹€$£]{1,3}\s*0$/i;
+const APPOINTMENT_WORDS = /\b(?:(?:only )?by appointment|appointment only|on request|by arrangement|nach vereinbarung|sur rendez-vous|su appuntamento)\b/i;
+const CLOSED_RULE = /^(?:[A-Za-z ,-]*\s)?(?:off|closed)$/i;
+const BOOKING_NEEDED = new Set(["required", "only"]);
+const SAYS_BOOK = /\bbook (?:ahead|in advance|a slot|a visit|a table|tickets?)\b|\b(?:reserve|reservation|booking) (?:ahead|required|needed)\b|\bappointment\b/i;
+const SAYS_NO_BOOKING = /\bno (?:booking|reservation|appointment)s? (?:needed|required)\b/i;
+const SAYS_FREE = /\bfree (?:entry|admission)\b|\b(?:entry|admission) is free\b|\bno entry fee\b/i;
+
+/** True when every rule of the opening_hours tag is "by appointment" (or a day off): no walk-in hours at all. */
+function byAppointmentOnly(hours: string): boolean {
+  const rules = hours.split(";").map((rule) => rule.trim().replace(/"/g, "")).filter(Boolean);
+  return rules.some((rule) => APPOINTMENT_WORDS.test(rule)) && rules.every((rule) => APPOINTMENT_WORDS.test(rule) || CLOSED_RULE.test(rule));
+}
 const OUTDOOR_CATEGORIES = new Set([
   "park",
   "garden",
@@ -100,6 +118,7 @@ export function validatePlan(plan: Plan, rules: Rules): PlanReview {
       ...travelIssues(stops, rules),
       ...constraintIssues(stops, rules),
       ...rainIssues(stops, rules),
+      ...entryIssues(stops, rules.places),
     ],
   };
 }
@@ -518,5 +537,72 @@ function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): Chec
         user_message: `${place.name} is outdoors, and rain is likely (${wet.rain_chance_pct}% at ${wet.time}).`,
       },
     ];
+  });
+}
+
+function entryIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[] {
+  return stops.flatMap((stop) => {
+    const place = stop.place_id ? places.get(stop.place_id) : undefined;
+    if (!place) return [];
+    const { fee, charge, opening_hours: hours = "", reservation } = place.details;
+    const issues: CheckIssue[] = [];
+    const feeValue = fee?.trim().toLowerCase();
+    const feeKnown = Boolean(feeValue) && feeValue !== "unknown";
+    const freeByTag = feeKnown ? FREE_FEES.has(feeValue ?? "") : FREE_CHARGE.test(charge?.trim() ?? "");
+    const chargeValue = charge?.trim() ?? "";
+    const chargeFree = FREE_CHARGE.test(chargeValue);
+    const tagged = feeKnown ? !freeByTag : Boolean(chargeValue) && !chargeFree;
+    if (stop.estimated_cost === 0 && tagged) {
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}": ${place.name} is tagged as charging entry (${fee ? `fee=${fee}` : `charge=${charge}`}), but estimated_cost is 0. Add the adult ticket price to cost_breakdown.`,
+        user_message: `${place.name} charges for entry, but this plan lists it as free.`,
+      });
+    } else if (stop.estimated_cost === 0 && USUALLY_PAID.has(place.category) && !freeByTag) {
+      issues.push(
+        SAYS_FREE.test(stop.why)
+          ? {
+              severity: "warning",
+              message: `"${stop.title}": ${place.name} is listed as free without a tag confirming it.`,
+              user_message: `${place.name} is listed as free. Entry may cost money, so check before you go.`,
+            }
+          : {
+              severity: "error",
+              message: `"${stop.title}": ${place.name} is a ${place.category.replace(/_/g, " ")}, which usually charges entry, but estimated_cost is 0. Add the adult ticket price, or say "free entry" in its why only if entry really is free.`,
+              user_message: `${place.name} usually charges for entry, but this plan lists it as free.`,
+            },
+      );
+    }
+    const booked = SAYS_BOOK.test(stop.why) && !SAYS_NO_BOOKING.test(stop.why);
+    if (byAppointmentOnly(hours)) {
+      issues.push(
+        booked
+          ? {
+              severity: "warning",
+              message: `"${stop.title}": ${place.name} opens only by appointment.`,
+              user_message: `${place.name} opens only by appointment. Book before you go.`,
+            }
+          : {
+              severity: "error",
+              message: `"${stop.title}": ${place.name} opens only by appointment (hours: ${hours}). Pick a walk-in place, or say "book ahead" in its why.`,
+              user_message: `${place.name} opens only by appointment.`,
+            },
+      );
+    } else if (reservation && BOOKING_NEEDED.has(reservation.trim().toLowerCase())) {
+      issues.push(
+        booked
+          ? {
+              severity: "warning",
+              message: `"${stop.title}": ${place.name} needs a booking.`,
+              user_message: `${place.name} needs a booking. Book before you go.`,
+            }
+          : {
+              severity: "error",
+              message: `"${stop.title}": ${place.name} needs a booking (reservation=${reservation}). Say "book ahead" in its why.`,
+              user_message: `${place.name} needs a booking.`,
+            },
+      );
+    }
+    return issues;
   });
 }

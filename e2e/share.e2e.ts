@@ -63,3 +63,10 @@ test("a broken link explains itself instead of crashing", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "This plan link is incomplete" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Plan your day" })).toBeVisible();
 });
+
+test("BUG-15: every page is served with a Content-Security-Policy", async ({ page }) => {
+  const response = await page.goto("/");
+  const policy = response?.headers()["content-security-policy"] ?? "";
+  expect(policy).toContain("default-src 'self'");
+  expect(policy).toContain("object-src 'none'");
+});

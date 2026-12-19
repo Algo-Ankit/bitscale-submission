@@ -690,7 +690,7 @@ const WRONG_REASONS: { reason: ReportReason; label: string }[] = [
 
 /** Tells us a place's facts are wrong. Sends only the place id and one reason, nothing about the person. */
 function WrongInfo({ placeId }: { placeId: string }) {
-  const [state, setState] = useState<"idle" | "open" | "sent">("idle");
+  const [state, setState] = useState<"idle" | "open" | "sending" | "sent" | "failed">("idle");
   if (state === "sent") return <span className="inline-flex min-h-8 items-center text-sm text-muted">Thanks, noted</span>;
   if (state === "idle") {
     return (
@@ -704,25 +704,30 @@ function WrongInfo({ placeId }: { placeId: string }) {
     );
   }
   return (
-    <span role="group" aria-label="What is wrong about this place?" className="flex flex-wrap gap-1">
+    <span role="group" aria-label="What is wrong about this place?" className="flex flex-wrap items-center gap-1">
       {WRONG_REASONS.map(({ reason, label }) => (
         <button
           key={reason}
           type="button"
+          disabled={state === "sending"}
           onClick={() => {
-            setState("sent");
-            void fetch("/api/report", {
+            setState("sending");
+            fetch("/api/report", {
               method: "POST",
               headers: { "content-type": "application/json" },
               body: JSON.stringify({ place_id: placeId, reason }),
               keepalive: true,
-            }).catch(() => undefined);
+            }).then(
+              (response) => setState(response.ok ? "sent" : "failed"),
+              () => setState("failed"),
+            );
           }}
           className="chip chip-sm"
         >
           {label}
         </button>
       ))}
+      {state === "failed" && <span className="text-sm text-muted">Couldn&apos;t send that. Try again.</span>}
     </span>
   );
 }

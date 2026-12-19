@@ -1,3 +1,4 @@
+import "./zod-setup";
 import { z } from "zod";
 import { DIETS } from "./diet";
 import { MAX_EXCLUDED_PLACES, PLACE_ID } from "./refine";

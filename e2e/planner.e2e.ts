@@ -124,6 +124,7 @@ test.describe("after a plan", () => {
   });
 
   test("reporting wrong info on a place says thanks", async ({ page }) => {
+    await page.route("**/api/report", (route) => route.fulfill({ status: 204 }));
     const stop = stopCard(page, "Shaded walk in Cubbon Park");
     await stop.getByRole("button", { name: /Shaded walk in Cubbon Park/ }).click();
     await stop.getByRole("button", { name: "Report wrong info" }).click();
@@ -131,6 +132,16 @@ test.describe("after a plan", () => {
     await stop.getByRole("button", { name: "Was closed" }).click();
     expect((await sent).postDataJSON()).toEqual({ place_id: "osm-n1", reason: "closed" });
     await expect(stop.getByText("Thanks, noted")).toBeVisible();
+  });
+
+  test("a report that can't be sent says so instead of thanks", async ({ page }) => {
+    await page.route("**/api/report", (route) => route.fulfill({ status: 503, body: "{}" }));
+    const stop = stopCard(page, "Shaded walk in Cubbon Park");
+    await stop.getByRole("button", { name: /Shaded walk in Cubbon Park/ }).click();
+    await stop.getByRole("button", { name: "Report wrong info" }).click();
+    await stop.getByRole("button", { name: "Was closed" }).click();
+    await expect(stop.getByText("Couldn't send that. Try again.")).toBeVisible();
+    await expect(stop.getByText("Thanks, noted")).toHaveCount(0);
   });
 });
 
