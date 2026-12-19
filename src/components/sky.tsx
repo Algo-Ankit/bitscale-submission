@@ -16,7 +16,7 @@ export interface SkyProps {
   followStops: boolean;
 }
 
-function useStopInView(enabled: boolean): number | undefined {
+export function useStopInView(enabled: boolean): number | undefined {
   const [hour, setHour] = useState<number>();
   useEffect(() => {
     if (!enabled) return;

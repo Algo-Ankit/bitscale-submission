@@ -6,13 +6,15 @@ import { useEffect, useId, useRef } from "react";
 import { placePhotos } from "@/lib/data/photos";
 import type { Leg, Route } from "@/lib/data/route";
 import type { Place, Plan } from "@/lib/domain";
+import { spreadPins } from "@/lib/pin-spread";
 
 type Leaflet = typeof import("leaflet");
 
 export interface MapStop {
   stop: Plan["stops"][number];
   place: Place;
-  light: string;
+  /** The stop's times as people read them where the plan happens, e.g. "4:00 to 5:00 PM". */
+  when?: string;
 }
 
 interface NextStop {
@@ -20,7 +22,11 @@ interface NextStop {
   number: number;
 }
 
-const PIN_SIZE: [number, number] = [32, 42];
+const PIN_SIZE: [number, number] = [30, 30];
+
+/** Must match route-map.css: the ink route starts after the card settles and draws over this long. */
+const ROUTE_START_MS = 400;
+const ROUTE_DRAW_MS = 1800;
 
 const ESRI_TOPO_URL =
   "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}";
@@ -68,8 +74,16 @@ function loadPlacePhotos(place: Place): Promise<string[]> {
   return pending;
 }
 
-const pinHtml = (label: number, light: string) =>
-  `<div class="map-sun" style="--delay: ${300 + label * 90}ms; --light: ${light}" aria-hidden="true">${label}</div>`;
+/** Each pin drops as the ink route reaches it. */
+const pinHtml = (label: number, count: number, offset = { dx: 0, dy: 0 }, settled = false) => {
+  const delay = ROUTE_START_MS + (count > 1 ? ((label - 1) / (count - 1)) * ROUTE_DRAW_MS : 0);
+  const pin = `<div class="map-pin${settled ? " is-settled" : ""}" style="--delay: ${Math.round(delay)}ms; translate: ${offset.dx}px ${offset.dy}px" aria-hidden="true">${label}</div>`;
+  // A pin nudged off a close neighbour keeps a small ink dot on its true spot.
+  return offset.dx || offset.dy ? `<span class="map-pin-spot" aria-hidden="true"></span>${pin}` : pin;
+};
+
+/** Pins closer than this many pixels are fanned apart so they never touch. */
+const PIN_GAP_PX = 36;
 
 export function walkText(leg: Leg) {
   return `${leg.minutes} min walk · ${leg.km} km`;
@@ -246,7 +260,7 @@ function buildMediaBlock(
 
 function buildInfoPanel(
   L: Leaflet,
-  { stop, place }: MapStop,
+  { stop, place, when }: MapStop,
   number: number,
   next: NextStop | undefined,
   city: string | undefined,
@@ -258,7 +272,7 @@ function buildInfoPanel(
   L.DomEvent.disableScrollPropagation(panel);
 
   const { gallery, fallback } = buildMediaBlock(L, place, city, isDisposed, onLayoutChange);
-  const timeChip = el("span", "pin-time-chip", `${stop.start}–${stop.end}`);
+  const timeChip = el("span", "pin-time-chip", when ?? `${stop.start} to ${stop.end}`);
   const title = el("p", "pin-card-title", `${number}. ${stop.title}`);
   const subtitle = el("p", "pin-card-place", placeSubtitle(place));
 
@@ -492,33 +506,38 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       });
 
       if (route.path.length > 1) {
-        L.polyline(route.path, { color: "#ffffff", weight: 8, opacity: 0.85, lineCap: "round", lineJoin: "round" }).addTo(map);
         L.polyline(route.path, {
-          className: "route-line",
-          color: "#f08a4b",
-          weight: 4.5,
-          opacity: 0.95,
+          className: "route-casing",
+          color: "#fff8f0",
+          weight: 9,
+          opacity: 0.9,
           lineCap: "round",
           lineJoin: "round",
+          interactive: false,
         }).addTo(map);
         L.polyline(route.path, {
-          className: "route-flow",
-          color: "#ffffff",
-          weight: 2.5,
-          dashArray: "1 12",
+          className: "route-line",
+          color: "#b84d26",
+          weight: 5,
+          opacity: 1,
           lineCap: "round",
+          lineJoin: "round",
           interactive: false,
         }).addTo(map);
       }
 
-      stops.forEach((mapStop, i) => {
-        const icon = L.divIcon({
-          className: "",
-          html: pinHtml(i + 1, mapStop.light),
+      const pinIcon = (i: number, offset?: { dx: number; dy: number }, settled = false) =>
+        L.divIcon({
+          className: "map-pin-host",
+          html: pinHtml(i + 1, stops.length, offset, settled),
           iconSize: PIN_SIZE,
-          iconAnchor: [16, 42],
-          popupAnchor: [0, -40],
+          iconAnchor: [15, 15],
+          popupAnchor: [offset?.dx ?? 0, (offset?.dy ?? 0) - 16],
         });
+      const markers: import("leaflet").Marker[] = [];
+
+      stops.forEach((mapStop, i) => {
+        const icon = pinIcon(i);
         const next = route.legs[i] && { leg: route.legs[i], number: i + 2 };
         const marker = L.marker([mapStop.place.lat, mapStop.place.lon], {
           icon,
@@ -551,15 +570,29 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
             },
           )
           .addTo(map!);
+        markers.push(marker);
       });
 
+      let settled = false;
+      const spread = () => {
+        if (!map || cancelled) return;
+        const screen = markers.map((marker) => map!.latLngToContainerPoint(marker.getLatLng()));
+        const offsets = spreadPins(screen, PIN_GAP_PX);
+        markers.forEach((marker, i) => marker.setIcon(pinIcon(i, offsets[i], settled)));
+        settled = true;
+      };
+
+      // Read the container's real size before framing the stops, so every pin keeps its padding.
+      map.invalidateSize();
       const points = stops.map(({ place }): [number, number] => [place.lat, place.lon]);
       const allPoints: [number, number][] = [...points, ...route.path];
       if (points.length === 1) {
         map.setView(points[0], 15);
       } else if (allPoints.length > 1) {
-        map.fitBounds(L.latLngBounds(allPoints), { padding: [52, 52], maxZoom: 15 });
+        map.fitBounds(L.latLngBounds(allPoints), { padding: [52, 52], maxZoom: 16 });
       }
+      spread();
+      map.on("zoomend", spread);
     });
     return () => {
       cancelled = true;
@@ -570,7 +603,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
   return (
     <div
       ref={container}
-      className="route-map h-96 w-full overflow-clip rounded-[22px] bg-[#f3efe6]"
+      className="route-map h-72 w-full overflow-clip rounded-[18px] bg-paper-2 sm:h-96"
       aria-label="Map of the stops; tap a pin for photos, menu and costs"
     />
   );

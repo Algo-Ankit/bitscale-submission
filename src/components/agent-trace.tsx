@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
+import { CityWakes } from "./city-wakes";
 import { DayArc } from "./day-arc";
 
 type Args = Record<string, unknown>;
@@ -66,6 +67,7 @@ export function planningProgress(events: AgentEvent[]): number {
 export function AgentTrace({ events, running, seconds }: { events: AgentEvent[]; running: boolean; seconds?: number }) {
   const steps = toSteps(events);
   const progress = planningProgress(events);
+  if (!running && steps.length === 0) return null;
   return running ? (
     <LivePlanning steps={steps} progress={progress} />
   ) : (
@@ -80,9 +82,9 @@ function LivePlanning({ steps, progress }: { steps: Step[]; progress: number }) 
 
   return (
     <section className="glass animate-rise overflow-clip" aria-live="polite" aria-label="Planning your day">
-      <div className="px-5 pt-5 pb-5 sm:px-6">
+      <CityWakes progress={progress} />
+      <div className="px-5 pt-4 pb-5 sm:px-6">
         <div className="flex items-center gap-4">
-          <DayArc progress={progress} live className="w-24 shrink-0 sm:w-28" />
           <div className="min-w-0">
             <p className="text-[13px] font-medium text-muted">
               Planning your day · <Elapsed />
@@ -164,7 +166,6 @@ function StepList({ steps }: { steps: Step[] }) {
           <div className="min-w-0">
             <p className="flex flex-wrap items-baseline gap-1.5 font-medium text-ink">
               <span>{step.label}</span>
-              <code className="rounded bg-surface px-1.5 py-0.5 font-mono text-[11px] font-normal text-muted">{step.tool}</code>
             </p>
             {step.result && (
               <p

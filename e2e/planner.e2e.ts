@@ -1,4 +1,5 @@
 import { CHEAPER_PLAN, CLARIFY, DAY_PLAN, NIGHT_PLAN, TRACE } from "./fixtures";
+import { displayTime } from "@/lib/display-time";
 import { expect, expectPlan, fillRequired, openPlanner, stopCard, submitPlan, test } from "./support";
 
 test.beforeEach(async ({ page }) => {
@@ -141,7 +142,8 @@ test("an evening plan keeps its evening times", async ({ page, planApi }) => {
 
   await expectPlan(page, NIGHT_PLAN.plan.headline);
   for (const stop of NIGHT_PLAN.plan.stops) {
-    await expect(stopCard(page, stop.title).getByText(stop.start, { exact: true })).toBeVisible();
+    // Times read the way India reads them ("7:30 PM"), and stay in the evening.
+    await expect(stopCard(page, stop.title).getByText(new RegExp(`^${displayTime(stop.start, "in")} ·`))).toBeVisible();
   }
   expect(planApi.bodies()[0].preferences.start_time).toBe("19:30");
 });
