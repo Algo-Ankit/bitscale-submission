@@ -49,12 +49,12 @@ export const test = base.extend<Fixtures>({
       const errors: Error[] = [];
       page.on("pageerror", (error) => errors.push(error));
       page.on("console", (message) => {
-        if (message.type() === "error" && /Minified React error|hydrat/i.test(message.text())) {
+        if (message.type() === "error" && /Minified React error|hydrat|Content Security Policy/i.test(message.text())) {
           errors.push(new Error(message.text()));
         }
       });
       await provide(errors);
-      expect(errors, "the page threw an uncaught error").toEqual([]);
+      expect(errors, "the page threw an uncaught error or broke the Content-Security-Policy").toEqual([]);
     },
     { auto: true },
   ],
