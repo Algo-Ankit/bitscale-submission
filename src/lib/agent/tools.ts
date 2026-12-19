@@ -93,9 +93,8 @@ const getWeather = defineTool(
   z.object(coordinates),
   async ({ lat, lon }, ctx) => {
     const point = { lat: round(lat, WEATHER_DECIMALS), lon: round(lon, WEATHER_DECIMALS) };
-    const weather = await lookup(ctx, "weather", [ctx.day.date, point.lat, point.lon], (fetchFn) =>
-      dayWeather({ ...point, date: ctx.day.date }, fetchFn),
-    );
+    const read = (fetchFn: typeof fetch) => dayWeather({ ...point, date: ctx.day.date }, fetchFn);
+    const weather = ctx.request.preferences.origin ? await read(ctx.fetchFn) : await lookup(ctx, "weather", [ctx.day.date, point.lat, point.lon], read);
     ctx.weather = weather;
     return {
       output: { ...weather, advice: weatherAdvice(weather) },
@@ -287,6 +286,12 @@ function lookup<T>(ctx: AgentContext, kind: LookupKind, parts: (string | number)
     ctx.fetchFn(input, init).then(
       (response) => {
         if (!response.ok) complete = false;
+        const json = response.json.bind(response);
+        response.json = () =>
+          json().catch((error: unknown) => {
+            complete = false;
+            throw error;
+          });
         return response;
       },
       (error) => {

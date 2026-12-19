@@ -588,6 +588,36 @@ describe("runAgent", () => {
       expect(events).toContainEqual(expect.objectContaining({ name: "find_city", summary: "Found Bengaluru, Karnataka, India" }));
     });
 
+    it("looks the city up again next time when a map service sent a broken answer", async () => {
+      const cache = createLookupCache();
+      let broken = true;
+      const photonCity = { features: [{ geometry: { coordinates: [77.6, 12.9] }, properties: { name: "Bangalore", osm_value: "city", countrycode: "IN" } }] };
+      const { fetchFn, urls } = countingFetch((url) => (url.includes("photon") ? photonCity : cityAndWeather(url)));
+      const flaky = (async (input: string | URL | Request, init?: RequestInit) => {
+        if (broken && String(input).includes("featureType=settlement")) {
+          urls.push(String(input));
+          return new Response("<html>busy</html>", { status: 200 });
+        }
+        return fetchFn(input, init);
+      }) as typeof fetch;
+
+      await collect(runAgent(request, { llm: askOnly().client, fetchFn: flaky, today: new Date("2026-12-09"), cache }));
+      broken = false;
+      await collect(runAgent(request, { llm: askOnly().client, fetchFn: flaky, today: new Date("2026-12-09"), cache }));
+
+      expect(urls.filter((url) => url.includes("featureType=settlement"))).toHaveLength(2);
+    });
+
+    it("never keeps the forecast read at the device location", async () => {
+      const cache = createLookupCache();
+      const fromDevice = { ...request, preferences: { ...request.preferences, origin: { lat: 12.9719, lon: 77.6412 } } };
+      const { fetchFn, urls } = countingFetch(cityAndWeather);
+
+      for (let i = 0; i < 2; i++) await collect(runAgent(fromDevice, { llm: askOnly().client, fetchFn, today: new Date("2026-12-09"), cache }));
+
+      expect(urls.filter((url) => url.includes("open-meteo"))).toHaveLength(2);
+    });
+
     it("refuses coordinates that are not on Earth", async () => {
       const { client, inputs } = scriptedLlm([{ name: "get_weather", args: { lat: 1e305, lon: 0 } }], [{ name: "ask_user", args: { questions: ["?"] } }]);
       const { fetchFn, urls } = countingFetch(cityAndWeather);
