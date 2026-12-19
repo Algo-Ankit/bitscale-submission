@@ -457,3 +457,15 @@ The product is now Outplan and plans the day the person picks, not only Saturday
   red cross. Red is kept for a plan that ends with problems.
 - **Share links v2:** links carry `passed` and plain lines only. Old v1 links still open with
   their AI notes dropped. The encoder runs the decoder's schema so it never makes a dead link.
+
+## 039 — 50 second time budget for each planner run
+
+- **Why:** Vercel stops the plan function at 60 s. A long run used to be cut off mid-stream and the
+  page blamed the user's network.
+- **Budget:** each run gets 50 s (`DEFAULT_TIME_BUDGET_MS`). At the deadline the agent cancels the
+  Gemini call and any data lookups in flight, starts nothing new, and sends one calm error asking
+  the user to try again or ask for something simpler.
+- **Client:** a stream that ends or breaks without a plan, question or error says the planner
+  stopped. Only a failure before anything arrived blames the connection. Errors show a Try again
+  button that reruns the same request through the usual quota check.
+- **Cost:** cancelling stops retries and new calls, but Gemini still bills a call it already started.
