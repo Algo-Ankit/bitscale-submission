@@ -2,7 +2,7 @@ import { z } from "zod";
 import { describeLocation, findArea } from "../data/area";
 import { type City, findCities } from "../data/cities";
 import { searchNearbyFirst } from "../data/places";
-import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg } from "../data/route";
+import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg, type LiveHopMemo } from "../data/route";
 import { dayWeather, type Weather } from "../data/weather";
 import { type Place, type PlanCheck, type PlanRequest, planSchema, type StartPoint } from "../domain";
 import { errorMessage } from "../errors";
@@ -28,6 +28,7 @@ export interface AgentContext {
   fetchFn: typeof fetch;
   cache?: LookupCache;
   lookedUp?: string[];
+  liveHops?: LiveHopMemo;
   clearCityLeader?: City;
 }
 
@@ -174,7 +175,7 @@ const rankNeighborhoods = defineTool(
         .filter((p): p is Place => Boolean(p));
       const departUnix = zonedUnix(ctx.day.date, departAt, ctx.day.timezone);
       const liveLegs = Number.isFinite(departUnix)
-        ? await fetchGoogleDirectionsLegs(stops, Math.max(departUnix, Math.floor(Date.now() / 1000) + 60), apiKey, ctx.fetchFn)
+        ? await fetchGoogleDirectionsLegs(stops, Math.max(departUnix, Math.floor(Date.now() / 1000) + 60), apiKey, ctx.fetchFn, (ctx.liveHops ??= new Map()))
         : null;
       if (liveLegs && liveLegs.length === top.hops.length) {
         top.hops = top.hops.map((hop, i) =>

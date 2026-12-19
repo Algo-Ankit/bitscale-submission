@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeFetch } from "./fake-fetch";
-import { fetchGoogleDirectionsLegs, walkingRoute } from "./route";
+import { fetchGoogleDirectionsLegs, MAX_LIVE_HOPS_PER_PLAN, walkingRoute } from "./route";
 
 const park = { lat: 12.9763, lon: 77.5929 };
 const cafe = { lat: 12.9719, lon: 77.6012 };
@@ -102,6 +102,21 @@ describe("fetchGoogleDirectionsLegs", () => {
       expect(url).not.toContain("waypoints");
     }
     expect(urls[1]).toContain("origin=12.9719%2C77.6012");
+  });
+
+  it("asks Google once per hop and departure within a plan, and stops past the plan's budget", async () => {
+    const ok = { status: "OK", routes: [{ legs: [{ distance: { value: 1000 }, duration: { value: 200 }, duration_in_traffic: { value: 250 } }] }] };
+    const { fetchFn, urls } = fakeFetch(ok, ok);
+    const memo = new Map();
+    await fetchGoogleDirectionsLegs([park, cafe, bookshop], 1797060600, "test-key", fetchFn, memo);
+    const again = await fetchGoogleDirectionsLegs([park, cafe, bookshop], 1797060600, "test-key", fetchFn, memo);
+    expect(urls).toHaveLength(2);
+    expect(again).toHaveLength(2);
+
+    const full = new Map(Array.from({ length: MAX_LIVE_HOPS_PER_PLAN }, (_, i) => [`k${i}`, Promise.resolve(null)]));
+    const { fetchFn: unused, urls: none } = fakeFetch(ok);
+    expect(await fetchGoogleDirectionsLegs([park, cafe], 1797060600, "test-key", unused, full)).toBeNull();
+    expect(none).toHaveLength(0);
   });
 
   it("BUG-06: a hop without live traffic says so instead of claiming light traffic", async () => {

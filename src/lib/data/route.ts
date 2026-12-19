@@ -94,16 +94,30 @@ export async function walkingRoute(stops: Point[], fetchFn: typeof fetch = fetch
 
 /**
  * Live driving time for each hop. Google leaves out duration_in_traffic when a request has stopover
- * waypoints, so each hop is its own request; any failed hop means no live data at all.
+ * waypoints, so each hop is its own request; any failed hop means no live data at all. A plan passes one
+ * memo, so the same hop and departure is asked once, and at most MAX_LIVE_HOPS_PER_PLAN paid requests go out.
  */
+export const MAX_LIVE_HOPS_PER_PLAN = 12;
+
+export type LiveHopMemo = Map<string, Promise<GoogleTrafficLeg | null>>;
+
 export async function fetchGoogleDirectionsLegs(
   stops: Point[],
   departureUnix: number,
   apiKey: string | undefined,
   fetchFn: typeof fetch = fetch,
+  memo: LiveHopMemo = new Map(),
 ): Promise<GoogleTrafficLeg[] | null> {
   if (!apiKey || stops.length < 2) return null;
-  const hops = stops.slice(1).map((to, i) => fetchHop(stops[i], to, departureUnix, apiKey, fetchFn));
+  const hops = stops.slice(1).map((to, i) => {
+    const key = `${stops[i].lat},${stops[i].lon}>${to.lat},${to.lon}@${Math.floor(departureUnix)}`;
+    const known = memo.get(key);
+    if (known) return known;
+    if (memo.size >= MAX_LIVE_HOPS_PER_PLAN) return Promise.resolve(null);
+    const leg = fetchHop(stops[i], to, departureUnix, apiKey, fetchFn);
+    memo.set(key, leg);
+    return leg;
+  });
   const legs = await Promise.all(hops);
   return legs.every((leg): leg is GoogleTrafficLeg => leg !== null) ? legs : null;
 }
