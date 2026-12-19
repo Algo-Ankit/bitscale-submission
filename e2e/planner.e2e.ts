@@ -158,3 +158,36 @@ test("an evening plan keeps its evening times", async ({ page, planApi }) => {
   }
   expect(planApi.bodies()[0].preferences.start_time).toBe("19:30");
 });
+
+test("a plan that happens after dark turns the page to night, and a day plan turns it back", async ({ page, planApi }) => {
+  planApi.reply([NIGHT_PLAN], [DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "3 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, NIGHT_PLAN.plan.headline);
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
+
+  await page.getByRole("button", { name: "Different places" }).click();
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  await expect(page.locator("html")).not.toHaveAttribute("data-theme", "night");
+});
+
+test("on a wide screen a finished plan folds the form into a short card that opens it again", async ({
+  page,
+  planApi,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, DAY_PLAN.plan.headline);
+
+  const card = page.getByRole("region", { name: "Bangalore" });
+  await expect(card).toContainText("4 hours");
+  await expect(card).toContainText("₹2,000 per person");
+  await expect(page.getByLabel("City")).toBeHidden();
+
+  await card.getByRole("button", { name: "Change details" }).click();
+  await expect(page.getByLabel("City")).toHaveValue("Bangalore");
+  await expect(page.getByLabel("City")).toBeVisible();
+});

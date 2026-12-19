@@ -14,6 +14,7 @@ import { DayArc } from "./day-arc";
 import { PlanView, type StopFeedback } from "./plan-view";
 import { EMPTY_FORM, type FormValues, PreferencesForm, toPreferences, withPlanDay } from "./preferences-form";
 import { RefineBar } from "./refine-bar";
+import { RequestCard } from "./request-card";
 import { ShareBar } from "./share-bar";
 import { Sky, type SkyProps } from "./sky";
 
@@ -75,8 +76,10 @@ export function Planner() {
   const [request, setRequest] = useState<PlanRequest>();
   const [seconds, setSeconds] = useState<number>();
   const [runId, setRunId] = useState(0);
+  const [editing, setEditing] = useState(true);
   const startedAt = useRef(0);
   const results = useRef<HTMLDivElement>(null);
+  const formColumn = useRef<HTMLDivElement>(null);
 
   async function plan(preferences: PlanRequest["preferences"], clarifications: Clarifications, exclude_place_ids: string[] = []) {
     setRunning(true);
@@ -85,7 +88,10 @@ export function Planner() {
     setRunId((id) => id + 1);
     setRequest({ preferences, clarifications, exclude_place_ids });
     startedAt.current = Date.now();
-    if (window.matchMedia("(max-width: 1023px)").matches) results.current?.scrollIntoView({ behavior: "smooth" });
+    const top = results.current?.getBoundingClientRect().top;
+    if (top !== undefined && (top < 0 || top > window.innerHeight * 0.6)) {
+      results.current?.scrollIntoView({ behavior: "smooth" });
+    }
     const received: AgentEvent[] = [];
     try {
       const response = await fetch("/api/plan", {
@@ -103,6 +109,7 @@ export function Planner() {
       for await (const event of readNdjson<AgentEvent>(response.body)) {
         received.push(event);
         setEvents((previous) => [...previous, event]);
+        if (event.type === "plan") setEditing(false);
       }
       const unfinished = unfinishedRunError(received);
       if (unfinished) setEvents((previous) => [...previous, unfinished]);
@@ -120,18 +127,31 @@ export function Planner() {
     request && plan(request.preferences, mergeAnswers(request.clarifications, more), mergeExcluded(request.exclude_place_ids, exclude));
 
   const wish = (running || events.length > 0) && request ? request.preferences : (preview ?? form);
+  const folded = !editing && request !== undefined;
+
+  function edit() {
+    setEditing(true);
+    requestAnimationFrame(() => formColumn.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[27rem_1fr] lg:items-start lg:gap-8">
+    <div className={`grid gap-6 lg:items-start lg:gap-8 ${folded ? "lg:grid-cols-[19rem_1fr]" : "lg:grid-cols-[27rem_1fr]"}`}>
       <Sky {...skyFor(wish, events, running)} />
-      <div>
-        <PreferencesForm
-          values={form}
-          disabled={running}
-          onChange={setForm}
-          onPreview={setPreview}
-          onSubmit={() => plan(withPlanDay(toPreferences(form)), [])}
-        />
+      <div ref={formColumn} className={`min-w-0 scroll-mt-24 ${folded ? "lg:sticky lg:top-24" : ""}`}>
+        {folded && request && (
+          <div className="hidden lg:block">
+            <RequestCard preferences={request.preferences} disabled={running} onEdit={edit} />
+          </div>
+        )}
+        <div className={folded ? "lg:hidden" : undefined}>
+          <PreferencesForm
+            values={form}
+            disabled={running}
+            onChange={setForm}
+            onPreview={setPreview}
+            onSubmit={() => plan(withPlanDay(toPreferences(form)), [])}
+          />
+        </div>
       </div>
       <div ref={results} className="min-w-0 scroll-mt-20 space-y-5">
         {events.length === 0 && !running && (

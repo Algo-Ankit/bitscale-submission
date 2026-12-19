@@ -47,3 +47,15 @@ export function paperTint(hour: number): string {
 export function dayPaperTint(hour: number): string {
   return isNightHour(hour) ? PAPER_TINTS.evening : paperTint(hour);
 }
+
+/** A plan is a night plan when more than half of its time falls in night hours. */
+export function planIsNight(window: { from: number; to: number } | undefined): boolean {
+  if (!window || !Number.isFinite(window.from) || !Number.isFinite(window.to)) return false;
+  const from = Math.round(window.from * 60);
+  let to = Math.round(window.to * 60);
+  if (to < from) to += 24 * 60;
+  if (to === from) return isNightHour(window.from);
+  let night = 0;
+  for (let minute = from; minute < to; minute++) if (isNightHour(minute / 60)) night++;
+  return night * 2 > to - from;
+}
