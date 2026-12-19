@@ -2,9 +2,8 @@ import { writeFileSync } from "node:fs";
 import type { AgentEvent } from "../src/lib/agent/events";
 import { geminiFromEnv } from "../src/lib/agent/gemini";
 import { runAgent } from "../src/lib/agent/run-agent";
-import { planRequestSchema } from "../src/lib/domain";
 import { CASES } from "./cases";
-import { type EvalCase, type Grade, gradeRun } from "./graders";
+import { type EvalCase, evalRequest, type Grade, gradeRun } from "./graders";
 
 const PAUSE_MS = Number(process.env.EVAL_PAUSE_MS ?? 35_000);
 const QUOTA_RETRY_MS = 60_000;
@@ -17,7 +16,7 @@ interface Result {
 }
 
 async function runCase(evalCase: EvalCase): Promise<Result> {
-  const request = planRequestSchema.parse({ preferences: evalCase.preferences, clarifications: evalCase.clarifications });
+  const request = evalRequest(evalCase, new Date());
   const started = Date.now();
   const events: AgentEvent[] = [];
   for await (const event of runAgent(request, { llm: geminiFromEnv(), fetchFn: fetch, today: new Date() })) events.push(event);

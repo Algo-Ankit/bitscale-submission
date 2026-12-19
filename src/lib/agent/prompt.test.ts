@@ -38,3 +38,10 @@ describe("any day, as Outplan", () => {
     expect(preferencesSchema.safeParse({ ...base, timezone: "Not/AZone" }).success).toBe(false);
   });
 });
+
+describe("time zone bound", () => {
+  it("refuses a huge time zone string", () => {
+    const parsed = preferencesSchema.safeParse({ city: "Pune", budget: 500, available_time: "3 hours", timezone: "A".repeat(10_000) });
+    expect(parsed.success).toBe(false);
+  });
+});

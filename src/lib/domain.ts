@@ -44,7 +44,10 @@ export const preferencesSchema = z.object({
     .refine(isCalendarDate, "Pick a real day, e.g. 2026-12-20.")
     .optional()
     .or(z.literal("").transform(() => undefined)),
-  timezone: z.string().max(64, "That time zone isn't recognised.").refine(isTimeZone, "That time zone isn't recognised.").optional(),
+  timezone: z
+    .string()
+    .refine((zone) => zone.length <= 64 && isTimeZone(zone), "That time zone isn't recognised.")
+    .optional(),
   origin: z
     .object({
       lat: z.number().min(-90, BAD_LOCATION).max(90, BAD_LOCATION),

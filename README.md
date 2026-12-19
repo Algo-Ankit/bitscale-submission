@@ -24,7 +24,7 @@
 
 ## The problem
 
-Raw LLM day planners sound great until you try to walk their itinerary. They invent cafés that closed years ago, pair a coffee shop with a park 6 km across town, break budget and clock arithmetic, and happily book an open garden during a 4 PM downpour. Outplan separates creative taste from hard verification: the model chooses places and trade-offs, while deterministic TypeScript clusters venues, models Saturday traffic, and rejects any plan that breaks a rule.
+Raw LLM day planners sound great until you try to walk their itinerary. They invent cafés that closed years ago, pair a coffee shop with a park 6 km across town, break budget and clock arithmetic, and happily book an open garden during a 4 PM downpour. Outplan separates creative taste from hard verification: the model chooses places and trade-offs, while deterministic TypeScript clusters venues, models weekday and weekend traffic, and rejects any plan that breaks a rule.
 
 ## Who it is for
 

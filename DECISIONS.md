@@ -429,3 +429,5 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 - **Weekdays get their own traffic.** Weekends keep the old model. Weekdays use Indian office peaks: heavy 08:00–11:00 and 17:00–21:00, moderate between, light outside.
 - **Opening hours use the planned weekday.** Live Google traffic now sends the real moment in the person's zone instead of treating the clock time as UTC (BUG-05).
 - **Old share links still open.** The link carries an optional `date`; links made before it have none and are read as the Saturday they were made for.
+- **Known limit:** the clock is the browser's zone (India when an API caller sends none), not the planned city's. Planning another country's city for today can use the wrong "now"; working the zone out from the city is left for the data-provider ticket (EP-03).
+- **Evals plan the coming Saturday after today**, so runs never depend on the hour they start and stay comparable with earlier reports.
