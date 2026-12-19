@@ -127,8 +127,11 @@ export function defaultPlanDate(now: Date, zone: string): string {
 
 const roundUpToStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES;
 
+/** The last start or end a stop can have: plans finish on the day they start. */
+export const LAST_STOP_END = "23:55";
+
 export function resolvePlanDay(
-  { date, timezone }: { date?: string; timezone?: string },
+  { date, timezone, start_time }: { date?: string; timezone?: string; start_time?: string },
   availableMinutes: number,
   now: Date,
 ): PlanDayResult {
@@ -138,6 +141,9 @@ export function resolvePlanDay(
   if (planned < today) return { ok: false, message: "Pick today or a later day." };
   if (planned > addDays(today, MAX_DAYS_AHEAD)) {
     return { ok: false, message: "You can plan up to 2 weeks ahead, while the forecast still holds." };
+  }
+  if (start_time && clockMinutes(start_time) + availableMinutes > clockMinutes(LAST_STOP_END)) {
+    return { ok: false, message: "Plans have to finish by midnight. Start earlier or plan for fewer hours." };
   }
   const weekday = weekdayOf(planned);
   const day: PlanDay = { date: planned, weekday, name: DAY_NAMES[weekday], timezone: zone, today: planned === today };

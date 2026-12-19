@@ -1,3 +1,4 @@
+import { LAST_STOP_END } from "../plan-day";
 import { moodForStopCount, stopRange } from "../validate-plan";
 import { type AgentContext, startTimeFor } from "./tools";
 
@@ -106,6 +107,7 @@ export function describeRequest(ctx: AgentContext): string {
       `Start point: ${start.label} (lat ${start.lat}, lon ${start.lon}). The user leaves from here: centre every search_places call on these coordinates, not the city centre, and keep the first stop close.`,
     `Available time: ${availableMinutes} minutes (${span} must be between ${Math.max(0, availableMinutes - 15)} and ${availableMinutes} minutes; every stop at least 30 minutes).`,
     stopsLine,
+    `Every stop must end by ${LAST_STOP_END} on the same day: nothing runs past midnight.`,
     groupLine(request.preferences.people),
     startTime &&
       (start

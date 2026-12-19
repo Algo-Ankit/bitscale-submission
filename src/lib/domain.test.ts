@@ -18,6 +18,16 @@ describe("plan request bounds", () => {
     expect(fails({ constraints: ["x".repeat(121)] })).toBe(true);
   });
 
+  it("BUG-03: caps the time free at 14 hours and asks for at least 30 minutes", () => {
+    const message = (available_time: string) =>
+      planRequestSchema.safeParse({ preferences: { ...base, available_time } }).error?.issues[0]?.message;
+    expect(message("9999 hours")).toBe("Plan for 14 hours or less.");
+    expect(message("15 hours")).toBe("Plan for 14 hours or less.");
+    expect(message("10 min")).toBe("Plan for at least 30 minutes.");
+    expect(fails({ available_time: "14 hours" })).toBe(false);
+    expect(fails({ available_time: "30 min" })).toBe(false);
+  });
+
   it("caps how many interests and constraints one request can carry", () => {
     expect(fails({ interests: Array.from({ length: 13 }, (_, i) => `i${i}`) })).toBe(true);
     expect(fails({ constraints: Array.from({ length: 13 }, (_, i) => `c${i}`) })).toBe(true);

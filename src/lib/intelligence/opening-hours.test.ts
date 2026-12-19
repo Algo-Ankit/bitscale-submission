@@ -31,6 +31,15 @@ describe("opening hours on a Saturday", () => {
     expect(openStatus("24/7", "Sa", at("03:00"), at("04:00"))).toBe("open");
   });
 
+  it("BUG-12: counts the previous day's hours that run past midnight", () => {
+    expect(openStatus("Fr 18:00-02:00", "Sa", at("01:00"), at("01:30"))).toBe("open");
+    expect(openStatus("Mo-Su 18:00-02:00", "Sa", at("00:30"), at("01:30"))).toBe("open");
+    expect(openStatus("Fr 18:00-02:00", "Sa", at("01:30"), at("03:00"))).toBe("partial");
+    expect(openStatus("Fr 18:00-02:00", "Sa", at("03:00"), at("04:00"))).toBe("closed");
+    expect(openStatus("Su 20:00-01:00", "Mo", at("00:00"), at("00:45"))).toBe("open");
+    expect(openStatus("Fr 10:00-18:00", "Sa", at("01:00"), at("02:00"))).toBe("closed");
+  });
+
   it("says unknown rather than guess", () => {
     expect(openStatus(undefined, "Sa", 600, 660)).toBe("unknown");
     expect(openStatus("Mo-Sa 09:00-sunset", "Sa", 600, 660)).toBe("unknown");

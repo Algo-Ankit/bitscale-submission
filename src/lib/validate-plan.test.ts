@@ -194,6 +194,30 @@ describe("validatePlan", () => {
     expect(check.issues).toContainEqual({ severity: "error", message: '"Coffee" ends before it starts.' });
   });
 
+  it("BUG-03: tells the AI that a stop past midnight must end by 23:55, and the user in plain words", () => {
+    const review = runValidator(plan([{ title: "Late drinks", start: "22:00", end: "00:30" }]), { ...rules, availableMinutes: 150 });
+    const issue = review.issues.find((item) => item.message.includes("Late drinks"));
+    expect(issue).toEqual({
+      severity: "error",
+      message: '"Late drinks" runs past midnight (22:00 to 00:30). Every stop must end by 23:55 on the same day.',
+      user_message: '"Late drinks" runs past midnight, and plans have to finish by midnight.',
+    });
+    expect(review.issues.some((item) => /-\d+ min/.test(item.user_message))).toBe(false);
+  });
+
+  it("BUG-03: flags a next stop that starts after midnight as past midnight, not as an overlap", () => {
+    const review = runValidator(
+      plan([
+        { title: "Dinner", start: "21:00", end: "23:00" },
+        { title: "Dessert", start: "00:10", end: "01:00" },
+      ]),
+      { ...rules, availableMinutes: 240 },
+    );
+    expect(review.issues.map((item) => item.user_message)).toContain('"Dessert" starts after midnight, and plans have to finish by midnight.');
+    expect(review.issues.some((item) => item.message.includes("starts before"))).toBe(false);
+    expect(review.issues.some((item) => /-\d+ min/.test(item.message))).toBe(false);
+  });
+
   it("rejects places that did not come from search results", () => {
     const check = validatePlan(plan([{ title: "Mystery bar", place_id: "osm:node/999" }]), rules);
 

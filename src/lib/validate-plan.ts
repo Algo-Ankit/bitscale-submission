@@ -4,7 +4,7 @@ import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
 import { estimateRideTraffic } from "./intelligence/traffic";
 import { openStatus, type Weekday } from "./intelligence/opening-hours";
-import { nameOfDay } from "./plan-day";
+import { LAST_STOP_END, nameOfDay } from "./plan-day";
 import { clockMinutes, formatClock } from "./time";
 import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
 
@@ -47,6 +47,7 @@ const SHORTEST_STOP_MINUTES = 30;
 const CLOCK_STEP_MINUTES = 5;
 const START_WINDOW_MINUTES = 30;
 const LAST_CLOCK_SLOT = 23 * 60 + 55;
+const HALF_DAY_MINUTES = 12 * 60;
 const DEFAULT_MAX_HOP_KM = 3.5;
 const WALKABLE_MAX_HOP_KM = 2.5;
 const LOW_ENERGY_MOOD = /\b(tired|slow|relaxed|low energy|chill|exhausted)\b/i;
@@ -149,6 +150,7 @@ function firstLegMinutes(first: Plan["stops"][number], rules: Rules): number {
 }
 
 function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): CheckIssue[] {
+  if (minutes < 0 || stops.some((stop) => clockMinutes(stop.start) - clockMinutes(stop.end) > HALF_DAY_MINUTES)) return [];
   const lastEnd = stops[stops.length - 1].end;
   const startMin = clockMinutes(stops[0].start) - firstLeg;
   const from = formatClock(startMin);
@@ -277,7 +279,13 @@ function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
       });
     }
     const length = endMin - startMin;
-    if (length <= 0) {
+    if (-length > HALF_DAY_MINUTES) {
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" runs past midnight (${stop.start} to ${stop.end}). Every stop must end by ${LAST_STOP_END} on the same day.`,
+        user_message: `"${stop.title}" runs past midnight, and plans have to finish by midnight.`,
+      });
+    } else if (length <= 0) {
       issues.push({
         severity: "error",
         message: `"${stop.title}" ends before it starts.`,
@@ -292,7 +300,13 @@ function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
       });
     }
     const previous = stops[i - 1];
-    if (previous && startMin < clockMinutes(previous.end)) {
+    if (previous && clockMinutes(previous.end) - startMin > HALF_DAY_MINUTES) {
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" starts at ${stop.start}, after midnight. Every stop must end by ${LAST_STOP_END} on the same day.`,
+        user_message: `"${stop.title}" starts after midnight, and plans have to finish by midnight.`,
+      });
+    } else if (previous && startMin < clockMinutes(previous.end)) {
       issues.push({
         severity: "error",
         message: `"${stop.title}" starts before "${previous.title}" ends.`,

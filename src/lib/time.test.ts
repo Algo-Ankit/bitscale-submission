@@ -8,12 +8,21 @@ describe("parseDuration", () => {
     ["2.5 hrs", 150],
     ["3h", 180],
     ["1 hour 30 min", 90],
+    ["1 hour 30", 90],
+    ["1h30", 90],
+    ["1h 30", 90],
+    ["90 min", 90],
+    ["1:30", 90],
+    ["2 to 3 hours", 180],
+    ["4 hours in the morning", 240],
+    ["4 hours from 10:00", 240],
   ])("reads %s as %i minutes", (text, minutes) => {
     expect(parseDuration(text)).toBe(minutes);
   });
 
   it("returns null when no duration is present", () => {
     expect(parseDuration("all day-ish")).toBeNull();
+    expect(parseDuration("30")).toBeNull();
   });
 });
 

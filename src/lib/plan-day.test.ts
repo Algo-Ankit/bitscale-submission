@@ -92,6 +92,22 @@ describe("resolvePlanDay", () => {
   });
 });
 
+describe("BUG-03: a plan can't run past midnight", () => {
+  const now = new Date("2026-12-19T04:30:00Z");
+
+  it("refuses a start time plus hours that ends after 23:55, with a plain message", () => {
+    expect(resolvePlanDay({ date: "2026-12-22", start_time: "21:00" }, 240, now)).toEqual({
+      ok: false,
+      message: "Plans have to finish by midnight. Start earlier or plan for fewer hours.",
+    });
+  });
+
+  it("accepts an evening plan that ends by 23:55", () => {
+    expect(resolvePlanDay({ date: "2026-12-22", start_time: "20:00" }, 235, now).ok).toBe(true);
+    expect(resolvePlanDay({ date: "2026-12-22", start_time: "21:00" }, 120, now).ok).toBe(true);
+  });
+});
+
 describe("day picker", () => {
   it("offers a week of days starting today, with plain labels", () => {
     const choices = dayChoices(new Date("2026-12-19T04:30:00Z"), "Asia/Kolkata");
