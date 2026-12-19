@@ -148,6 +148,7 @@ npm run typecheck   # next typegen && tsc --noEmit
 npm run lint        # eslint
 npm test            # 181 unit tests across 18 files
 npm run build       # production Next.js build
+npm run e2e         # browser tests of every main flow, phone and desktop (after build; offline, no key)
 npm run eval        # 17 live agent eval cases (~12 min on free quota)
 ```
 

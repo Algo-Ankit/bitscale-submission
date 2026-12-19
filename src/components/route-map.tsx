@@ -486,6 +486,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
         mapContainer.classList.add("route-map--osm-fallback");
         L.tileLayer(OSM_FALLBACK_URL, {
           maxZoom: 19,
+          referrerPolicy: "strict-origin",
           attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         }).addTo(map);
       });
