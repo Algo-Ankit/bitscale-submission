@@ -21,7 +21,7 @@ export interface LlmReply {
 }
 
 export interface LlmSession {
-  send(input: string | ToolResult[]): Promise<LlmReply>;
+  send(input: string | ToolResult[], signal?: AbortSignal): Promise<LlmReply>;
 }
 
 export interface LlmClient {
