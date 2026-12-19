@@ -484,10 +484,6 @@ textarea.field {
   outline-offset: 3px;
 }
 
-.sky-band {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--sky, var(--color-paper-2)) 70%, transparent) 0%, transparent 100%);
-}
-
 @keyframes rise {
   from {
     opacity: 0;
@@ -499,12 +495,6 @@ textarea.field {
   from {
     opacity: 0;
     transform: scale(1.14);
-  }
-}
-
-@keyframes draw-down {
-  from {
-    transform: scaleY(0);
   }
 }
 
@@ -531,60 +521,6 @@ textarea.field {
   }
 }
 
-.day-spine,
-.day-spine-fill {
-  position: absolute;
-  top: 1.5rem;
-  bottom: 2rem;
-  left: calc(1.25rem - 1.5px);
-  width: 3px;
-  border-radius: 3px;
-}
-
-.day-spine {
-  background: rgb(31 26 23 / 0.1);
-}
-
-.day-spine-fill {
-  background: linear-gradient(180deg, var(--color-gold), var(--color-accent) 70%);
-  transform-origin: top;
-  animation: draw-down 1.6s var(--ease-out) 300ms backwards;
-}
-
-.stop-sun {
-  background: radial-gradient(circle at 35% 30%, #fff8ec, var(--light) 75%);
-  box-shadow:
-    0 0 0 4px var(--color-surface),
-    0 0 0 5px rgb(31 26 23 / 0.1);
-  transition: scale 300ms cubic-bezier(0.34, 1.6, 0.5, 1);
-}
-
-.group:hover .stop-sun {
-  scale: 1.12;
-}
-
-.stop-card {
-  border-radius: 24px;
-  corner-shape: squircle;
-  background: var(--color-surface);
-  box-shadow:
-    inset 0 0 0 1px rgb(31 26 23 / 0.08),
-    0 10px 30px -24px rgb(31 26 23 / 0.3);
-  animation: rise 620ms var(--ease-out) var(--delay, 0ms) backwards;
-  transition:
-    transform 320ms var(--ease-out),
-    box-shadow 320ms var(--ease-out),
-    background-color 320ms var(--ease-out);
-}
-
-.stop-card:hover,
-.stop-card[data-open] {
-  background: var(--color-surface);
-  box-shadow:
-    inset 0 0 0 1px rgb(31 26 23 / 0.14),
-    0 18px 40px -26px rgb(31 26 23 / 0.4);
-}
-
 /* Details open by animating the row from 0fr to 1fr, so height follows content. */
 .stop-more {
   display: grid;
@@ -595,7 +531,7 @@ textarea.field {
     opacity var(--dur-base) var(--ease-out);
 }
 
-.stop-card[data-open] .stop-more {
+.stop-row[data-open] .stop-more {
   grid-template-rows: 1fr;
   opacity: 1;
 }
@@ -604,7 +540,7 @@ textarea.field {
   transition: rotate var(--dur-base) var(--ease-out);
 }
 
-.stop-card[data-open] .stop-chevron {
+.stop-row[data-open] .stop-chevron {
   rotate: 180deg;
 }
 
@@ -615,45 +551,199 @@ textarea.field {
   }
 }
 
-.trail {
-  width: 26px;
-  height: 3px;
-  border-radius: 3px;
-  background: repeating-linear-gradient(90deg, currentColor 0 3px, transparent 3px 7px);
-  opacity: 0.6;
-  animation: trail-march 0.9s linear infinite;
+/* ---------- Plan screen ---------- */
+
+/* Stops are plain rows joined by a dotted terracotta line. Pins sit on the line. */
+.stop-row,
+.hop-row {
+  display: grid;
+  grid-template-columns: 2rem 1fr;
+  column-gap: 0.85rem;
+  animation: row-in 520ms var(--ease-out) both;
+  animation-delay: var(--delay, 0ms);
 }
 
-@keyframes trail-march {
-  to {
-    background-position: 7px 0;
-  }
-}
-
-@keyframes card-in {
+@keyframes row-in {
   from {
     opacity: 0;
-    transform: translateY(28px) scale(0.97);
+    transform: translateY(8px);
   }
 }
 
-@keyframes spine-fill {
+@keyframes fade-in {
   from {
-    transform: scaleY(0);
+    opacity: 0;
   }
 }
 
-@supports (animation-timeline: view()) {
-  .stop-card {
-    animation: card-in linear both;
-    animation-timeline: view();
-    animation-range: entry 0% entry 70%;
-  }
+.stop-rail,
+.hop-rail {
+  position: relative;
+  display: flex;
+  justify-content: center;
+}
 
-  .day-spine-fill {
-    animation: spine-fill linear both;
-    animation-timeline: view();
-    animation-range: cover 50vh cover calc(100% - 50vh);
+.hop-rail::before,
+.stop-rail::before,
+.stop-rail::after {
+  content: "";
+  position: absolute;
+  left: calc(50% - 1px);
+  width: 2px;
+  background-image: radial-gradient(circle, var(--color-accent) 1px, transparent 1.5px);
+  background-size: 2px 6px;
+  background-repeat: repeat-y;
+  opacity: 0.8;
+}
+
+.hop-rail::before {
+  top: 0;
+  bottom: 0;
+}
+
+.stop-rail::before {
+  top: 0;
+  height: 1.5rem;
+}
+
+.stop-rail::after {
+  top: 2.25rem;
+  bottom: 0;
+}
+
+.stop-row[data-first] .stop-rail::before,
+.stop-row[data-last] .stop-rail::after {
+  display: none;
+}
+
+.stop-pin {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-top: 0.75rem;
+  border-radius: 50%;
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 0 0 3px var(--color-surface);
+}
+
+.stop-button {
+  display: block;
+  width: calc(100% + 1.2rem);
+  margin: 0.25rem -0.6rem 0;
+  padding: 0.5rem 0.6rem 0.55rem;
+  border-radius: 12px;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 160ms ease;
+}
+
+.stop-button:hover {
+  background-color: rgb(31 26 23 / 0.035);
+}
+
+.hop-details summary::-webkit-details-marker {
+  display: none;
+}
+
+.hop-chevron {
+  display: inline-block;
+  transition: rotate var(--dur-base) var(--ease-out);
+}
+
+.hop-details[open] .hop-chevron {
+  rotate: 180deg;
+}
+
+/* The sun arc: a thin ink arc, a gold sun at the stop on screen, ticks for each stop. */
+.sun-arc {
+  background: color-mix(in srgb, var(--arc-tint) 70%, var(--color-surface));
+  transition: background-color 300ms var(--ease-io);
+}
+
+.sun-arc-line {
+  fill: none;
+  stroke: rgb(31 26 23 / 0.3);
+  stroke-width: 1.5;
+  vector-effect: non-scaling-stroke;
+}
+
+.sun-arc-tick,
+.sun-arc-sun {
+  position: absolute;
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+
+.sun-arc-tick {
+  width: 6px;
+  height: 6px;
+  background: var(--color-ink);
+  opacity: 0.55;
+}
+
+.sun-arc-sun {
+  width: 16px;
+  height: 16px;
+  background: var(--color-gold);
+  box-shadow: 0 0 0 4px rgb(233 162 59 / 0.22);
+  transition:
+    left 300ms var(--ease-out),
+    top 300ms var(--ease-out);
+}
+
+/* City wakes up (planning): ink dots fade on, drift into neighbourhoods, the chosen few glow. */
+.city-street {
+  fill: none;
+  stroke: #fffdf8;
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.city-dot {
+  fill: var(--color-ink);
+  transition:
+    transform 1.2s var(--ease-out),
+    fill 400ms ease,
+    opacity 600ms ease,
+    r 400ms var(--ease-spring);
+  animation: dot-in 500ms var(--ease-out) backwards;
+}
+
+.city-dot[data-state="faded"] {
+  opacity: 0.12;
+}
+
+.city-dot[data-state="chosen"] {
+  fill: var(--color-accent);
+  animation: dot-glow 1.6s ease-in-out infinite;
+}
+
+@keyframes dot-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes dot-glow {
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.route-map-skeleton {
+  background: var(--color-paper-2);
+  animation: skeleton-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes skeleton-breathe {
+  50% {
+    opacity: 0.6;
   }
 }
 
@@ -788,12 +878,6 @@ fieldset:disabled .field-cell {
   animation-delay: var(--delay, 0ms);
 }
 
-.animate-draw-down {
-  transform-origin: top;
-  animation: draw-down var(--dur-slow) var(--ease-out) both;
-  animation-delay: var(--delay, 0ms);
-}
-
 .animate-fill-x {
   transform-origin: left;
   animation: fill-x 760ms var(--ease-out) both;
@@ -818,8 +902,8 @@ fieldset:disabled .field-cell {
     transition-duration: 0s !important;
   }
 
-  .stop-card,
-  .day-spine-fill {
-    animation: none !important;
+  .stop-row,
+  .hop-row {
+    animation: fade-in 200ms ease both !important;
   }
 }
