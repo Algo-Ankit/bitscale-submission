@@ -16,10 +16,11 @@ interface Result {
 }
 
 async function runCase(evalCase: EvalCase): Promise<Result> {
-  const request = evalRequest(evalCase, new Date());
+  const today = new Date();
+  const request = evalRequest(evalCase, today);
   const started = Date.now();
   const events: AgentEvent[] = [];
-  for await (const event of runAgent(request, { llm: geminiFromEnv(), fetchFn: fetch, today: new Date() })) events.push(event);
+  for await (const event of runAgent(request, { llm: geminiFromEnv(), fetchFn: fetch, today })) events.push(event);
   return { evalCase, grades: gradeRun(evalCase, events), seconds: Math.round((Date.now() - started) / 1000) };
 }
 
