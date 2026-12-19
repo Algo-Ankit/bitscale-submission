@@ -1,9 +1,13 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { LogoMark } from "@/components/logo";
 import { Planner } from "@/components/planner";
 import { RiseWords } from "@/components/rise-words";
 import { SectionTabs } from "@/components/section-tabs";
+import { homeMetadata } from "@/lib/seo";
+
+export const metadata: Metadata = homeMetadata;
 
 const REPO = "https://github.com/Algo-Ankit/bitscale-submission";
 const HEADLINE = "Plan a day out that fits how you actually feel.";

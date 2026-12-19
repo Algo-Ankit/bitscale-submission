@@ -3,14 +3,19 @@ import Link from "next/link";
 import { LogoMark } from "@/components/logo";
 
 export const metadata: Metadata = {
-  title: "Privacy · Outplan",
+  title: "Privacy",
   description: "What Outplan does with what you type, in plain words.",
+  alternates: { canonical: "/privacy" },
 };
 
 const POINTS: { title: string; body: string }[] = [
   {
     title: "No account, no cookies",
     body: "You don't sign up, and we set no tracking cookies. We don't keep your plans on our servers.",
+  },
+  {
+    title: "Visit counts without tracking",
+    body: "We count visits with Vercel Web Analytics. It sets no cookies and doesn't follow you to other sites. It sees the page you opened, the site you came from, your country and your device type, but never the plan inside a share link.",
   },
   {
     title: "What you type goes to the planner",

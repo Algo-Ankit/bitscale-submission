@@ -69,3 +69,19 @@ jobs:
           echo "$HEALTH_BODY" | grep -q '"ok":true'
           grep -iq '^cache-control:.*no-store' /tmp/health-headers.txt
           grep -iq '^x-content-type-options:[[:space:]]*nosniff' /tmp/health-headers.txt
+
+          ROBOTS=$(curl -sf http://127.0.0.1:3000/robots.txt)
+          echo "$ROBOTS" | grep -q '^Disallow: /api/'
+          echo "$ROBOTS" | grep -q '^Sitemap: https://outplan.vercel.app/sitemap.xml'
+          curl -sf http://127.0.0.1:3000/sitemap.xml | grep -q '<loc>https://outplan.vercel.app/privacy</loc>'
+
+          HOME_HTML=$(curl -sf http://127.0.0.1:3000/)
+          echo "$HOME_HTML" | grep -q '<link rel="canonical" href="https://outplan.vercel.app"'
+          echo "$HOME_HTML" | grep -q 'property="og:image" content="https://outplan.vercel.app/opengraph-image'
+          echo "$HOME_HTML" | grep -q 'name="twitter:card" content="summary_large_image"'
+          echo "$HOME_HTML" | grep -q 'application/ld+json'
+
+          curl -sf -o /tmp/og.png -D /tmp/og-headers.txt http://127.0.0.1:3000/opengraph-image
+          grep -iq '^content-type:[[:space:]]*image/png' /tmp/og-headers.txt
+          curl -sf -o /tmp/plan-og.png -D /tmp/plan-og-headers.txt "http://127.0.0.1:3000/p/og?d=broken"
+          grep -iq '^content-type:[[:space:]]*image/png' /tmp/plan-og-headers.txt
