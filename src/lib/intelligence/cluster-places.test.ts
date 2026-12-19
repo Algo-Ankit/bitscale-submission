@@ -171,6 +171,7 @@ describe("clusterPlaces", () => {
 
   it("BUG-07: a typed list stops at the end of the sentence", () => {
     expect(extractExcludedNames([{ answer: "Use different places from: Toit. Make it cheaper and add a park" }])).toEqual(["Toit"]);
+    expect(extractExcludedNames([{ answer: "Use different places from: J.W. Marriott, Toit." }])).toEqual(["J.W. Marriott", "Toit"]);
   });
 
   it("penalizes outdoor-only clusters when heavy rain is forecast", () => {

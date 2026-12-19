@@ -88,7 +88,7 @@ const OUTDOOR_CATEGORIES = new Set(["park", "garden", "viewpoint", "beach", "nat
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const MORNING_CATEGORIES = new Set(["cafe", "bakery", "park", "garden"]);
 
-const SENTENCE_END = /(?<!\b(?:Dr|St|Mt|Sr|Jr|Rd|No|Mr|Mrs|Ms))\.(?:\s+|$)/;
+const SENTENCE_END = /(?<!\b(?:Dr|St|Mt|Sr|Jr|Rd|No|Mr|Mrs|Ms|[A-Z]))\.(?=\s+[A-Z]|\s*$)/;
 const DIFFERENT_PLACES = /different places from:\s*([^\n]+)/i;
 const REPLACE_AT = /replace\s+"[^"]+"\s+at\s+(.+?)(?=\s+because:|\.\s+use a different place|\s*$)/i;
 

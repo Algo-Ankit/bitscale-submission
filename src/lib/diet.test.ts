@@ -24,6 +24,10 @@ describe("BUG-08: diet from what people type", () => {
     [["not pure veg"], undefined],
     [["no veg restriction"], undefined],
     [["vegetarian friends"], "vegetarian"],
+    [["pure veg, no non-veg"], "vegetarian"],
+    [["strictly no non veg"], "vegetarian"],
+    [["without non-veg"], "vegetarian"],
+    [["veg and non-veg both fine"], undefined],
   ])("%j reads as %s", (constraints, diet) => {
     expect(dietFromText(constraints)).toBe(diet);
   });
