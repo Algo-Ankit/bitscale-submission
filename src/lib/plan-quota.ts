@@ -12,7 +12,7 @@ export interface PlanLimits {
 
 export type QuotaResult = { ok: true } | { ok: false; status: 429 | 503; message: string; retryAfterSeconds: number };
 
-const DEFAULT_LIMITS: PlanLimits = { perMinute: 6, perDay: 40, dailyCap: 400 };
+const DEFAULT_LIMITS: PlanLimits = { perMinute: 0, perDay: 0, dailyCap: 400 };
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const UPSTASH_TIMEOUT_MS = 1500;
@@ -20,8 +20,8 @@ const PROCESS_SECRET = randomBytes(32).toString("hex");
 
 export function planLimitsFromEnv(env: Record<string, string | undefined>): PlanLimits {
   return {
-    perMinute: wholeNumber(env.PLAN_LIMIT_PER_MINUTE, DEFAULT_LIMITS.perMinute, 1),
-    perDay: wholeNumber(env.PLAN_LIMIT_PER_DAY, DEFAULT_LIMITS.perDay, 1),
+    perMinute: wholeNumber(env.PLAN_LIMIT_PER_MINUTE, DEFAULT_LIMITS.perMinute, 0),
+    perDay: wholeNumber(env.PLAN_LIMIT_PER_DAY, DEFAULT_LIMITS.perDay, 0),
     dailyCap: wholeNumber(env.PLAN_DAILY_CAP, DEFAULT_LIMITS.dailyCap, 0),
   };
 }
@@ -52,8 +52,7 @@ export async function checkPlanQuota(
   const minute = Math.floor(now / MINUTE_MS);
   const day = Math.floor(now / DAY_MS);
 
-  const perMinute = await store.increment(`plan:m:${minute}:${who}`, MINUTE_MS, now);
-  if (perMinute > limits.perMinute) {
+  if (limits.perMinute > 0 && (await store.increment(`plan:m:${minute}:${who}`, MINUTE_MS, now)) > limits.perMinute) {
     return {
       ok: false,
       status: 429,
@@ -62,8 +61,7 @@ export async function checkPlanQuota(
     };
   }
 
-  const perDay = await store.increment(`plan:d:${day}:${who}`, DAY_MS, now);
-  if (perDay > limits.perDay) {
+  if (limits.perDay > 0 && (await store.increment(`plan:d:${day}:${who}`, DAY_MS, now)) > limits.perDay) {
     return { ok: false, status: 429, message: "You've used today's plans. Come back tomorrow for more.", retryAfterSeconds: untilTomorrow };
   }
 

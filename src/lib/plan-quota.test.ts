@@ -7,16 +7,17 @@ const noon = Date.UTC(2026, 11, 19, 12, 0, 30);
 
 describe("planLimitsFromEnv", () => {
   it("uses defaults when nothing is set", () => {
-    expect(planLimitsFromEnv({})).toEqual({ perMinute: 6, perDay: 40, dailyCap: 400 });
+    expect(planLimitsFromEnv({})).toEqual({ perMinute: 0, perDay: 0, dailyCap: 400 });
   });
 
   it("reads whole numbers and ignores junk, negatives and fractions", () => {
     expect(planLimitsFromEnv({ PLAN_LIMIT_PER_MINUTE: "3", PLAN_LIMIT_PER_DAY: "-1", PLAN_DAILY_CAP: "abc" })).toEqual({
       perMinute: 3,
-      perDay: 40,
+      perDay: 0,
       dailyCap: 400,
     });
-    expect(planLimitsFromEnv({ PLAN_LIMIT_PER_MINUTE: "2.5", PLAN_DAILY_CAP: " " }).perMinute).toBe(6);
+    expect(planLimitsFromEnv({ PLAN_LIMIT_PER_MINUTE: "2.5", PLAN_DAILY_CAP: " " }).perMinute).toBe(0);
+    expect(planLimitsFromEnv({ PLAN_LIMIT_PER_DAY: "25" }).perDay).toBe(25);
   });
 
   it("lets the owner pause planning with a cap of zero", () => {
@@ -81,6 +82,22 @@ describe("checkPlanQuota", () => {
     const store = memoryStore();
     const results = await Promise.all([1, 2, 3, 4].map(() => checkPlanQuota(store, "a", noon, limits)));
     expect(results.filter((result) => result.ok)).toHaveLength(2);
+  });
+});
+
+describe("per-person limits switched off", () => {
+  it("lets one person plan as much as they like while the site cap still holds", async () => {
+    const store = memoryStore();
+    const open = { perMinute: 0, perDay: 0, dailyCap: 5 };
+    for (let run = 0; run < 5; run++) expect((await checkPlanQuota(store, "a", noon, open)).ok).toBe(true);
+    expect(await checkPlanQuota(store, "a", noon, open)).toMatchObject({ ok: false, status: 503 });
+  });
+
+  it("counts nothing per person when both limits are off", async () => {
+    const keys: string[] = [];
+    const spy: RateStore = { increment: async (key) => (keys.push(key), 1) };
+    await checkPlanQuota(spy, "a", noon, { perMinute: 0, perDay: 0, dailyCap: 5 });
+    expect(keys).toEqual([expect.stringMatching(/^plan:g:/)]);
   });
 });
 

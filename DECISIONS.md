@@ -425,8 +425,9 @@ share plans on WhatsApp. Stage 1 makes the plan easy to read, right for a group 
 ## 036 — Abuse guard and daily AI cap on /api/plan
 
 - **Why:** the planner runs Gemini on the owner's key, so an open endpoint is an open bill.
-- **Limits:** per visitor 6 plans a minute and 40 a UTC day, 400 AI runs a UTC day site-wide, all
-  set by env vars. `PLAN_DAILY_CAP=0` pauses planning. Over a limit: 429 or 503, `Retry-After`,
+- **Limits:** 400 AI runs a UTC day site-wide by default. Per-visitor limits (per minute, per UTC
+  day) are off until set by env vars, since there are no outside users yet. `PLAN_DAILY_CAP=0`
+  pauses planning. Over a limit: 429 or 503, `Retry-After`,
   and a plain message the form already shows.
 - **Store:** in memory by default, Upstash Redis REST (free tier) when configured, falling back to
   memory on any error so limits never switch off. Without Upstash the counts are per instance.
