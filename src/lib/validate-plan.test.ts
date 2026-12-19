@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { Place, Plan } from "./domain";
-import { type CheckIssue, moodForStopCount, stopRange, toPlanCheck, validatePlan as runValidator } from "./validate-plan";
+import { resolvePlanDay } from "./plan-day";
+import { formatClock } from "./time";
+import { type CheckIssue, firstStopWindow, moodForStopCount, stopRange, toPlanCheck, validatePlan as runValidator } from "./validate-plan";
 
 const seenIssues: CheckIssue[] = [];
 
@@ -192,6 +194,89 @@ describe("validatePlan", () => {
     const check = validatePlan(plan([{ title: "Coffee", start: "11:00", end: "10:00" }]), rules);
 
     expect(check.issues).toContainEqual({ severity: "error", message: '"Coffee" ends before it starts.' });
+  });
+
+  it("BUG-03: tells the AI that a stop past midnight must end by 23:55, and the user in plain words", () => {
+    const review = runValidator(plan([{ title: "Late drinks", start: "22:00", end: "00:30" }]), { ...rules, availableMinutes: 150 });
+    const issue = review.issues.find((item) => item.message.includes("Late drinks"));
+    expect(issue).toEqual({
+      severity: "error",
+      message: '"Late drinks" runs past midnight (22:00 to 00:30). Every stop must end by 23:55 on the same day.',
+      user_message: '"Late drinks" runs past midnight, and the last stop has to end by 11:55 PM.',
+    });
+    expect(review.issues.some((item) => /-\d+ min/.test(item.user_message))).toBe(false);
+  });
+
+  it("BUG-03: flags a next stop that starts after midnight as past midnight, not as an overlap", () => {
+    const review = runValidator(
+      plan([
+        { title: "Dinner", start: "21:00", end: "23:00" },
+        { title: "Dessert", start: "00:10", end: "01:00" },
+      ]),
+      { ...rules, availableMinutes: 240 },
+    );
+    expect(review.issues.map((item) => item.user_message)).toContain('"Dessert" starts after midnight, and the last stop has to end by 11:55 PM.');
+    expect(review.issues.some((item) => item.message.includes("starts before"))).toBe(false);
+    expect(review.issues.some((item) => /-\d+ min/.test(item.message))).toBe(false);
+    expect(review.total_minutes).toBe(240);
+  });
+
+  it("BUG-03: never reports a negative plan length for out-of-order stops", () => {
+    const review = runValidator(
+      plan([
+        { title: "A", start: "18:00", end: "19:00" },
+        { title: "B", start: "07:30", end: "08:30" },
+      ]),
+      { ...rules, availableMinutes: 120 },
+    );
+    expect(review.total_minutes).toBeGreaterThanOrEqual(0);
+    expect(review.issues.some((item) => /-\d+/.test(item.user_message))).toBe(false);
+    expect(review.issues.some((item) => item.severity === "error")).toBe(true);
+  });
+
+  it("never asks for more stops than it allows (91 to 119 minutes used to need 2 to 1)", () => {
+    expect(stopRange(100)).toEqual({ min: 2, max: 2 });
+    expect(stopRange(115)).toEqual({ min: 2, max: 2 });
+  });
+
+  it("BUG-03: a late start near midnight is told to start earlier, never to end at 23:59", () => {
+    const review = runValidator(
+      plan([
+        { title: "A", start: "20:30", end: "21:45" },
+        { title: "B", start: "21:45", end: "22:50" },
+        { title: "C", start: "22:50", end: "23:55" },
+      ]),
+      { ...rules, availableMinutes: 240, startTime: "20:00" },
+    );
+    const errors = review.issues.filter((item) => item.severity === "error").map((item) => item.message).join("\n");
+    expect(errors).not.toMatch(/23:59/);
+    expect(errors).toMatch(/Start the first stop between 20:00 and 20:10/);
+  });
+
+  it("BUG-03: every start time and length the form accepts has a plan that passes", () => {
+    const today = new Date("2026-12-19T04:30:00Z");
+    let checked = 0;
+    for (let start = 0; start <= 23 * 60 + 55; start += 25) {
+      for (let available = 30; available <= 840; available += 35) {
+        const startTime = formatClock(start);
+        if (!resolvePlanDay({ date: "2026-12-22", start_time: startTime }, available, today).ok) continue;
+        const { min } = stopRange(available);
+        const { early, latest } = firstStopWindow(startTime, available);
+        for (const first of [early, latest]) {
+          const length = Math.max(Math.ceil((available - 15) / 5) * 5, min * 30);
+          const each = Math.floor(length / min / 5) * 5;
+          const stops = Array.from({ length: min }, (_, i) => ({
+            title: `Stop ${i + 1}`,
+            start: formatClock(first + i * each),
+            end: formatClock(i === min - 1 ? first + length : first + (i + 1) * each),
+          }));
+          const review = runValidator(plan(stops), { ...rules, availableMinutes: available, startTime });
+          expect(review.issues.filter((item) => item.severity === "error"), `${startTime} + ${available} min from ${formatClock(first)}`).toEqual([]);
+          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(500);
   });
 
   it("rejects places that did not come from search results", () => {
@@ -416,7 +501,7 @@ describe("validatePlan", () => {
     const check = validatePlan(plan([{ start: "22:00", end: "23:00" }]), { ...rules, startTime: "23:45" });
 
     expect(check.issues).toEqual([
-      { severity: "error", message: "The user wants to start around 23:45. Start the first stop between 23:45 and 23:55." },
+      { severity: "error", message: "The user wants to start around 23:45. Start the first stop between 23:45 and 23:45." },
     ]);
   });
 

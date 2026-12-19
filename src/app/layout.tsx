@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Bricolage_Grotesque, Figtree, Geist_Mono } from "next/font/google";
+import { Fraunces, Plus_Jakarta_Sans } from "next/font/google";
+import { PressOrigin } from "@/components/press-origin";
 import "./globals.css";
 
-const display = Bricolage_Grotesque({ variable: "--font-display", subsets: ["latin"] });
-const body = Figtree({ variable: "--font-body", subsets: ["latin"] });
-const mono = Geist_Mono({ variable: "--font-mono", subsets: ["latin"] });
+const display = Fraunces({ variable: "--font-display", subsets: ["latin"], axes: ["opsz", "SOFT"] });
+const body = Plus_Jakarta_Sans({ variable: "--font-body", subsets: ["latin"] });
 
 const SITE_HOST = process.env.VERCEL_PROJECT_PRODUCTION_URL;
 
@@ -16,8 +16,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" className={`${display.variable} ${body.variable} ${mono.variable} antialiased`}>
-      <body className="selection:bg-sun/35 selection:text-ink">{children}</body>
+    <html lang="en" className={`${display.variable} ${body.variable} antialiased`}>
+      <body className="selection:bg-accent/20 selection:text-ink">
+        <PressOrigin />
+        {children}
+      </body>
     </html>
   );
 }

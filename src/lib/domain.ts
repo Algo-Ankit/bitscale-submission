@@ -4,6 +4,8 @@ import { parseDuration } from "./time";
 
 export const MAX_PEOPLE = 20;
 export const MAX_SHOWN_ISSUES = 20;
+export const MIN_AVAILABLE_MINUTES = 30;
+export const MAX_AVAILABLE_MINUTES = 14 * 60;
 
 /** Group size from what someone typed: a whole number from 1 to MAX_PEOPLE, else 1. */
 export function parsePeople(text: string): number {
@@ -25,7 +27,9 @@ export const preferencesSchema = z.object({
     .string()
     .trim()
     .max(40, "Say how long you're free, e.g. '4 hours'.")
-    .refine((text) => parseDuration(text) !== null, "Say how long you're free, e.g. '4 hours'."),
+    .refine((text) => parseDuration(text) !== null, "Say how long you're free, e.g. '4 hours'.")
+    .refine((text) => (parseDuration(text) ?? 0) <= MAX_AVAILABLE_MINUTES, "Plan for 14 hours or less.")
+    .refine((text) => (parseDuration(text) ?? MIN_AVAILABLE_MINUTES) >= MIN_AVAILABLE_MINUTES, "Plan for at least 30 minutes."),
   mood: z.string().trim().max(300, "Keep the mood under 300 characters.").default(""),
   interests: z.array(z.string().trim().min(1).max(60, "Keep each interest short.")).max(12, "Pick 12 interests or fewer.").default([]),
   constraints: z.array(z.string().trim().min(1).max(120, "Keep each constraint short.")).max(12, "List 12 constraints or fewer.").default([]),

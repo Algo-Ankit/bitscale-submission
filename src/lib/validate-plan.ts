@@ -4,7 +4,7 @@ import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
 import { estimateRideTraffic } from "./intelligence/traffic";
 import { openStatus, type Weekday } from "./intelligence/opening-hours";
-import { nameOfDay } from "./plan-day";
+import { LAST_STOP_END, nameOfDay } from "./plan-day";
 import { clockMinutes, formatClock } from "./time";
 import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
 
@@ -47,6 +47,8 @@ const SHORTEST_STOP_MINUTES = 30;
 const CLOCK_STEP_MINUTES = 5;
 const START_WINDOW_MINUTES = 30;
 const LAST_CLOCK_SLOT = 23 * 60 + 55;
+const HALF_DAY_MINUTES = 12 * 60;
+const DAY_MINUTES = 24 * 60;
 const DEFAULT_MAX_HOP_KM = 3.5;
 const WALKABLE_MAX_HOP_KM = 2.5;
 const LOW_ENERGY_MOOD = /\b(tired|slow|relaxed|low energy|chill|exhausted)\b/i;
@@ -72,15 +74,22 @@ export function validatePlan(plan: Plan, rules: Rules): PlanReview {
   const { stops } = plan;
   const total_cost = stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
   const firstLeg = firstLegMinutes(stops[0], rules);
-  const total_minutes = clockMinutes(stops[stops.length - 1].end) - clockMinutes(stops[0].start) + firstLeg;
+  const span = clockMinutes(stops[stops.length - 1].end) - clockMinutes(stops[0].start);
+  const crossesMidnight = stops.some(
+    (stop, i) =>
+      clockMinutes(stop.start) - clockMinutes(stop.end) > HALF_DAY_MINUTES ||
+      (i > 0 && clockMinutes(stops[i - 1].end) - clockMinutes(stop.start) > HALF_DAY_MINUTES),
+  );
+  const outOfOrder = span < 0 && !crossesMidnight;
+  const total_minutes = (crossesMidnight && span < 0 ? span + DAY_MINUTES : outOfOrder ? 0 : span) + firstLeg;
   return {
     total_cost,
     total_minutes,
     issues: [
       ...budgetIssues(total_cost, rules.budget),
       ...costBreakdownIssues(stops),
-      ...durationIssues(stops, total_minutes, rules.availableMinutes, firstLeg),
-      ...startIssues(stops[0], rules.startTime, firstLeg),
+      ...(crossesMidnight || outOfOrder ? [] : durationIssues(stops, total_minutes, rules.availableMinutes, firstLeg)),
+      ...startIssues(stops[0], rules.startTime, firstLeg, rules.availableMinutes),
       ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
       ...todayIssues(stops[0], rules.notBefore, firstLeg),
@@ -154,7 +163,7 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
   const from = formatClock(startMin);
   const span =
     firstLeg > 0 ? `leave ${from}, ${firstLeg} min to reach "${stops[0].title}", last stop ends ${lastEnd}` : `${from}–${lastEnd}`;
-  const maxEnd = formatClock(startMin + available);
+  const maxEnd = formatClock(Math.min(startMin + available, LAST_CLOCK_SLOT));
   if (minutes > available) {
     return [
       {
@@ -165,8 +174,18 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
     ];
   }
   if (minutes < available - UNUSED_MINUTES_ALLOWED) {
-    const minEnd = formatClock(startMin + available - UNUSED_MINUTES_ALLOWED);
     const shortfall = available - UNUSED_MINUTES_ALLOWED - minutes;
+    if (startMin + available - UNUSED_MINUTES_ALLOWED > LAST_CLOCK_SLOT) {
+      const startBy = formatClock(LAST_CLOCK_SLOT - Math.max(available - UNUSED_MINUTES_ALLOWED - firstLeg, SHORTEST_STOP_MINUTES));
+      return [
+        {
+          severity: "error",
+          message: `Plan spans ${minutes} min (${span}) but the user has ${available} min, and stops can't run past ${formatClock(LAST_CLOCK_SLOT)}. Start the first stop earlier, by ${startBy}, and fill the time (add at least ${shortfall} min).`,
+          user_message: `This plan fills only ${minutes} of your ${available} min.`,
+        },
+      ];
+    }
+    const minEnd = formatClock(startMin + available - UNUSED_MINUTES_ALLOWED);
     return [
       {
         severity: "error",
@@ -207,7 +226,7 @@ export function moodForStopCount(mood: string, clarifications: { answer: string 
 
 export function stopRange(availableMinutes: number, mood = ""): { min: number; max: number } {
   const min = Math.max(1, Math.ceil(availableMinutes / MAX_MINUTES_PER_STOP));
-  const max = Math.max(1, Math.floor(availableMinutes / MIN_MINUTES_PER_STOP));
+  const max = Math.max(min, Math.floor(availableMinutes / MIN_MINUTES_PER_STOP));
   if (min === max || !mood) return { min, max };
   if (LOW_ENERGY_MOOD.test(mood)) return { min, max: min };
   if (HIGH_ENERGY_MOOD.test(mood)) return { min: max, max };
@@ -230,10 +249,17 @@ function stopCountIssues(count: number, available: number, mood?: string): Check
   ];
 }
 
-function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number): CheckIssue[] {
-  if (!wanted) return [];
+/** When the first stop may start: from arrival to 30 min later, but never so late the day can't fit before 23:55. */
+export function firstStopWindow(wanted: string, available: number, firstLeg = 0): { early: number; latest: number } {
   const early = Math.min(clockMinutes(wanted) + firstLeg, LAST_CLOCK_SLOT);
-  const latest = Math.max(early, Math.min(early + START_WINDOW_MINUTES, LAST_CLOCK_SLOT));
+  const lastThatFits = LAST_CLOCK_SLOT - Math.max(available - UNUSED_MINUTES_ALLOWED - firstLeg, SHORTEST_STOP_MINUTES);
+  const latest = Math.max(early, Math.min(early + START_WINDOW_MINUTES, LAST_CLOCK_SLOT, lastThatFits));
+  return { early, latest };
+}
+
+function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number, available: number): CheckIssue[] {
+  if (!wanted) return [];
+  const { early, latest } = firstStopWindow(wanted, available, firstLeg);
   const actual = clockMinutes(first.start);
   if (actual >= early && actual <= latest) return [];
   const reason =
@@ -277,7 +303,13 @@ function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
       });
     }
     const length = endMin - startMin;
-    if (length <= 0) {
+    if (-length > HALF_DAY_MINUTES) {
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" runs past midnight (${stop.start} to ${stop.end}). Every stop must end by ${LAST_STOP_END} on the same day.`,
+        user_message: `"${stop.title}" runs past midnight, and the last stop has to end by 11:55 PM.`,
+      });
+    } else if (length <= 0) {
       issues.push({
         severity: "error",
         message: `"${stop.title}" ends before it starts.`,
@@ -292,7 +324,13 @@ function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
       });
     }
     const previous = stops[i - 1];
-    if (previous && startMin < clockMinutes(previous.end)) {
+    if (previous && clockMinutes(previous.end) - startMin > HALF_DAY_MINUTES) {
+      issues.push({
+        severity: "error",
+        message: `"${stop.title}" starts at ${stop.start}, after midnight. Every stop must end by ${LAST_STOP_END} on the same day.`,
+        user_message: `"${stop.title}" starts after midnight, and the last stop has to end by 11:55 PM.`,
+      });
+    } else if (previous && startMin < clockMinutes(previous.end)) {
       issues.push({
         severity: "error",
         message: `"${stop.title}" starts before "${previous.title}" ends.`,
