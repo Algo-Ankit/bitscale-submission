@@ -3,11 +3,24 @@ import { type AgentDeps, runAgent } from "./agent/run-agent";
 import { planRequestSchema } from "./domain";
 import { errorMessage } from "./errors";
 import { resolvePlanDay } from "./plan-day";
+import type { QuotaResult } from "./plan-quota";
+import { BodyTooLargeError, readBodyCapped } from "./read-body";
 import { parseDuration } from "./time";
 
-export function planHandler(makeDeps: () => AgentDeps) {
+const MAX_BODY_BYTES = 16 * 1024;
+
+export type PlanGuard = (request: Request) => Promise<QuotaResult>;
+
+export function planHandler(makeDeps: () => AgentDeps, guard?: PlanGuard) {
   return async (request: Request): Promise<Response> => {
-    const parsed = planRequestSchema.safeParse(await request.json().catch(() => null));
+    let text: string;
+    try {
+      text = await readBodyCapped(request, MAX_BODY_BYTES);
+    } catch (error) {
+      if (error instanceof BodyTooLargeError) return Response.json({ error: "That request is too large." }, { status: 413 });
+      text = "";
+    }
+    const parsed = planRequestSchema.safeParse(parseJson(text));
     if (!parsed.success) return Response.json({ error: parsed.error.issues[0].message }, { status: 400 });
 
     let deps: AgentDeps;
@@ -21,10 +34,26 @@ export function planHandler(makeDeps: () => AgentDeps) {
     const planned = resolvePlanDay(preferences, parseDuration(preferences.available_time) ?? 0, deps.today);
     if (!planned.ok) return Response.json({ error: planned.message }, { status: 400 });
 
+    if (guard) {
+      const quota = await guard(request).catch(() => null);
+      if (!quota) return Response.json({ error: "The planner is busy right now. Try again in a minute." }, { status: 503 });
+      if (!quota.ok) {
+        return Response.json({ error: quota.message }, { status: quota.status, headers: { "Retry-After": String(quota.retryAfterSeconds) } });
+      }
+    }
+
     return new Response(toNdjson(runAgent(parsed.data, deps)), {
       headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" },
     });
   };
+}
+
+function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
 }
 
 function toNdjson(events: AsyncGenerator<AgentEvent>): ReadableStream<Uint8Array> {
