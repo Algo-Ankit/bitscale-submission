@@ -4,7 +4,7 @@ import type { Plan, PlanRequest } from "../domain";
 import type { AgentEvent } from "./events";
 import type { LlmClient, LlmReply, ToolCall } from "./llm";
 import { describeRequest } from "./prompt";
-import { runAgent } from "./run-agent";
+import { GIVE_UP_MS, runAgent, WRAP_UP_MS } from "./run-agent";
 
 function scriptedLlm(...replies: (ToolCall[] | Error)[]) {
   const inputs: unknown[] = [];
@@ -271,6 +271,39 @@ describe("runAgent", () => {
 
     expect(inputs[1]).toBe("Continue. Finish by calling submit_plan, or ask_user if you truly need more information.");
     expect(events.at(-1)).toMatchObject({ type: "plan" });
+  });
+
+  it("tells the agent to submit once planning has run long, so the server never cuts it off", async () => {
+    let clock = 0;
+    const { client, inputs } = scriptedLlm(
+      [{ name: "find_city", args: { city: "Bangalore" } }],
+      [],
+      [{ name: "submit_plan", args: genericPlan() }],
+    );
+    const now = () => {
+      clock += WRAP_UP_MS / 2;
+      return clock;
+    };
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), now }));
+
+    expect(JSON.stringify(inputs[1])).toContain("Time is nearly up");
+    expect(inputs[2]).toContain("Time is nearly up");
+    expect(events.at(-1)).toMatchObject({ type: "plan" });
+  });
+
+  it("stops with a clear message before the server's time limit", async () => {
+    let clock = 0;
+    const { client } = scriptedLlm(...Array.from({ length: 10 }, () => [{ name: "find_city", args: { city: "Bangalore" } }]));
+    const now = () => (clock += GIVE_UP_MS / 3);
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09"), now }));
+
+    expect(events.at(-1)).toEqual({
+      type: "error",
+      message: "The planner ran out of time before it finished. Please try again, maybe with fewer interests.",
+    });
+    expect(events.filter((e) => e.type === "tool_call").length).toBeLessThan(4);
   });
 
   it("gives up with an error when the agent loops without finishing", async () => {

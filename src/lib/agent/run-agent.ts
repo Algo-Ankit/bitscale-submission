@@ -10,13 +10,23 @@ export interface AgentDeps {
   llm: LlmClient;
   fetchFn: typeof fetch;
   today: Date;
+  /** Milliseconds now; tests pass a fake clock. */
+  now?: () => number;
 }
 
 const MAX_STEPS = 14;
+/** After this long the planner is told to submit its best plan with what it has. */
+export const WRAP_UP_MS = 75_000;
+/** After this long the run stops with a clear message, well before the server's own limit cuts the stream. */
+export const GIVE_UP_MS = 200_000;
+const WRAP_UP = "Time is nearly up. Call submit_plan now with your best plan from the places you already have.";
+const OUT_OF_TIME = "The planner ran out of time before it finished. Please try again, maybe with fewer interests.";
 const PARALLEL_TOOLS = new Set(["find_city", "get_weather", "search_places"]);
 const NUDGE = "Continue. Finish by calling submit_plan, or ask_user if you truly need more information.";
 
 export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGenerator<AgentEvent> {
+  const now = deps.now ?? Date.now;
+  const startedAt = now();
   const ctx: AgentContext = {
     request,
     availableMinutes: parseDuration(request.preferences.available_time) ?? 0,
@@ -36,6 +46,12 @@ export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGen
   let input: string | ToolResult[] = describeRequest(ctx);
 
   for (let step = 0; step < MAX_STEPS; step++) {
+    const elapsed = now() - startedAt;
+    if (elapsed >= GIVE_UP_MS) {
+      yield { type: "error", message: OUT_OF_TIME };
+      return;
+    }
+    if (elapsed >= WRAP_UP_MS) input = hurry(input);
     let reply: LlmReply;
     try {
       reply = await session.send(input);
@@ -69,4 +85,9 @@ export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGen
     input = results.length > 0 ? results : NUDGE;
   }
   yield { type: "error", message: "The planner took too many steps without finishing. Please try again." };
+}
+
+function hurry(input: string | ToolResult[]): string | ToolResult[] {
+  if (typeof input === "string") return WRAP_UP;
+  return input.map((result) => ({ ...result, output: { result: result.output, note: WRAP_UP } }));
 }
