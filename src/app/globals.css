@@ -384,7 +384,7 @@ h3,
 }
 
 .chip-sm {
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 11px;
   border-radius: 9px;
   font-size: 14px;
@@ -407,7 +407,7 @@ h3,
 
 /* Placeholders stay lighter than typed text so an empty field never looks filled in. */
 .field::placeholder {
-  color: rgb(31 26 23 / 0.45);
+  color: rgb(31 26 23 / 0.6);
 }
 
 .field:hover {
@@ -450,7 +450,7 @@ textarea.field {
 .logo-pop {
   transform-box: fill-box;
   transform-origin: center;
-  animation: logo-pop 520ms cubic-bezier(0.34, 1.6, 0.5, 1) both;
+  animation: logo-pop 520ms cubic-bezier(0.34, 1.6, 0.5, 1) 560ms both;
 }
 
 .logo-route {
@@ -465,10 +465,6 @@ textarea.field {
   to {
     stroke-dashoffset: 0;
   }
-}
-
-.logo-pop {
-  animation-delay: 560ms;
 }
 
 @keyframes logo-pop {
@@ -732,7 +728,7 @@ textarea.field {
   background: #fdf9f3;
 }
 
-.field-cell:focus-within {
+.field-cell:has(> input:focus, > label :is(input, textarea):focus) {
   background: #fffcf7;
   box-shadow: inset 0 0 0 2px var(--color-ink);
 }
@@ -748,7 +744,7 @@ textarea.field {
   outline: none;
 }
 
-.field-cell:focus-within .field-label {
+.field-cell:has(> input:focus, > label :is(input, textarea):focus) .field-label {
   color: var(--color-accent-text);
 }
 

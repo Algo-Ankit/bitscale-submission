@@ -36,3 +36,13 @@ describe("CITY_PICKS", () => {
     expect(CITY_PICKS.length).toBeLessThanOrEqual(4);
   });
 });
+
+describe("usesRupees for Indian cities beyond the quick picks", () => {
+  it("knows the big Indian cities by their common names", () => {
+    for (const city of ["Chennai", "Hyderabad", "Kolkata", "Calcutta", "Jaipur", "Gurugram", "Noida", "Kochi", "Goa"]) {
+      expect(usesRupees(city), city).toBe(true);
+    }
+    expect(usesRupees("Hyderabad, Telangana")).toBe(true);
+    expect(usesRupees("Dubai")).toBe(false);
+  });
+});

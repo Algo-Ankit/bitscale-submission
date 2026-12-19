@@ -155,7 +155,7 @@ function budgetField(city: string): Field {
     type: "number",
     span: true,
     picksLabel: "Typical amounts",
-    picks: BUDGET_PICKS.map((amount) => ({
+    picks: !rupees ? undefined : BUDGET_PICKS.map((amount) => ({
       label: budgetLabel(amount, rupees),
       value: String(amount),
       pressed: (v) => Number(v.budget) === amount && v.budget.trim() !== "",
@@ -196,27 +196,27 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
   const renderField = (field: Field) => (
     <div key={field.name} className={`field-cell ${field.span ? "col-span-2" : ""}`}>
       <label className="block">
-      <span className="field-label flex items-baseline justify-between gap-2">
-        <span className="whitespace-nowrap">
-          {field.label}
-          {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
+        <span className="field-label flex items-baseline justify-between gap-2">
+          <span className="whitespace-nowrap">
+            {field.label}
+            {field.required && <span aria-hidden className="ml-1 inline-block size-1.5 rounded-full bg-accent align-middle" />}
+          </span>
+          {field.note && (
+            <span className="truncate font-normal normal-case tracking-normal text-muted">{field.note}</span>
+          )}
         </span>
-        {field.note && (
-          <span className="truncate font-normal normal-case tracking-normal text-muted">{field.note}</span>
-        )}
-      </span>
-      <input
-        name={field.name}
-        type={field.type ?? "text"}
-        value={values[field.name]}
-        required={field.required}
-        min={field.name === "people" ? 1 : field.type === "number" ? 0 : undefined}
-        max={field.name === "people" ? MAX_PEOPLE : undefined}
-        inputMode={field.type === "number" ? "numeric" : undefined}
-        placeholder={field.placeholder}
-        onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/45 focus:outline-none"
-      />
+        <input
+          name={field.name}
+          type={field.type ?? "text"}
+          value={values[field.name]}
+          required={field.required}
+          min={field.name === "people" ? 1 : field.type === "number" ? 0 : undefined}
+          max={field.name === "people" ? MAX_PEOPLE : undefined}
+          inputMode={field.type === "number" ? "numeric" : undefined}
+          placeholder={field.placeholder}
+          onChange={(event) => onChange({ ...values, [field.name]: event.target.value })}
+          className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/60 focus:outline-none"
+        />
       </label>
       {field.picks && (
         <div role="group" aria-label={field.picksLabel} className="mt-2 flex flex-wrap gap-1.5">
@@ -225,7 +225,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
               key={pick.value}
               type="button"
               aria-pressed={pick.pressed(values)}
-              onClick={() => onChange({ ...values, [field.name]: pick.value })}
+              onClick={() => onChange({ ...values, [field.name]: pick.pressed(values) ? "" : pick.value })}
               className="chip chip-sm"
             >
               {pick.label}
@@ -281,7 +281,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       <fieldset disabled={disabled} className="mt-5">
         <legend className="flex w-full items-center justify-between font-display text-lg font-semibold text-ink">
           Where and when
-          <span className="flex items-center gap-1.5 font-sans text-[13px] font-medium text-muted">
+          <span aria-hidden className="flex items-center gap-1.5 font-sans text-[13px] font-medium text-muted">
             <span aria-hidden className="size-1.5 rounded-full bg-accent" />
             needed
           </span>
@@ -396,7 +396,7 @@ function StartingPoint({ values, onChange }: { values: FormValues; onChange(valu
         value={values.area}
         placeholder="Sector 57, Indiranagar, Le Marais…"
         onChange={(event) => onChange({ ...values, area: event.target.value })}
-        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/45 focus:outline-none"
+        className="mt-0.5 w-full bg-transparent text-base text-ink placeholder:text-ink/60 focus:outline-none"
       />
       <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
         {usingDevice ? (

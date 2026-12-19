@@ -14,7 +14,22 @@ const OTHER_NAMES: Record<string, string> = {
   bombay: "mumbai",
   "new delhi": "delhi",
   poona: "pune",
+  madras: "chennai",
+  calcutta: "kolkata",
+  gurgaon: "gurugram",
+  cochin: "kochi",
+  trivandrum: "thiruvananthapuram",
+  mysore: "mysuru",
+  baroda: "vadodara",
 };
+
+/** Big Indian cities, so budget picks show rupees there too. Anything else shows plain numbers. */
+const INDIAN_CITIES = new Set([
+  "bengaluru", "mumbai", "delhi", "pune", "chennai", "hyderabad", "kolkata", "ahmedabad", "jaipur", "gurugram",
+  "noida", "ghaziabad", "faridabad", "navi mumbai", "thane", "kochi", "goa", "panaji", "chandigarh", "lucknow",
+  "indore", "bhopal", "nagpur", "surat", "vadodara", "mysuru", "coimbatore", "visakhapatnam", "thiruvananthapuram",
+  "bhubaneswar", "guwahati", "dehradun", "amritsar", "udaipur", "varanasi", "pondicherry", "puducherry", "shillong",
+]);
 
 const normal = (city: string) => {
   const key = city.trim().toLowerCase().split(",")[0].trim();
@@ -25,9 +40,9 @@ export function sameCity(typed: string, pick: string): boolean {
   return typed.trim() !== "" && normal(typed) === normal(pick);
 }
 
-/** The budget chips show rupees until the person picks a city outside India's quick picks. */
+/** Budget picks are rupee amounts, shown only while the city is empty or in India. */
 export function usesRupees(city: string): boolean {
-  return city.trim() === "" || CITY_PICKS.some((pick) => sameCity(city, pick));
+  return city.trim() === "" || INDIAN_CITIES.has(normal(city)) || /\bindia\b/i.test(city);
 }
 
 export function budgetLabel(amount: number, rupees: boolean): string {
