@@ -28,7 +28,7 @@ describe("clusterPlaces", () => {
       ["B2", new Set(["cafe"])],
     ]);
 
-    const ranked = clusterPlaces({ places: [p1, p2, p3, p4], placeQueries: queries, departAt: "11:00" });
+    const ranked = clusterPlaces({ day: "Sa", places: [p1, p2, p3, p4], placeQueries: queries, departAt: "11:00" });
 
     expect(ranked).toHaveLength(2);
     expect(ranked[0].rank).toBe(1);
@@ -54,7 +54,7 @@ describe("clusterPlaces", () => {
       ["C2", new Set(["cafe"])],
     ]);
 
-    const [top] = clusterPlaces({ places: [farPark, farCafe, leisureValley, roots], placeQueries: queries });
+    const [top] = clusterPlaces({ day: "Sa", places: [farPark, farCafe, leisureValley, roots], placeQueries: queries });
 
     expect(top.recommended_order.map((stop) => stop.name).sort()).toEqual(["Leisure Valley Park", "Roots"]);
     expect(top.recommended_order.find((stop) => stop.name === "Roots")?.inside).toBe("Leisure Valley Park");
@@ -73,7 +73,7 @@ describe("clusterPlaces", () => {
     ];
     const queries = new Map([["P1", new Set(["park"])], ...[roots, ...cafes].map((cafe) => [cafe.id, new Set(["cafe"])] as const)]);
 
-    const [top] = clusterPlaces({
+    const [top] = clusterPlaces({ day: "Sa",
       places: [...cafes, roots, leisureValley],
       placeQueries: queries,
       origin: { lat: 28.4669, lon: 77.0671 },
@@ -94,7 +94,7 @@ describe("clusterPlaces", () => {
     ]);
     const origin = { lat: 28.471, lon: 77.106 };
 
-    const [top] = clusterPlaces({ places: [...west, ...east], placeQueries: queries, origin });
+    const [top] = clusterPlaces({ day: "Sa", places: [...west, ...east], placeQueries: queries, origin });
 
     expect(top.recommended_order.map((stop) => stop.id)).toEqual(["E2", "E1"]);
     expect(top.from_start?.km).toBeCloseTo(0.2, 1);
@@ -108,7 +108,7 @@ describe("clusterPlaces", () => {
       ["B", new Set(["cafe"])],
     ]);
 
-    const [top] = clusterPlaces({ places: [a, b], placeQueries: queries, countryCode: "in", departAt: "12:00" });
+    const [top] = clusterPlaces({ day: "Sa", places: [a, b], placeQueries: queries, countryCode: "in", departAt: "12:00" });
 
     expect(top.hops[0].options.map((option) => option.mode)).toEqual(["walk", "bike_taxi", "auto", "cab"]);
   });
@@ -139,7 +139,7 @@ describe("clusterPlaces", () => {
       ["B2", new Set(["park"])],
     ]);
 
-    const ranked = clusterPlaces({
+    const ranked = clusterPlaces({ day: "Sa",
       places: [a1, a2, b1, b2],
       placeQueries: queries,
       excludeNames: ["Roots Cafe"],
@@ -162,7 +162,7 @@ describe("clusterPlaces", () => {
       ["I2", new Set(["museum"])],
     ]);
 
-    const ranked = clusterPlaces({
+    const ranked = clusterPlaces({ day: "Sa",
       places: [outdoor1, outdoor2, indoor1, indoor2],
       placeQueries: queries,
       departAt: "14:00",

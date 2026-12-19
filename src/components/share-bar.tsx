@@ -28,7 +28,7 @@ export function ShareBar({ result, budget, people, city }: Props) {
     perPerson: result.check.total_cost,
     people,
     countryCode: result.country_code ?? result.start?.country_code,
-    date: result.weather?.date,
+    date: result.date ?? result.weather?.date,
   });
 
   async function copy() {

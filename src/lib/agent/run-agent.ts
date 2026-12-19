@@ -1,6 +1,7 @@
 import type { PlanRequest } from "../domain";
 import { plannerFailureMessage } from "../errors";
-import { nextSaturday, parseDuration } from "../time";
+import { resolvePlanDay } from "../plan-day";
+import { parseDuration } from "../time";
 import type { AgentEvent } from "./events";
 import type { LlmClient, LlmReply, ToolResult } from "./llm";
 import { SYSTEM_PROMPT, describeRequest } from "./prompt";
@@ -17,10 +18,16 @@ const PARALLEL_TOOLS = new Set(["find_city", "get_weather", "search_places"]);
 const NUDGE = "Continue. Finish by calling submit_plan, or ask_user if you truly need more information.";
 
 export async function* runAgent(request: PlanRequest, deps: AgentDeps): AsyncGenerator<AgentEvent> {
+  const availableMinutes = parseDuration(request.preferences.available_time) ?? 0;
+  const planned = resolvePlanDay(request.preferences, availableMinutes, deps.today);
+  if (!planned.ok) {
+    yield { type: "error", message: planned.message };
+    return;
+  }
   const ctx: AgentContext = {
     request,
-    availableMinutes: parseDuration(request.preferences.available_time) ?? 0,
-    saturday: nextSaturday(deps.today),
+    availableMinutes,
+    day: planned.day,
     places: new Map(),
     rejections: 0,
     fetchFn: deps.fetchFn,

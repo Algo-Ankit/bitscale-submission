@@ -29,6 +29,7 @@ const request: PlanRequest = {
     mood: "tired but wants to do something fun",
     interests: ["food", "walks"],
     constraints: ["vegetarian"],
+    date: "2026-12-12",
   },
   clarifications: [],
 };
@@ -133,6 +134,39 @@ describe("runAgent", () => {
       weather: { sunset: "17:52" },
     });
     expect(inputs[0]).toContain("Plan my Saturday, 2026-12-12.");
+  });
+
+  it("plans the weekday the user picked and carries that day on the plan", async () => {
+    const monday = { ...request, preferences: { ...request.preferences, date: "2026-12-14" } };
+    const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: planAt("W1", 0) }]);
+
+    const events = await collect(runAgent(monday, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+
+    expect(inputs[0]).toContain("Plan my Monday, 2026-12-14.");
+    expect(events).toContainEqual(expect.objectContaining({ name: "get_weather", summary: expect.stringMatching(/^Monday 2026-12-14:/) }));
+    expect(events.at(-1)).toMatchObject({ type: "plan", date: "2026-12-14" });
+  });
+
+  it("plans today when no day is given and keeps the first stop after now", async () => {
+    const noDay = { ...request, preferences: { ...request.preferences, date: undefined } };
+    const late: Plan = { ...planAt("W1", 0), stops: [{ ...planAt("W1", 0).stops[0], start: "08:00", end: "09:30" }] };
+    const { client, inputs } = scriptedLlm(...researchCalls, [{ name: "submit_plan", args: late }], [{ name: "submit_plan", args: planAt("W1", 0) }]);
+
+    const events = await collect(runAgent(noDay, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09T03:00:00Z") }));
+
+    expect(inputs[0]).toContain("Plan my Wednesday, 2026-12-09.");
+    expect(inputs[0]).toContain("This plan is for today: start the first stop at 08:40 or later.");
+    expect(JSON.stringify(inputs[3])).toContain("This plan is for today, so the first stop must start at 08:40 or later, not 08:00.");
+    expect(events.at(-1)).toMatchObject({ type: "plan", date: "2026-12-09" });
+  });
+
+  it("stops with a clear message when the day cannot be planned", async () => {
+    const past = { ...request, preferences: { ...request.preferences, date: "2026-12-01" } };
+    const { client } = scriptedLlm();
+
+    const events = await collect(runAgent(past, { llm: client, fetchFn: noNetwork, today: new Date("2026-12-09") }));
+
+    expect(events).toEqual([{ type: "error", message: "Pick today or a later day." }]);
   });
 
   it("runs independent research tool calls in parallel while preserving tool_call -> tool_result order", async () => {
@@ -287,7 +321,7 @@ describe("runAgent", () => {
     const tired = describeRequest({
       request: { ...request, preferences: { ...request.preferences, available_time: "4 hours", mood: "tired but wants to do something fun" } },
       availableMinutes: 240,
-      saturday: "2026-12-12",
+      day: { date: "2026-12-12", weekday: "Sa", name: "Saturday", timezone: "Asia/Kolkata", today: false },
       places: new Map(),
       rejections: 0,
       fetchFn: noNetwork,
@@ -295,7 +329,7 @@ describe("runAgent", () => {
     const restless = describeRequest({
       request: { ...request, preferences: { ...request.preferences, available_time: "5 hours", mood: "curious and restless" } },
       availableMinutes: 300,
-      saturday: "2026-12-12",
+      day: { date: "2026-12-12", weekday: "Sa", name: "Saturday", timezone: "Asia/Kolkata", today: false },
       places: new Map(),
       rejections: 0,
       fetchFn: noNetwork,
@@ -323,7 +357,7 @@ describe("runAgent", () => {
     expect(seenUrls[0]).toContain("nominatim.openstreetmap.org");
   });
 
-  it("clusters discovered venues and checks Saturday traffic via rank_neighborhoods", async () => {
+  it("clusters discovered venues and checks traffic for the day via rank_neighborhoods", async () => {
     const { client, inputs } = scriptedLlm(
       ...researchCalls,
       [{ name: "rank_neighborhoods", args: { depart_at: "10:00" } }],

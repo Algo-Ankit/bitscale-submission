@@ -54,7 +54,7 @@ const WMO_CONDITIONS: [maxCode: number, label: string][] = [
 const describe = (code: number) => WMO_CONDITIONS.find(([maxCode]) => code <= maxCode)?.[1] ?? "unknown";
 const clockOf = (isoTime: string) => isoTime.slice(11, 16);
 
-export async function saturdayWeather(
+export async function dayWeather(
   { lat, lon, date }: { lat: number; lon: number; date: string },
   fetchFn: typeof fetch = fetch,
 ): Promise<Weather> {

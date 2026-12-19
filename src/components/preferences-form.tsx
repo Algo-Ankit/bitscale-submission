@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { MAX_PEOPLE, parsePeople, type Preferences } from "@/lib/domain";
+import { DEFAULT_TIMEZONE, dayChoicesFrom, defaultPlanDate, isTimeZone, todayIn } from "@/lib/plan-day";
 import { moodOf, skyScene } from "@/lib/sky";
 import { clockMinutes } from "@/lib/time";
 import { JsonImport } from "./json-import";
@@ -18,6 +19,7 @@ export interface FormValues {
   interests: string;
   constraints: string;
   start_time: string;
+  date: string;
 }
 
 export const EMPTY_FORM: FormValues = {
@@ -31,6 +33,7 @@ export const EMPTY_FORM: FormValues = {
   interests: "",
   constraints: "",
   start_time: "",
+  date: "",
 };
 
 export function toFormValues(p: Preferences): FormValues {
@@ -41,6 +44,7 @@ export function toFormValues(p: Preferences): FormValues {
     interests: p.interests.join(", "),
     constraints: p.constraints.join(", "),
     start_time: p.start_time ?? "",
+    date: p.date ?? "",
     area: p.area ?? "",
     origin: p.origin ? `${p.origin.lat},${p.origin.lon}` : "",
   };
@@ -67,9 +71,30 @@ export function toPreferences(v: FormValues): Preferences {
     interests: list(v.interests),
     constraints: list(v.constraints),
     start_time: v.start_time || undefined,
+    date: v.date || undefined,
     area: v.area.trim() || undefined,
     origin: parseOrigin(v.origin),
   };
+}
+
+function browserZone(): string {
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return zone && isTimeZone(zone) ? zone : DEFAULT_TIMEZONE;
+}
+
+/** Fills in the day and time zone where the person is, so the server never has to guess. */
+export function withPlanDay(preferences: Preferences, now = new Date()): Preferences {
+  const timezone = browserZone();
+  const stale = !preferences.date || preferences.date < todayIn(timezone, now);
+  return { ...preferences, date: stale ? defaultPlanDate(now, timezone) : preferences.date, timezone };
+}
+
+const noSubscribe = () => () => undefined;
+
+function dayKey(): string {
+  const zone = browserZone();
+  const now = new Date();
+  return `${todayIn(zone, now)} ${defaultPlanDate(now, zone)}`;
 }
 
 interface Field {
@@ -117,7 +142,7 @@ interface Props {
 }
 
 function sameValues(a: FormValues, b: FormValues): boolean {
-  return (Object.keys(EMPTY_FORM) as (keyof FormValues)[]).every((key) => a[key] === b[key]);
+  return (Object.keys(EMPTY_FORM) as (keyof FormValues)[]).every((key) => key === "date" || a[key] === b[key]);
 }
 
 function skySwatch(values: FormValues): string {
@@ -127,7 +152,7 @@ function skySwatch(values: FormValues): string {
 }
 
 export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmit }: Props) {
-  const hasText = Object.values(values).some((v) => v.trim() !== "");
+  const hasText = Object.entries(values).some(([key, v]) => key !== "date" && v.trim() !== "");
 
   const previewProps = (next: FormValues) => ({
     onPointerEnter: () => onPreview(next),
@@ -177,7 +202,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
           <button
             type="button"
             disabled={disabled}
-            onClick={() => onChange(EMPTY_FORM)}
+            onClick={() => onChange({ ...EMPTY_FORM, date: values.date })}
             className="rounded-full px-2 py-0.5 text-xs font-medium text-muted transition-colors hover:bg-white/60 hover:text-ink disabled:opacity-40"
           >
             Clear
@@ -186,7 +211,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
       </div>
       <div className="mt-2.5 flex flex-wrap gap-1.5">
         {PRESETS.map((preset) => {
-          const presetValues = toFormValues(preset.preferences);
+          const presetValues = { ...toFormValues(preset.preferences), date: values.date };
           const active = sameValues(values, presetValues);
           return (
             <button
@@ -224,6 +249,7 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
         <div className="field-group mt-2 grid-cols-2">
           {WHERE.map(renderField)}
           <StartingPoint values={values} onChange={onChange} />
+          <DayPicker values={values} onChange={onChange} />
           {WHEN.map(renderField)}
         </div>
       </fieldset>
@@ -264,17 +290,49 @@ export function PreferencesForm({ values, disabled, onChange, onPreview, onSubmi
               <span className="animate-ripple absolute inset-0 rounded-full bg-sun/60" />
               <span className="size-3 rounded-full bg-sun" />
             </span>
-            Planning your Saturday…
+            Planning your day…
           </>
         ) : (
           <>
             <span aria-hidden className="size-3 rounded-full bg-sun shadow-[0_0_12px_2px_rgb(240_176_44/0.7)]" />
-            Plan my Saturday
+            Plan my day
           </>
         )}
       </button>
       <JsonImport onImport={(preferences) => onChange(toFormValues(preferences))} />
     </form>
+  );
+}
+
+function DayPicker({ values, onChange }: { values: FormValues; onChange(values: FormValues): void }) {
+  const key = useSyncExternalStore(noSubscribe, dayKey, () => "");
+  const [today, fallback] = key.split(" ");
+  const choices = today ? dayChoicesFrom(today) : [];
+  const picked = choices.some((choice) => choice.date === values.date) ? values.date : fallback;
+  return (
+    <div className="field-cell col-span-2">
+      <span id="day-label" className="field-label">
+        Day
+      </span>
+      <div role="group" aria-labelledby="day-label" className="-mx-1 mt-1 flex gap-1.5 overflow-x-auto px-1 pb-0.5">
+        {choices.map((choice) => {
+          const active = choice.date === picked;
+          return (
+            <button
+              key={choice.date}
+              type="button"
+              aria-pressed={active}
+              onClick={() => onChange({ ...values, date: choice.date })}
+              className={`shrink-0 rounded-full px-3 py-1 text-xs font-medium whitespace-nowrap transition-[color,background-color,transform] active:scale-[0.94] ${
+                active ? "bg-ink text-white" : "bg-white/40 text-ink-2 hover:bg-white/75 hover:text-ink"
+              }`}
+            >
+              {choice.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
   );
 }
 

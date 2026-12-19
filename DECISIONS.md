@@ -421,3 +421,11 @@ share plans on WhatsApp. Stage 1 makes the plan easy to read, right for a group 
 - **Wrong-info reports keep nothing personal:** `POST /api/report` accepts only an OSM id and one
   of three reasons, rejects any extra field, and logs one line. A `/privacy` page says in plain
   words what goes where.
+
+## 036 — Any day, and the name Outplan (EP-01)
+The product is now Outplan and plans the day the person picks, not only Saturday.
+- **The day is chosen where the person is.** The browser sends the picked date and its time zone (India by default). The server checks the date is real, not already over in that zone, and at most 13 days ahead, inside Open-Meteo's forecast range. With no date, it plans today in that zone, which also fixes BUG-04 (early Sunday in India used to plan the Saturday just ended).
+- **Today has a floor.** A plan for today starts at least 10 minutes from now, rounded to 5 minutes; `submit_plan` rejects an earlier first stop, and a request whose hours no longer fit before 22:00 is refused up front.
+- **Weekdays get their own traffic.** Weekends keep the old model. Weekdays use Indian office peaks: heavy 08:00–11:00 and 17:00–21:00, moderate between, light outside.
+- **Opening hours use the planned weekday.** Live Google traffic now sends the real moment in the person's zone instead of treating the clock time as UTC (BUG-05).
+- **Old share links still open.** The link carries an optional `date`; links made before it have none and are read as the Saturday they were made for.

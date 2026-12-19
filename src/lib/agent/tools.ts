@@ -3,9 +3,10 @@ import { describeLocation, findArea } from "../data/area";
 import { findCities } from "../data/cities";
 import { searchNearbyFirst } from "../data/places";
 import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg } from "../data/route";
-import { saturdayWeather, type Weather } from "../data/weather";
+import { dayWeather, type Weather } from "../data/weather";
 import { type Place, type PlanRequest, planSchema, type StartPoint } from "../domain";
 import { errorMessage } from "../errors";
+import { type PlanDay, zonedUnix } from "../plan-day";
 import { type ClusterHop, clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
 import { travelOptions } from "../intelligence/travel-modes";
 import { moodForStopCount, validatePlan } from "../validate-plan";
@@ -16,7 +17,7 @@ import type { ToolCall, ToolSpec } from "./llm";
 export interface AgentContext {
   request: PlanRequest;
   availableMinutes: number;
-  saturday: string;
+  day: PlanDay;
   places: Map<string, Place>;
   placeQueries?: Map<string, Set<string>>;
   rejections: number;
@@ -85,15 +86,15 @@ const findCity = defineTool(
 
 const getWeather = defineTool(
   "get_weather",
-  "Get the coming Saturday's hourly forecast, sunset time and advice on what the weather suits.",
+  "Get the planned day's hourly forecast, sunset time and advice on what the weather suits.",
   z.object(coordinates),
   async ({ lat, lon }, ctx) => {
-    const weather = await saturdayWeather({ lat, lon, date: ctx.saturday }, ctx.fetchFn);
+    const weather = await dayWeather({ lat, lon, date: ctx.day.date }, ctx.fetchFn);
     ctx.weather = weather;
     return {
       output: { ...weather, advice: weatherAdvice(weather) },
       ok: true,
-      summary: `Saturday ${weather.date}: ${weather.conditions}, ${weather.low_c}-${weather.high_c}°C, ${weather.rain_chance_pct}% rain, sunset ${weather.sunset}`,
+      summary: `${ctx.day.name} ${weather.date}: ${weather.conditions}, ${weather.low_c}-${weather.high_c}°C, ${weather.rain_chance_pct}% rain, sunset ${weather.sunset}`,
     };
   },
 );
@@ -127,17 +128,18 @@ const searchPlacesTool = defineTool(
 
 const rankNeighborhoods = defineTool(
   "rank_neighborhoods",
-  "Cluster discovered places into walkable neighborhood pockets (DBSCAN), score by interest coverage, venue prominence, compactness, constraints and weather, find the shortest non-backtracking stop order (TSP), and estimate Saturday walking vs traffic-adjusted ride times.",
+  "Cluster discovered places into walkable neighborhood pockets (DBSCAN), score by interest coverage, venue prominence, compactness, constraints and weather, find the shortest non-backtracking stop order (TSP), and estimate walking vs traffic-adjusted ride times for the planned day.",
   z.object({
     depart_at: z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
       .optional()
-      .describe("Planned start time HH:MM for Saturday traffic estimation, e.g. '10:00'"),
+      .describe("Planned start time HH:MM for traffic estimation on the planned day, e.g. '10:00'"),
   }),
   async ({ depart_at }, ctx) => {
-    const departAt = depart_at ?? ctx.request.preferences.start_time ?? "11:00";
+    const departAt = depart_at ?? startTimeFor(ctx) ?? "11:00";
     const clusters = clusterPlaces({
+      day: ctx.day.weekday,
       places: ctx.places.values(),
       placeQueries: ctx.placeQueries ?? new Map(),
       constraints: ctx.request.preferences.constraints,
@@ -154,12 +156,12 @@ const rankNeighborhoods = defineTool(
       const stops = top.recommended_order
         .map((s) => ctx.places.get(s.id))
         .filter((p): p is Place => Boolean(p));
-      const departUnix = Math.floor(Date.parse(`${ctx.saturday}T${departAt}:00Z`) / 1000);
+      const departUnix = zonedUnix(ctx.day.date, departAt, ctx.day.timezone);
       const liveLegs = Number.isFinite(departUnix)
         ? await fetchGoogleDirectionsLegs(stops, Math.max(departUnix, Math.floor(Date.now() / 1000) + 60), apiKey, ctx.fetchFn)
         : null;
       if (liveLegs && liveLegs.length === top.hops.length) {
-        top.hops = top.hops.map((hop, i) => withLiveTraffic(hop, liveLegs[i], departAt, ctx.countryCode));
+        top.hops = top.hops.map((hop, i) => withLiveTraffic(hop, liveLegs[i], departAt, ctx.day, ctx.countryCode));
       }
     }
 
@@ -171,9 +173,10 @@ const rankNeighborhoods = defineTool(
   },
 );
 
-function withLiveTraffic(hop: ClusterHop, live: GoogleTrafficLeg, departAt: string, countryCode?: string): ClusterHop {
+function withLiveTraffic(hop: ClusterHop, live: GoogleTrafficLeg, departAt: string, day: PlanDay, countryCode?: string): ClusterHop {
   const km = live.km || hop.km;
   const { options, traffic } = travelOptions({
+    day: day.weekday,
     km,
     departAt,
     baseDriveMinutes: live.durationMinutes,
@@ -196,9 +199,11 @@ const submitPlan = defineTool(
       constraints: ctx.request.preferences.constraints,
       mood: moodForStopCount(ctx.request.preferences.mood, ctx.request.clarifications),
       interests: ctx.request.preferences.interests,
-      startTime: ctx.request.preferences.start_time,
+      startTime: startTimeFor(ctx),
       weather: ctx.weather?.hours,
       origin: ctx.start,
+      day: ctx.day.weekday,
+      notBefore: ctx.day.earliestStart,
     });
     const errors = check.issues.filter((issue) => issue.severity === "error").map((issue) => issue.message);
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {
@@ -220,6 +225,7 @@ const submitPlan = defineTool(
         plan,
         check,
         places,
+        date: ctx.day.date,
         weather: ctx.weather,
         ...(ctx.start && { start: ctx.start }),
         ...(ctx.countryCode && { country_code: ctx.countryCode }),
@@ -229,6 +235,11 @@ const submitPlan = defineTool(
 );
 
 const tools = [findCity, getWeather, searchPlacesTool, rankNeighborhoods, submitPlan, askUser];
+
+export function startTimeFor({ request, day }: Pick<AgentContext, "request" | "day">): string | undefined {
+  const wanted = request.preferences.start_time;
+  return wanted && day.earliestStart && wanted < day.earliestStart ? day.earliestStart : wanted;
+}
 
 export const toolSpecs: ToolSpec[] = tools.map((tool) => tool.spec);
 

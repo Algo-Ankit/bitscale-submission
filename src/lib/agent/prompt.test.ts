@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { preferencesSchema } from "../domain";
-import { groupLine } from "./prompt";
+import { SYSTEM_PROMPT, groupLine } from "./prompt";
 
 describe("group size", () => {
   it("says nothing extra for one person", () => {
@@ -18,5 +18,23 @@ describe("group size", () => {
     expect(preferencesSchema.safeParse({ ...base, people: 0 }).success).toBe(false);
     expect(preferencesSchema.safeParse({ ...base, people: 2.5 }).success).toBe(false);
     expect(preferencesSchema.safeParse({ ...base, people: 21 }).success).toBe(false);
+  });
+});
+
+describe("any day, as Outplan", () => {
+  it("speaks as Outplan and never assumes Saturday", () => {
+    expect(SYSTEM_PROMPT).toContain("You are Outplan");
+    expect(SYSTEM_PROMPT).not.toMatch(/saturday/i);
+    expect(groupLine(4)).not.toMatch(/saturday/i);
+  });
+
+  it("takes an optional day and time zone, checked at the boundary", () => {
+    const base = { city: "Pune", budget: 500, available_time: "3 hours" };
+    expect(preferencesSchema.parse({ ...base, date: "2026-12-21", timezone: "Asia/Kolkata" })).toMatchObject({ date: "2026-12-21" });
+    expect(preferencesSchema.parse({ ...base, date: "" }).date).toBeUndefined();
+    expect(preferencesSchema.safeParse({ ...base, date: "21-12-2026" }).success).toBe(false);
+    expect(preferencesSchema.safeParse({ ...base, date: "2026-13-01" }).success).toBe(false);
+    expect(preferencesSchema.safeParse({ ...base, timezone: "x".repeat(65) }).success).toBe(false);
+    expect(preferencesSchema.safeParse({ ...base, timezone: "Not/AZone" }).success).toBe(false);
   });
 });

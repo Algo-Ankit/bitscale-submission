@@ -2,6 +2,8 @@ import type { AgentEvent } from "./agent/events";
 import { type AgentDeps, runAgent } from "./agent/run-agent";
 import { planRequestSchema } from "./domain";
 import { errorMessage } from "./errors";
+import { resolvePlanDay } from "./plan-day";
+import { parseDuration } from "./time";
 
 export function planHandler(makeDeps: () => AgentDeps) {
   return async (request: Request): Promise<Response> => {
@@ -14,6 +16,10 @@ export function planHandler(makeDeps: () => AgentDeps) {
     } catch (error) {
       return Response.json({ error: errorMessage(error) }, { status: 503 });
     }
+
+    const { preferences } = parsed.data;
+    const planned = resolvePlanDay(preferences, parseDuration(preferences.available_time) ?? 0, deps.today);
+    if (!planned.ok) return Response.json({ error: planned.message }, { status: 400 });
 
     return new Response(toNdjson(runAgent(parsed.data, deps)), {
       headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-cache" },
