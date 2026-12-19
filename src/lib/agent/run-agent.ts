@@ -3,15 +3,18 @@ import { PLANNER_TIMEOUT_MESSAGE, plannerFailureMessage } from "../errors";
 import { resolvePlanDay } from "../plan-day";
 import { parseDuration } from "../time";
 import type { AgentEvent } from "./events";
+import type { LookupCache } from "../lookup-cache";
 import type { LlmClient, LlmReply, ToolResult } from "./llm";
+import { lookUpBeforeAi } from "./prefetch";
 import { SYSTEM_PROMPT, describeRequest } from "./prompt";
-import { type AgentContext, locateStart, runTool, toolSpecs } from "./tools";
+import { type AgentContext, runTool, toolSpecs } from "./tools";
 
 export interface AgentDeps {
   llm: LlmClient;
   fetchFn: typeof fetch;
   today: Date;
   timeBudgetMs?: number;
+  cache?: LookupCache;
 }
 
 export const DEFAULT_TIME_BUDGET_MS = 50_000;
@@ -64,16 +67,21 @@ async function* plan(request: PlanRequest, deps: AgentDeps, deadline: AbortSigna
     places: new Map(),
     rejections: 0,
     fetchFn: boundFetch(deps.fetchFn, deadline),
+    cache: deps.cache,
   };
-  const { area, origin } = request.preferences;
-  if (area || origin) {
-    yield { type: "tool_call", name: "locate_start", args: origin ? { origin: "current location" } : { area } };
-    const located = await beforeDeadline(() => locateStart(ctx), deadline);
-    if (located === TIMED_OUT) {
+  const lookups = lookUpBeforeAi(ctx);
+  for (;;) {
+    const step = await beforeDeadline(() => lookups.next(), deadline);
+    if (step === TIMED_OUT) {
+      lookups.return([]).catch(() => {});
       yield timedOut;
       return;
     }
-    yield { type: "tool_result", name: "locate_start", ok: located.ok, summary: located.summary };
+    if (step.done) {
+      ctx.lookedUp = step.value;
+      break;
+    }
+    yield step.value;
   }
 
   const session = deps.llm.startSession(SYSTEM_PROMPT, toolSpecs);
