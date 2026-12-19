@@ -73,10 +73,23 @@ export function hoursOn(tag: string, day: Weekday): Span[] | undefined {
   return matched ? spans : [];
 }
 
+const DAY_MINUTES = 24 * 60;
+
+const dayBefore = (day: Weekday): Weekday => DAYS[(DAYS.indexOf(day) + 6) % 7];
+
+/** The day's own spans plus the part of the day before's spans that runs past midnight into it. */
+function spansReaching(tag: string, day: Weekday): Span[] | undefined {
+  const today = hoursOn(tag, day);
+  const before = hoursOn(tag, dayBefore(day));
+  if (!today || !before) return undefined;
+  const carried = before.filter((span) => span.to > DAY_MINUTES).map((span) => ({ from: 0, to: Math.min(span.to - DAY_MINUTES, DAY_MINUTES) }));
+  return [...carried, ...today];
+}
+
 /** Whether a place is open for the whole of a stop on that weekday. */
 export function openStatus(tag: string | undefined, day: Weekday, start: number, end: number): OpenStatus {
   if (!tag) return "unknown";
-  const spans = hoursOn(tag, day);
+  const spans = spansReaching(tag, day);
   if (!spans) return "unknown";
   if (spans.some((span) => span.from <= start && span.to >= end)) return "open";
   if (spans.some((span) => span.from < end && span.to > start)) return "partial";
