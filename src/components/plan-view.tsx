@@ -122,7 +122,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
         className="sky-band p-6 sm:p-8"
         style={{ "--sky": skyFor(plan.stops[0]?.start) } as CSSProperties}
       >
-        <p className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-ink-2">Your day plan</p>
+        <p className="text-[13px] font-medium text-ink-2">Your day plan</p>
         <h2 className="mt-1.5 font-display text-3xl font-bold leading-tight tracking-tight sm:text-4xl">
           <RiseWords text={plan.headline} delay={80} />
         </h2>
@@ -132,7 +132,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
         {share && <div className="animate-rise mt-5 [--delay:560ms]">{share}</div>}
       </header>
 
-      <div className="border-y border-ink/10 bg-white/35">
+      <div className="border-y border-ink/10 bg-paper-2/50">
         <dl className="grid grid-cols-1 divide-y divide-ink/10 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Stat
             label={people > 1 ? "Spend per person" : "Estimated spend"}
@@ -191,7 +191,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                 className={`rounded-xl border px-4 py-2.5 text-sm ${
                   issue.severity === "error"
                     ? "border-alert/25 bg-alert/8 text-alert"
-                    : "border-sun/40 bg-white/50 text-ink"
+                    : "border-sun/40 bg-surface text-ink"
                 }`}
               >
                 {issue.message}
@@ -258,14 +258,14 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
             {route ? (
               <RouteMap stops={mapStops} route={route} city={city} />
             ) : (
-              <div className="h-96 rounded-xl border border-ink/10 bg-white/50 motion-safe:animate-pulse" />
+              <div className="h-96 rounded-xl border border-ink/10 bg-surface motion-safe:animate-pulse" />
             )}
           </section>
         )}
 
         <div className="mt-8 grid gap-4 sm:grid-cols-2">
           {plan.tradeoffs.length > 0 && (
-            <details className="group/trade rounded-xl border border-ink/10 bg-white/45 p-5">
+            <details className="group/trade rounded-xl border border-ink/10 bg-surface p-5">
               <summary className="cursor-pointer list-none font-display text-base font-semibold tracking-tight">
                 Trade-offs I made <span className="font-sans text-sm font-normal text-muted">({plan.tradeoffs.length})</span>
               </summary>
@@ -276,7 +276,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
               </ul>
             </details>
           )}
-          <section className="rounded-xl border border-ink/8 bg-white/35 p-5">
+          <section className="rounded-xl border border-ink/8 bg-paper-2/50 p-5">
             <h3 className="font-display text-base font-semibold tracking-tight">If plans change</h3>
             <p className="mt-2 text-sm leading-relaxed text-ink">{plan.backup_plan}</p>
           </section>
@@ -320,8 +320,8 @@ function BudgetProof({
   ].filter((segment) => segment.amount > 0);
 
   return (
-    <details data-section="Budget" className="group border-t border-ink/10 bg-white/20">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm select-none hover:bg-white/35 sm:px-8">
+    <details data-section="Budget" className="group border-t border-ink/10 bg-paper-2/50">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-4 py-3 text-sm select-none hover:bg-paper-2 sm:px-8">
         <span className="flex items-center gap-2 font-display font-semibold text-ink">
           <span aria-hidden className="size-2 rounded-full bg-ok" />
           How this budget adds up
@@ -340,7 +340,7 @@ function BudgetProof({
         </span>
       </summary>
 
-      <div className="border-t border-ink/8 bg-white/45 px-4 py-4 sm:px-8">
+      <div className="border-t border-ink/8 bg-surface px-4 py-4 sm:px-8">
         {segments.length > 0 && (
           <div className="mb-4">
             <div
@@ -352,7 +352,7 @@ function BudgetProof({
                 {segments.map((segment) => (
                   <div
                     key={segment.key}
-                    className={`${segment.color} h-full border-r border-white/60 last:border-r-0`}
+                    className={`${segment.color} h-full border-r border-ink/8 last:border-r-0`}
                     style={{ width: `${(segment.amount / scale) * 100}%` }}
                     title={`${segment.label}: ${cash(segment.amount)}`}
                   />
@@ -384,7 +384,7 @@ function BudgetProof({
               <li key={`${i}-${stop.title}`} className="flex items-start justify-between gap-4 py-2.5 first:pt-0">
                 <div className="min-w-0">
                   <p className="font-medium text-ink">
-                    <span className="mr-1.5 inline-grid size-5 place-items-center rounded-full bg-white/50 font-display text-[11px] font-bold text-ink">
+                    <span className="mr-1.5 inline-grid size-5 place-items-center rounded-full bg-surface font-display text-[11px] font-bold text-ink">
                       {i + 1}
                     </span>
                     {stop.title}
@@ -442,7 +442,7 @@ function BudgetProof({
         )}
 
         {plan.budget_note && (
-          <p className="mt-3 rounded-lg bg-white/35 px-3 py-2 text-xs leading-relaxed text-muted">
+          <p className="mt-3 rounded-lg bg-paper-2/50 px-3 py-2 text-xs leading-relaxed text-muted">
             <strong className="font-semibold text-ink">Estimate note:</strong> {plan.budget_note}
           </p>
         )}
@@ -467,7 +467,7 @@ function Stat({
   const detailClass = detailTone === "alert" ? "text-alert" : detailTone === "ok" ? "text-ok" : "text-muted";
   return (
     <div className="px-4 py-4 sm:px-6 lg:px-7">
-      <dt className="font-mono text-[11px] font-medium uppercase tracking-[0.08em] text-muted">{label}</dt>
+      <dt className="text-[13px] font-medium text-muted">{label}</dt>
       <dd className="mt-1 font-mono text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{value}</dd>
       {children}
       {detail && <p className={`mt-1 truncate text-xs font-medium ${detailClass}`}>{detail}</p>}
@@ -544,7 +544,7 @@ interface StopProps {
 const FORECAST_STYLE: Record<StopForecast["tone"], string> = {
   rain: "bg-rain/10 text-rain border-rain/25",
   showers: "bg-rain/5 text-rain border-rain/15",
-  dry: "bg-white/50 text-muted border-line",
+  dry: "bg-surface text-muted border-line",
   sunset: "bg-sun/15 text-sun-deep border-sun/40",
 };
 
@@ -661,7 +661,7 @@ function Stop({ index, stop, place, city, forecast, light, day, people, cash, on
               )}
 
               {breakdown.length > 0 && (
-                <ul aria-label="Itemized cost estimate" className="divide-y divide-ink/8 rounded-xl bg-white/45 px-3 text-xs">
+                <ul aria-label="Itemized cost estimate" className="divide-y divide-ink/8 rounded-xl bg-surface px-3 text-xs">
                   {breakdown.map((entry, idx) => (
                     <li key={`${entry.item}-${idx}`} className="flex justify-between gap-3 py-1.5 tabular-nums">
                       <span className="text-ink-2">{entry.item}</span>
@@ -731,13 +731,13 @@ const WRONG_REASONS: { reason: ReportReason; label: string }[] = [
 /** Tells us a place's facts are wrong. Sends only the place id and one reason, nothing about the person. */
 function WrongInfo({ placeId }: { placeId: string }) {
   const [state, setState] = useState<"idle" | "open" | "sent">("idle");
-  if (state === "sent") return <span className="px-3 py-1 text-xs text-muted">Thanks, noted</span>;
+  if (state === "sent") return <span className="inline-flex min-h-8 items-center text-sm text-muted">Thanks, noted</span>;
   if (state === "idle") {
     return (
       <button
         type="button"
         onClick={() => setState("open")}
-        className="rounded-full px-3 py-1 text-xs font-medium text-muted transition-[background-color,color,transform] hover:bg-white/70 hover:text-ink active:scale-[0.96]"
+        className="btn-text btn-text-sm text-muted decoration-ink/25"
       >
         Report wrong info
       </button>
@@ -758,7 +758,7 @@ function WrongInfo({ placeId }: { placeId: string }) {
               keepalive: true,
             }).catch(() => undefined);
           }}
-          className="rounded-full border border-ink/15 px-3 py-1 text-xs font-medium text-ink-2 transition-colors hover:border-ink/40 hover:text-ink"
+          className="chip chip-sm"
         >
           {label}
         </button>
@@ -775,7 +775,7 @@ function NotForMe({ onSubmit }: { onSubmit(reason: string): void }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="rounded-full px-3 py-1 text-xs font-medium text-muted transition-[background-color,color,opacity,transform] hover:bg-white/70 hover:text-ink active:scale-[0.96]"
+        className="btn-text btn-text-sm"
       >
         Swap this stop
       </button>
@@ -798,11 +798,11 @@ function NotForMe({ onSubmit }: { onSubmit(reason: string): void }) {
         onChange={(event) => setReason(event.target.value)}
         placeholder="What didn't you like? (optional)"
         aria-label="What didn't you like about this stop?"
-        className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white/70 px-3 py-1.5 text-sm placeholder:text-muted/45 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
+        className="field min-w-0 flex-1"
       />
       <button
         type="submit"
-        className="rounded-full bg-ink px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-ink/90"
+        className="btn btn-primary btn-sm"
       >
         Replace it
       </button>
@@ -812,7 +812,7 @@ function NotForMe({ onSubmit }: { onSubmit(reason: string): void }) {
           setOpen(false);
           setReason("");
         }}
-        className="rounded-full border border-ink/15 px-3 py-1.5 text-xs font-medium text-muted transition-colors hover:text-ink"
+        className="btn btn-secondary btn-sm"
       >
         Cancel
       </button>
@@ -822,7 +822,7 @@ function NotForMe({ onSubmit }: { onSubmit(reason: string): void }) {
 
 const TRAFFIC_STYLE: Record<TrafficLevel, string> = {
   light: "border-ok/25 bg-ok/8 text-ok",
-  moderate: "border-sun/45 bg-sun/15 text-sun-deep",
+  moderate: "border-gold/50 bg-gold/15 text-sun-deep",
   heavy: "border-alert/25 bg-alert/8 text-alert",
 };
 
@@ -847,7 +847,7 @@ function TravelPill({ index, children }: { index: number; children: ReactNode })
     <div className={PATH_GRID}>
       <span aria-hidden />
       <div className="animate-rise py-2.5" style={delayStyle(index * STOP_STAGGER_MS)}>
-        <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-white/30 px-3 py-1.5 font-mono text-xs text-muted">
+        <div className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-paper-2/50 px-3 py-1.5 font-mono text-xs text-muted">
           <span aria-hidden className="trail" />
           {children}
         </div>

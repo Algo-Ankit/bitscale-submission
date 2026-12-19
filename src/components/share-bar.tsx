@@ -11,9 +11,6 @@ interface Props {
   city?: string;
 }
 
-const BUTTON =
-  "inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold transition-[background-color,transform] active:scale-[0.96] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
-
 const noSubscribe = () => () => undefined;
 
 export function ShareBar({ result, budget, people, city }: Props) {
@@ -47,11 +44,11 @@ export function ShareBar({ result, budget, people, city }: Props) {
         href={origin ? whatsappLink(message, link) : undefined}
         target="_blank"
         rel="noopener noreferrer"
-        className={`${BUTTON} bg-ink text-white hover:bg-ink/85`}
+        className="btn btn-primary btn-sm"
       >
         Send on WhatsApp
       </a>
-      <button type="button" onClick={copy} className={`${BUTTON} bg-white/70 text-ink hover:bg-white`}>
+      <button type="button" onClick={copy} className="btn btn-secondary btn-sm">
         {copied ? "Link copied" : "Copy link"}
       </button>
       <span aria-live="polite" className="sr-only">

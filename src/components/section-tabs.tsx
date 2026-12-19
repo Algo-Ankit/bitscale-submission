@@ -74,11 +74,11 @@ export function SectionTabs() {
 
   return (
     <nav ref={strip} data-tabs aria-label="Plan sections" className="animate-tabs-in min-w-0 overflow-x-auto [scrollbar-width:none]">
-      <div className="relative flex items-center rounded-full bg-ink/6 p-1">
+      <div className="relative flex items-center rounded-[12px] border border-ink/10 bg-paper-2/70 p-[3px]">
         {indicator && (
           <span
             aria-hidden
-            className="tab-indicator absolute top-1 bottom-1 rounded-full bg-white shadow-[0_2px_8px_-2px_rgb(29_26_51/0.3),inset_0_0_0_0.5px_rgb(29_26_51/0.06)]"
+            className="tab-indicator absolute top-[3px] bottom-[3px] rounded-[9px] bg-ink"
             style={{ left: indicator.left, width: indicator.width }}
           />
         )}
@@ -91,8 +91,8 @@ export function SectionTabs() {
             type="button"
             aria-current={i === active ? "location" : undefined}
             onClick={() => jump(i)}
-            className={`relative z-10 rounded-full px-3 py-1.5 text-[13px] font-semibold whitespace-nowrap transition-[color,transform] active:scale-[0.95] ${
-              i === active ? "text-ink" : "text-muted hover:text-ink"
+            className={`relative z-10 min-h-8 rounded-[9px] px-3 text-[13px] font-semibold whitespace-nowrap transition-[color,transform] active:scale-[0.97] ${
+              i === active ? "text-on-accent" : "text-muted hover:text-ink"
             }`}
           >
             {label}

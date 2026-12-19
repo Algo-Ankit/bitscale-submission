@@ -36,7 +36,7 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
             key={label}
             type="button"
             onClick={() => onRefine(request)}
-            className="rounded-full border border-ink/12 bg-white/35 px-3.5 py-1.5 text-sm font-medium text-ink transition-[background-color,border-color,transform] hover:border-sun/70 hover:bg-white/50 active:scale-[0.97]"
+            className="chip"
           >
             {label}
           </button>
@@ -57,11 +57,11 @@ export function RefineBar({ result, onRefine }: { result: PlanEvent; onRefine(re
           onChange={(event) => setText(event.target.value)}
           placeholder="Or say what to change, e.g. start after lunch or add a bookstore"
           aria-label="What to change"
-          className="min-w-0 flex-1 rounded-xl border border-ink/15 bg-white/70 px-3.5 py-2 text-sm placeholder:text-muted/45 transition-colors hover:border-ink/30 focus:border-ink/40 focus:outline-none focus:ring-2 focus:ring-sun/50"
+          className="field min-w-0 flex-1"
         />
         <button
           type="submit"
-          className="shrink-0 rounded-full bg-ink px-5 py-2 font-display text-sm font-semibold text-white transition-all hover:bg-ink/90 active:scale-[0.97]"
+          className="btn btn-primary shrink-0"
         >
           Replan
         </button>
