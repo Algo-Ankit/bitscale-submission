@@ -30,7 +30,9 @@ test("the picked day and the browser's time zone are sent", async ({ page, planA
   await submitPlan(page);
 
   await expectPlan(page, DAY_PLAN.plan.headline);
-  expect(planApi.bodies()[0].preferences).toMatchObject({ date: "2026-12-25", timezone: "Asia/Kolkata" });
+  const { date, timezone } = planApi.bodies()[0].preferences;
+  expect(date).toBe("2026-12-25");
+  expect(["Asia/Kolkata", "Asia/Calcutta"], "Chromium may report the older name for India's zone").toContain(timezone);
 });
 
 test("a hand-typed form sends exactly what was typed", async ({ page, planApi }) => {
