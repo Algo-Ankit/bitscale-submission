@@ -22,7 +22,8 @@ export interface Route {
 export interface GoogleTrafficLeg {
   km: number;
   durationMinutes: number;
-  trafficMinutes: number;
+  /** Left out when Google gave no live figure for this hop. */
+  trafficMinutes?: number;
 }
 
 interface RouteResponse {
@@ -91,6 +92,10 @@ export async function walkingRoute(stops: Point[], fetchFn: typeof fetch = fetch
   };
 }
 
+/**
+ * Live driving time for each hop. Google leaves out duration_in_traffic when a request has stopover
+ * waypoints, so each hop is its own request; any failed hop means no live data at all.
+ */
 export async function fetchGoogleDirectionsLegs(
   stops: Point[],
   departureUnix: number,
@@ -98,23 +103,20 @@ export async function fetchGoogleDirectionsLegs(
   fetchFn: typeof fetch = fetch,
 ): Promise<GoogleTrafficLeg[] | null> {
   if (!apiKey || stops.length < 2) return null;
+  const hops = stops.slice(1).map((to, i) => fetchHop(stops[i], to, departureUnix, apiKey, fetchFn));
+  const legs = await Promise.all(hops);
+  return legs.every((leg): leg is GoogleTrafficLeg => leg !== null) ? legs : null;
+}
+
+async function fetchHop(from: Point, to: Point, departureUnix: number, apiKey: string, fetchFn: typeof fetch): Promise<GoogleTrafficLeg | null> {
   const params = new URLSearchParams({
-    origin: `${stops[0].lat},${stops[0].lon}`,
-    destination: `${stops[stops.length - 1].lat},${stops[stops.length - 1].lon}`,
+    origin: `${from.lat},${from.lon}`,
+    destination: `${to.lat},${to.lon}`,
     mode: "driving",
     departure_time: String(Math.floor(departureUnix)),
     traffic_model: "best_guess",
     key: apiKey,
   });
-  if (stops.length > 2) {
-    params.set(
-      "waypoints",
-      stops
-        .slice(1, -1)
-        .map((stop) => `${stop.lat},${stop.lon}`)
-        .join("|"),
-    );
-  }
   try {
     const data = await fetchJson<GoogleDirectionsResponse>(
       fetchFn,
@@ -122,18 +124,12 @@ export async function fetchGoogleDirectionsLegs(
       `https://maps.googleapis.com/maps/api/directions/json?${params}`,
     );
     if (data.status && data.status !== "OK") return null;
-    const legs = data.routes?.[0]?.legs;
-    if (!legs || legs.length !== stops.length - 1) return null;
-    return legs.map((item) => {
-      const km = Math.round(((item.distance?.value ?? 0) / 1000) * 10) / 10;
-      const durationSec = item.duration?.value ?? 0;
-      const trafficSec = item.duration_in_traffic?.value ?? durationSec;
-      return {
-        km,
-        durationMinutes: Math.max(1, Math.round(durationSec / 60)),
-        trafficMinutes: Math.max(1, Math.round(trafficSec / 60)),
-      };
-    });
+    const item = data.routes?.[0]?.legs?.[0];
+    if (!item) return null;
+    const km = Math.round(((item.distance?.value ?? 0) / 1000) * 10) / 10;
+    const durationMinutes = Math.max(1, Math.round((item.duration?.value ?? 0) / 60));
+    const traffic = item.duration_in_traffic?.value;
+    return traffic === undefined ? { km, durationMinutes } : { km, durationMinutes, trafficMinutes: Math.max(1, Math.round(traffic / 60)) };
   } catch {
     return null;
   }

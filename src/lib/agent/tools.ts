@@ -8,7 +8,7 @@ import { type Place, type PlanCheck, type PlanRequest, planSchema, type StartPoi
 import { errorMessage } from "../errors";
 import type { LookupCache, LookupKind } from "../lookup-cache";
 import { type PlanDay, zonedUnix } from "../plan-day";
-import { type ClusterHop, clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
+import { type ClusterHop, clusterPlaces, extractExcludedNames, rainChanceAt } from "../intelligence/cluster-places";
 import { travelOptions } from "../intelligence/travel-modes";
 import { moodForStopCount, toPlanCheck, validatePlan } from "../validate-plan";
 import { weatherAdvice } from "../weather-advice";
@@ -177,7 +177,9 @@ const rankNeighborhoods = defineTool(
         ? await fetchGoogleDirectionsLegs(stops, Math.max(departUnix, Math.floor(Date.now() / 1000) + 60), apiKey, ctx.fetchFn)
         : null;
       if (liveLegs && liveLegs.length === top.hops.length) {
-        top.hops = top.hops.map((hop, i) => withLiveTraffic(hop, liveLegs[i], departAt, ctx.day, ctx.countryCode));
+        top.hops = top.hops.map((hop, i) =>
+          withLiveTraffic(hop, liveLegs[i], departAt, ctx.day, ctx.countryCode, rainChanceAt(ctx.weather?.hours ?? [], departAt)),
+        );
       }
     }
 
@@ -189,14 +191,22 @@ const rankNeighborhoods = defineTool(
   },
 );
 
-function withLiveTraffic(hop: ClusterHop, live: GoogleTrafficLeg, departAt: string, day: PlanDay, countryCode?: string): ClusterHop {
+export function withLiveTraffic(
+  hop: ClusterHop,
+  live: GoogleTrafficLeg,
+  departAt: string,
+  day: PlanDay,
+  countryCode?: string,
+  rainChancePct = 0,
+): ClusterHop {
   const km = live.km || hop.km;
   const { options, traffic } = travelOptions({
     day: day.weekday,
     km,
     departAt,
     baseDriveMinutes: live.durationMinutes,
-    liveTrafficRatio: live.trafficMinutes / Math.max(1, live.durationMinutes),
+    liveTrafficRatio: live.trafficMinutes === undefined ? undefined : live.trafficMinutes / Math.max(1, live.durationMinutes),
+    rainChancePct,
     walkMinutes: hop.options.find((option) => option.mode === "walk")?.minutes,
     countryCode,
   });
