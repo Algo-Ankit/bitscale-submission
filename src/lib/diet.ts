@@ -3,7 +3,8 @@ export type Diet = (typeof DIETS)[number];
 export type DietRule = Exclude<Diet, "any">;
 
 const NEGATED =
-  /\bnon[\s-]?veg\w*|\bnot\s+(?:a\s+|strictly\s+)?(?:vegan|vegetarian|veggie|veg)\b|\b(?:vegan|vegetarian|veggie|veg)\s+(?:is\s+)?not\s+(?:needed|required|necessary)\b/g;
+  /\bnon[\s-]?veg\w*|\bnot\s+(?:a\s+|strictly\s+|pure\s+)?(?:vegan|vegetarian|veggie|veg)\b|\b(?:vegan|vegetarian|veggie|veg)\s+(?:is\s+)?not\s+(?:needed|required|necessary)\b|\bno\s+(?:veg|vegetarian|vegan|diet)\s+(?:restrictions?|needs?|preferences?)\b/g;
+const MIXED = /\bnon[\s-]?veg/;
 
 const READS: [RegExp, DietRule][] = [
   [/\bvegan\b/, "vegan"],
@@ -12,9 +13,11 @@ const READS: [RegExp, DietRule][] = [
   [/\beggi?tarian\b|\beggetarian\b/, "eggetarian"],
 ];
 
-/** A diet rule from free text, ignoring "non-veg", "not vegan" and the like. Used only when no diet was picked. */
+/** A diet rule from free text. Any mention of non-veg means a mixed group, so no rule; "not vegan" and the like are ignored. Used only when no diet was picked. */
 export function dietFromText(constraints: string[]): DietRule | undefined {
-  const text = constraints.join(" ; ").toLowerCase().replace(NEGATED, " ");
+  const raw = constraints.join(" ; ").toLowerCase();
+  if (MIXED.test(raw)) return undefined;
+  const text = raw.replace(NEGATED, " ");
   return READS.find(([pattern]) => pattern.test(text))?.[1];
 }
 

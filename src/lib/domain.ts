@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { DIETS } from "./diet";
-import { MAX_EXCLUDED_PLACES } from "./refine";
+import { MAX_EXCLUDED_PLACES, PLACE_ID } from "./refine";
 import { isCalendarDate, isTimeZone } from "./plan-day";
 import { parseDuration } from "./time";
 
@@ -73,7 +73,7 @@ export const planRequestSchema = z.preprocess(
   z.object({
     preferences: preferencesSchema,
     exclude_place_ids: z
-      .array(z.string().regex(/^[NWR]\d{1,15}$/, "That place can't be swapped out."))
+      .array(z.string().regex(PLACE_ID, "That place can't be swapped out."))
       .max(MAX_EXCLUDED_PLACES, "Too many places to swap out.")
       .default([]),
     clarifications: z.array(z.object({ question: z.string().transform((question) => question.slice(0, 300)), answer: z.string().trim().min(1).max(600, "Keep each answer under 600 characters.") })).max(6).default([]),

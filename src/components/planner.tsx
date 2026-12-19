@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
 import { readNdjson } from "@/lib/read-ndjson";
-import { mergeAnswers, mergeExcluded, REFINE_QUESTION, replaceRequest } from "@/lib/refine";
+import { mergeAnswers, mergeExcluded, REFINE_QUESTION, replaceRequest, retryArgs } from "@/lib/refine";
 import { moodOf } from "@/lib/sky";
 import { streamFailureError, unfinishedRunError } from "@/lib/stream-outcome";
 import { clockMinutes, parseDuration } from "@/lib/time";
@@ -189,7 +189,7 @@ export function Planner() {
               {request && !running && (
                 <button
                   type="button"
-                  onClick={() => plan(request.preferences, request.clarifications)}
+                  onClick={() => plan(...retryArgs(request))}
                   className="rounded-full border border-alert/40 px-4 py-1.5 font-semibold transition hover:bg-alert/10"
                 >
                   Try again

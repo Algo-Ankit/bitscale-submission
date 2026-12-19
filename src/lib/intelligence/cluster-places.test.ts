@@ -169,6 +169,10 @@ describe("clusterPlaces", () => {
     ).toEqual(["Dr. Bhau Daji Lad Museum", "St. Mark's Cafe (MG Road)"]);
   });
 
+  it("BUG-07: a typed list stops at the end of the sentence", () => {
+    expect(extractExcludedNames([{ answer: "Use different places from: Toit. Make it cheaper and add a park" }])).toEqual(["Toit"]);
+  });
+
   it("penalizes outdoor-only clusters when heavy rain is forecast", () => {
     const outdoor1 = place("O1", "North Park", "park", 12.97, 77.59, { address: "Green Belt" });
     const outdoor2 = place("O2", "South Garden", "garden", 12.971, 77.591, { address: "Green Belt" });

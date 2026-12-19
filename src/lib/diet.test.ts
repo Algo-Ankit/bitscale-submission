@@ -18,6 +18,12 @@ describe("BUG-08: diet from what people type", () => {
     [["Jain food, no onion garlic"], "jain"],
     [["eggetarian"], "eggetarian"],
     [["not vegan", "vegetarian"], "vegetarian"],
+    [["veg and non-veg both"], undefined],
+    [["mix of veg & non veg"], undefined],
+    [["veg/non-veg options"], undefined],
+    [["not pure veg"], undefined],
+    [["no veg restriction"], undefined],
+    [["vegetarian friends"], "vegetarian"],
   ])("%j reads as %s", (constraints, diet) => {
     expect(dietFromText(constraints)).toBe(diet);
   });

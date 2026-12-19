@@ -88,6 +88,7 @@ const OUTDOOR_CATEGORIES = new Set(["park", "garden", "viewpoint", "beach", "nat
 const FOOD_CATEGORIES = new Set(["restaurant", "cafe", "fast_food", "food_court", "bakery", "ice_cream", "bar", "pub"]);
 const MORNING_CATEGORIES = new Set(["cafe", "bakery", "park", "garden"]);
 
+const SENTENCE_END = /(?<!\b(?:Dr|St|Mt|Sr|Jr|Rd|No|Mr|Mrs|Ms))\.(?:\s+|$)/;
 const DIFFERENT_PLACES = /different places from:\s*([^\n]+)/i;
 const REPLACE_AT = /replace\s+"[^"]+"\s+at\s+(.+?)(?=\s+because:|\.\s+use a different place|\s*$)/i;
 
@@ -97,7 +98,7 @@ export function extractExcludedNames(clarifications: { answer: string }[]): stri
   for (const { answer } of clarifications) {
     const listMatch = DIFFERENT_PLACES.exec(answer);
     if (listMatch) {
-      for (const part of listMatch[1].replace(/\.\s*$/, "").split(/[,;]/)) {
+      for (const part of listMatch[1].split(SENTENCE_END)[0].split(/[,;]/)) {
         const clean = part.trim();
         if (clean.length >= 3) names.push(clean);
       }
@@ -135,7 +136,9 @@ export function clusterPlaces({
   const excludedIds = new Set(excludeIds);
   const isExcluded = (place: Place) =>
     excludedIds.has(place.id) ||
-    normalizedExcludes.some((ex) => place.name.toLowerCase().includes(ex) || ex.includes(place.name.toLowerCase()));
+    normalizedExcludes.some(
+      (ex) => place.name.toLowerCase().includes(ex) || (place.name.trim().length >= 3 && ex.includes(place.name.toLowerCase())),
+    );
 
   const eligible = allPlaces.filter((place) => !isExcluded(place));
   const pool = eligible.length > 0 ? eligible : allPlaces;
