@@ -65,11 +65,19 @@ const USUALLY_PAID = new Set([
   "planetarium", "escape_game", "bowling_alley", "amusement_arcade",
 ]);
 const FREE_FEES = new Set(["no", "free", "none", "0", "donation", "donations"]);
-const FREE_CHARGE = /^(?:0|free|none|no)$/i;
-const BY_APPOINTMENT_ONLY = /^\s*"?[^0-9]*\b(?:by appointment|on request|by arrangement)\b[^0-9]*"?\s*$/i;
+const FREE_CHARGE = /^(?:0|free|none|no)(?:\s*[a-z₹€$£]{1,3})?$|^[a-z₹€$£]{1,3}\s*0$/i;
+const APPOINTMENT_WORDS = /\b(?:(?:only )?by appointment|appointment only|on request|by arrangement|nach vereinbarung|sur rendez-vous|su appuntamento)\b/i;
+const CLOSED_RULE = /^(?:[A-Za-z ,-]*\s)?(?:off|closed)$/i;
 const BOOKING_NEEDED = new Set(["required", "only"]);
-const SAYS_BOOK = /\b(book|booking|reserv\w*|appointment)\b/i;
-const SAYS_FREE = /\bfree\b/i;
+const SAYS_BOOK = /\bbook (?:ahead|in advance|a slot|a visit|a table|tickets?)\b|\b(?:reserve|reservation|booking) (?:ahead|required|needed)\b|\bappointment\b/i;
+const SAYS_NO_BOOKING = /\bno (?:booking|reservation|appointment)s? (?:needed|required)\b/i;
+const SAYS_FREE = /\bfree (?:entry|admission)\b|\b(?:entry|admission) is free\b|\bno entry fee\b/i;
+
+/** True when every rule of the opening_hours tag is "by appointment" (or a day off): no walk-in hours at all. */
+function byAppointmentOnly(hours: string): boolean {
+  const rules = hours.split(";").map((rule) => rule.trim().replace(/"/g, "")).filter(Boolean);
+  return rules.some((rule) => APPOINTMENT_WORDS.test(rule)) && rules.every((rule) => APPOINTMENT_WORDS.test(rule) || CLOSED_RULE.test(rule));
+}
 const OUTDOOR_CATEGORIES = new Set([
   "park",
   "garden",
@@ -540,8 +548,10 @@ function entryIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[
     const issues: CheckIssue[] = [];
     const feeValue = fee?.trim().toLowerCase();
     const feeKnown = Boolean(feeValue) && feeValue !== "unknown";
-    const freeByTag = feeKnown && FREE_FEES.has(feeValue ?? "");
-    const tagged = feeKnown ? !freeByTag : Boolean(charge?.trim()) && !FREE_CHARGE.test(charge?.trim() ?? "");
+    const freeByTag = feeKnown ? FREE_FEES.has(feeValue ?? "") : FREE_CHARGE.test(charge?.trim() ?? "");
+    const chargeValue = charge?.trim() ?? "";
+    const chargeFree = FREE_CHARGE.test(chargeValue);
+    const tagged = feeKnown ? !freeByTag : Boolean(chargeValue) && !chargeFree;
     if (stop.estimated_cost === 0 && tagged) {
       issues.push({
         severity: "error",
@@ -563,8 +573,8 @@ function entryIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[
             },
       );
     }
-    const booked = SAYS_BOOK.test(stop.why);
-    if (BY_APPOINTMENT_ONLY.test(hours)) {
+    const booked = SAYS_BOOK.test(stop.why) && !SAYS_NO_BOOKING.test(stop.why);
+    if (byAppointmentOnly(hours)) {
       issues.push(
         booked
           ? {
@@ -578,7 +588,7 @@ function entryIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[
               user_message: `${place.name} opens only by appointment.`,
             },
       );
-    } else if (reservation && BOOKING_NEEDED.has(reservation.toLowerCase())) {
+    } else if (reservation && BOOKING_NEEDED.has(reservation.trim().toLowerCase())) {
       issues.push(
         booked
           ? {
