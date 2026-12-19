@@ -2,7 +2,7 @@ import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from
 import { cache } from "react";
 import { z } from "zod";
 import type { AgentEvent } from "./agent/events";
-import { MAX_PEOPLE, planSchema } from "./domain";
+import { MAX_PEOPLE, MAX_SHOWN_ISSUES, planSchema } from "./domain";
 import { money } from "./money";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
@@ -79,7 +79,7 @@ const sharedPlanSchema = z.object({
     passed: z.boolean().optional(),
     issues: z
       .array(z.object({ severity: z.enum(["error", "warning"]), message: z.string().max(400) }))
-      .max(20)
+      .max(MAX_SHOWN_ISSUES)
       .default([]),
   }),
   places: z
@@ -97,7 +97,7 @@ const sharedPlanSchema = z.object({
     ctx.addIssue({ code: "custom", message: "check.passed is required" });
     return z.NEVER;
   }
-  return { ...shared, check: { total_cost, total_minutes, passed, issues } };
+  return { ...shared, check: { total_cost, total_minutes, passed: passed && !issues.some((issue) => issue.severity === "error"), issues } };
 });
 
 export type SharedPlan = z.output<typeof sharedPlanSchema>;
@@ -125,11 +125,12 @@ export function encodeShare({ result, budget, people, city }: ShareInput): strin
     budget,
     people,
     plan: result.plan,
-    check: result.check,
+    check: { ...result.check, issues: result.check.issues.slice(0, MAX_SHOWN_ISSUES) },
     places,
     weather: result.weather,
     country_code: result.country_code ?? result.start?.country_code,
   };
+  if (!sharedPlanSchema.safeParse(payload).success) return undefined;
   const encoded = compressToEncodedURIComponent(JSON.stringify(payload));
   return encoded.length <= MAX_SHARE_LENGTH ? encoded : undefined;
 }

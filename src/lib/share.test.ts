@@ -145,6 +145,22 @@ describe("share links", () => {
     expect(decodeShare(oldLink("warning"))?.check).toEqual({ total_cost: 60, total_minutes: 60, passed: true, issues: [] });
   });
 
+  it("makes a link that opens even for a plan with many problems", () => {
+    const issues = Array.from({ length: 30 }, (_, i) => ({ severity: "error" as const, message: `Problem ${i}` }));
+    const encoded = encodeShare({ result: { ...result, check: { ...result.check, passed: false, issues } }, budget: 500, people: 1 });
+    expect(encoded).toBeDefined();
+    const shared = decodeShare(encoded);
+    expect(shared?.check.passed).toBe(false);
+    expect(shared?.check.issues.length).toBeLessThanOrEqual(20);
+  });
+
+  it("never hides the banner when a shared link lists errors", () => {
+    const encoded = compressToEncodedURIComponent(
+      JSON.stringify({ v: 2, budget: 500, plan: result.plan, places: {}, check: { total_cost: 1, total_minutes: 1, passed: true, issues: [{ severity: "error", message: "x" }] } }),
+    );
+    expect(decodeShare(encoded)?.check.passed).toBe(false);
+  });
+
   it("refuses a new link with no pass flag", () => {
     const missing = compressToEncodedURIComponent(
       JSON.stringify({ v: 2, budget: 500, people: 1, plan: result.plan, check: { total_cost: 60, total_minutes: 60, issues: [] } }),

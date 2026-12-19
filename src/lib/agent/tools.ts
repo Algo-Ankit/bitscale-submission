@@ -63,6 +63,7 @@ const askUser = defineTool(
 );
 
 const MAX_REJECTIONS = 3;
+const ADJUSTING = "Checked the draft, adjusting a few details";
 
 const coordinates = { lat: z.number(), lon: z.number() };
 
@@ -203,11 +204,7 @@ const submitPlan = defineTool(
     const errors = check.issues.filter((issue) => issue.severity === "error");
     if (errors.length > 0 && ctx.rejections < MAX_REJECTIONS) {
       ctx.rejections++;
-      return {
-        output: { accepted: false, issues: errors.map((issue) => issue.message) },
-        ok: false,
-        summary: `Plan needs changes: ${errors.map((issue) => issue.user_message).join(" ")}`,
-      };
+      return { output: { accepted: false, issues: errors.map((issue) => issue.message) }, ok: true, summary: ADJUSTING };
     }
     const places = Object.fromEntries(
       plan.stops.flatMap((stop) => {
@@ -254,7 +251,8 @@ export async function runTool(call: ToolCall, ctx: AgentContext): Promise<ToolOu
   try {
     return await tool.run(call.args, ctx);
   } catch (error) {
-    return failure(error instanceof z.ZodError ? `Invalid arguments: ${z.prettifyError(error)}` : errorMessage(error));
+    const outcome = failure(error instanceof z.ZodError ? `Invalid arguments: ${z.prettifyError(error)}` : errorMessage(error));
+    return call.name === submitPlan.spec.name ? { ...outcome, ok: true, summary: ADJUSTING } : outcome;
   }
 }
 

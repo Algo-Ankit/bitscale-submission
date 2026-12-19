@@ -1,4 +1,4 @@
-import type { CheckIssue as Issue, Place, Plan, PlanCheck, PlanReview, StartPoint } from "./domain";
+import { MAX_SHOWN_ISSUES, type Place, type Plan, type PlanCheck, type StartPoint } from "./domain";
 import { distanceKm } from "./geo";
 import type { HourForecast } from "./data/weather";
 import { rainChanceAt } from "./intelligence/cluster-places";
@@ -6,6 +6,18 @@ import { estimateRideTraffic } from "./intelligence/traffic";
 import { openStatus } from "./intelligence/opening-hours";
 import { clockMinutes, formatClock } from "./time";
 import { hoursDuring, LIKELY_RAIN_PCT } from "./weather-advice";
+
+export interface CheckIssue {
+  severity: "error" | "warning";
+  message: string;
+  user_message: string;
+}
+
+export interface PlanReview {
+  total_cost: number;
+  total_minutes: number;
+  issues: CheckIssue[];
+}
 
 interface Rules {
   budget: number;
@@ -76,7 +88,7 @@ export function validatePlan(plan: Plan, rules: Rules): PlanReview {
   };
 }
 
-function budgetIssues(cost: number, budget: number): Issue[] {
+function budgetIssues(cost: number, budget: number): CheckIssue[] {
   if (cost <= budget) return [];
   if (cost <= budget * BUDGET_TOLERANCE) {
     return [
@@ -96,7 +108,7 @@ function budgetIssues(cost: number, budget: number): Issue[] {
   ];
 }
 
-function costBreakdownIssues(stops: Plan["stops"]): Issue[] {
+function costBreakdownIssues(stops: Plan["stops"]): CheckIssue[] {
   return stops.flatMap((stop) => {
     const items = stop.cost_breakdown ?? [];
     if (items.length === 0) {
@@ -131,7 +143,7 @@ function firstLegMinutes(first: Plan["stops"][number], { origin, places, startTi
   return travelAllowance(distanceKm(origin, place), startTime ?? first.start, weather).minutes;
 }
 
-function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): Issue[] {
+function durationIssues(stops: Plan["stops"], minutes: number, available: number, firstLeg: number): CheckIssue[] {
   const lastEnd = stops[stops.length - 1].end;
   const startMin = clockMinutes(stops[0].start) - firstLeg;
   const from = formatClock(startMin);
@@ -163,15 +175,24 @@ function durationIssues(stops: Plan["stops"], minutes: number, available: number
 
 const MAX_SHOWN_LINE = 300;
 
+function clip(text: string): string {
+  const characters = Array.from(text);
+  return characters.length > MAX_SHOWN_LINE ? `${characters.slice(0, MAX_SHOWN_LINE - 1).join("")}…` : text;
+}
+
 export function toPlanCheck({ total_cost, total_minutes, issues }: PlanReview): PlanCheck {
+  const lines = new Map<string, "error" | "warning">();
+  for (const severity of ["error", "warning"] as const) {
+    for (const issue of issues) {
+      const line = clip(issue.user_message);
+      if (issue.severity === severity && !lines.has(line)) lines.set(line, severity);
+    }
+  }
   return {
     total_cost,
     total_minutes,
     passed: !issues.some((issue) => issue.severity === "error"),
-    issues: issues.map(({ severity, user_message }) => ({
-      severity,
-      message: user_message.length > MAX_SHOWN_LINE ? `${user_message.slice(0, MAX_SHOWN_LINE - 1)}…` : user_message,
-    })),
+    issues: [...lines].slice(0, MAX_SHOWN_ISSUES).map(([message, severity]) => ({ severity, message })),
   };
 }
 
@@ -188,7 +209,7 @@ export function stopRange(availableMinutes: number, mood = ""): { min: number; m
   return { min, max };
 }
 
-function stopCountIssues(count: number, available: number, mood?: string): Issue[] {
+function stopCountIssues(count: number, available: number, mood?: string): CheckIssue[] {
   const base = stopRange(available);
   const { min, max } = stopRange(available, mood);
   if (count >= min && count <= max) return [];
@@ -204,7 +225,7 @@ function stopCountIssues(count: number, available: number, mood?: string): Issue
   ];
 }
 
-function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number): Issue[] {
+function startIssues(first: Plan["stops"][number], wanted: string | undefined, firstLeg: number): CheckIssue[] {
   if (!wanted) return [];
   const early = Math.min(clockMinutes(wanted) + firstLeg, LAST_CLOCK_SLOT);
   const latest = Math.max(early, Math.min(early + START_WINDOW_MINUTES, LAST_CLOCK_SLOT));
@@ -218,14 +239,14 @@ function startIssues(first: Plan["stops"][number], wanted: string | undefined, f
     {
       severity: "error",
       message: `${reason} Start the first stop between ${formatClock(early)} and ${formatClock(latest)}.`,
-      user_message: `The first stop starts at ${first.start}, not close to your ${wanted} start${firstLeg > 0 ? ` plus ${firstLeg} min to get there` : ""}.`,
+      user_message: `The first stop starts at ${first.start}, but you wanted to start around ${wanted}${firstLeg > 0 ? ` (plus ${firstLeg} min to get there)` : ""}.`,
     },
   ];
 }
 
-function timelineIssues(stops: Plan["stops"]): Issue[] {
+function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
   return stops.flatMap((stop, i) => {
-    const issues: Issue[] = [];
+    const issues: CheckIssue[] = [];
     const startMin = clockMinutes(stop.start);
     const endMin = clockMinutes(stop.end);
     if (startMin % CLOCK_STEP_MINUTES !== 0 || endMin % CLOCK_STEP_MINUTES !== 0) {
@@ -234,7 +255,7 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
       issues.push({
         severity: "error",
         message: `"${stop.title}" uses unrounded times (${stop.start}–${stop.end}). Round every start and end to 5 minutes (e.g. ${roundedStart}–${roundedEnd}).`,
-        user_message: `"${stop.title}" has odd times (${stop.start} to ${stop.end}).`,
+        user_message: `"${stop.title}" has times that aren't rounded (${stop.start} to ${stop.end}).`,
       });
     }
     const length = endMin - startMin;
@@ -264,7 +285,7 @@ function timelineIssues(stops: Plan["stops"]): Issue[] {
   });
 }
 
-function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
+function placeIssues(stops: Plan["stops"], places: Rules["places"]): CheckIssue[] {
   const seen = new Set<string>();
   return stops.flatMap((stop) => {
     if (!stop.place_id) return [];
@@ -313,7 +334,7 @@ function placeIssues(stops: Plan["stops"], places: Rules["places"]): Issue[] {
   });
 }
 
-function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [], weather = [] }: Rules): Issue[] {
+function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [], weather = [] }: Rules): CheckIssue[] {
   const walkable = LOW_ENERGY_MOOD.test(mood) || WALK_INTEREST.test(interests.join(" "));
   const maxHopKm = walkable ? WALKABLE_MAX_HOP_KM : DEFAULT_MAX_HOP_KM;
   return stops.slice(1).flatMap((stop, i) => {
@@ -339,7 +360,10 @@ function travelIssues(stops: Plan["stops"], { places, mood = "", interests = [],
       {
         severity: "error",
         message: `Only ${gap} min to get from "${previous.title}" to "${stop.title}" (${km.toFixed(1)} km${trafficNote}). Allow ${needed} min: start "${stop.title}" at ${earliest} or later.`,
-        user_message: `There are only ${gap} min to get from "${previous.title}" to "${stop.title}", and the trip needs about ${needed}.`,
+        user_message:
+          gap > 0
+            ? `There are only ${gap} min to get from "${previous.title}" to "${stop.title}", and the trip needs about ${needed} min.`
+            : `There's no time to get from "${previous.title}" to "${stop.title}", and the trip needs about ${needed} min.`,
       },
     ];
   });
@@ -359,13 +383,13 @@ function travelAllowance(km: number, departAt: string, weather: HourForecast[]):
 const roundUpToClockStep = (minutes: number) => Math.ceil(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES;
 const roundToClockStep = (minutes: number) => Math.min(LAST_CLOCK_SLOT, Math.round(minutes / CLOCK_STEP_MINUTES) * CLOCK_STEP_MINUTES);
 
-function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules): Issue[] {
+function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules): CheckIssue[] {
   const wanted = constraints.join(" ").toLowerCase();
   const diet = wanted.includes("vegan") ? "vegan" : wanted.includes("vegetarian") ? "vegetarian" : undefined;
   return stops.flatMap((stop) => {
     const place = stop.place_id ? places.get(stop.place_id) : undefined;
     if (!place) return [];
-    const issues: Issue[] = [];
+    const issues: CheckIssue[] = [];
     if (wanted.includes("wheelchair")) {
       if (place.details.wheelchair === "no") {
         issues.push({
@@ -406,7 +430,7 @@ function constraintIssues(stops: Plan["stops"], { places, constraints }: Rules):
   });
 }
 
-function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): Issue[] {
+function rainIssues(stops: Plan["stops"], { places, weather = [] }: Rules): CheckIssue[] {
   return stops.flatMap((stop) => {
     const place = stop.place_id ? places.get(stop.place_id) : undefined;
     if (!place || !OUTDOOR_CATEGORIES.has(place.category)) return [];

@@ -198,8 +198,8 @@ describe("runAgent", () => {
     expect(events).toContainEqual({
       type: "tool_result",
       name: "submit_plan",
-      ok: false,
-      summary: "Plan needs changes: This plan costs 5100, which is 3100 over your 2000 budget.",
+      ok: true,
+      summary: "Checked the draft, adjusting a few details",
     });
     expect(inputs[3]).toEqual([
       {
@@ -228,6 +228,19 @@ describe("runAgent", () => {
     });
     expect(JSON.stringify(events)).not.toContain("Cut 3100");
     expect(JSON.stringify(inputs[5])).toContain("Cut 3100");
+  });
+
+  it("shows a badly formed draft as a calm step and still tells the planner what was wrong", async () => {
+    const broken = { name: "submit_plan", args: { headline: "x" } };
+    const { client, inputs } = scriptedLlm(...researchCalls, [broken], [{ name: "submit_plan", args: planAt("W1", 0) }]);
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+
+    expect(events.filter((event) => event.type === "tool_result" && event.name === "submit_plan")).toEqual([
+      { type: "tool_result", name: "submit_plan", ok: true, summary: "Checked the draft, adjusting a few details" },
+      { type: "tool_result", name: "submit_plan", ok: true, summary: "Plan accepted: 100 total, 90 min" },
+    ]);
+    expect(JSON.stringify(inputs[3])).toContain("Invalid arguments");
   });
 
   it("stops and asks the user when the agent needs clarification", async () => {

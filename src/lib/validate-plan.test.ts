@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { CheckIssue, Place, Plan } from "./domain";
-import { moodForStopCount, stopRange, toPlanCheck, validatePlan as runValidator } from "./validate-plan";
+import type { Place, Plan } from "./domain";
+import { type CheckIssue, moodForStopCount, stopRange, toPlanCheck, validatePlan as runValidator } from "./validate-plan";
 
 const seenIssues: CheckIssue[] = [];
 
@@ -541,6 +541,23 @@ describe("plain messages for people", () => {
       { ...rules, availableMinutes: 180, places: new Map([...places, ["far", { ...cafeNearby, id: "far", name: "Far Cafe", lat: 13.1, lon: 77.7 }]]) },
     );
     const far = spread.issues.find((issue) => issue.message.includes("too spread out"));
+    const tooClose = runValidator(
+      plan([
+        { place_id: cubbonPark.id, title: "Walk", start: "10:00", end: "11:00" },
+        { place_id: cafeNearby.id, title: "Coffee", start: "11:00", end: "12:00" },
+      ]),
+      { ...rules, availableMinutes: 120 },
+    );
+    expect(tooClose.issues.find((issue) => issue.message.startsWith("Only"))?.user_message).toMatch(
+      /^There's no time to get from "Walk" to "Coffee", and the trip needs about \d+ min\.$/,
+    );
+
+    const late = runValidator(plan([{ start: "11:30", end: "12:30" }]), { ...rules, startTime: "10:00" });
+    expect(late.issues.map((issue) => issue.user_message)).toContain("The first stop starts at 11:30, but you wanted to start around 10:00.");
+
+    const odd = runValidator(plan([{ title: "Tea", start: "10:03", end: "11:03" }]), rules);
+    expect(odd.issues.map((issue) => issue.user_message)).toContain('"Tea" has times that aren\'t rounded (10:03 to 11:03).');
+
     expect(far?.user_message).toMatch(/^Cubbon Park and Far Cafe are \d+\.\d km apart, which is a long trip between stops\.$/);
   });
 });
@@ -549,15 +566,37 @@ describe("toPlanCheck", () => {
   const issue = (severity: "error" | "warning"): CheckIssue => ({ severity, message: "Call search_places (lat 1.2345)", user_message: "Plain line." });
 
   it("shows only the plain lines and marks a plan with errors as not passed", () => {
-    expect(toPlanCheck({ total_cost: 10, total_minutes: 60, issues: [issue("error"), issue("warning")] })).toEqual({
+    expect(toPlanCheck({ total_cost: 10, total_minutes: 60, issues: [{ ...issue("warning"), user_message: "Plain warning." }, issue("error")] })).toEqual({
       total_cost: 10,
       total_minutes: 60,
       passed: false,
       issues: [
         { severity: "error", message: "Plain line." },
-        { severity: "warning", message: "Plain line." },
+        { severity: "warning", message: "Plain warning." },
       ],
     });
+  });
+
+  it("shows at most 20 lines, errors first, each once", () => {
+    const line = (severity: "error" | "warning", text: string): CheckIssue => ({ severity, message: text, user_message: text });
+    const shown = toPlanCheck({
+      total_cost: 1,
+      total_minutes: 1,
+      issues: [
+        ...Array.from({ length: 15 }, (_, i) => line("warning", `w${i}`)),
+        ...Array.from({ length: 15 }, (_, i) => line("error", `e${i}`)),
+        line("error", "e0"),
+      ],
+    });
+    expect(shown.issues).toHaveLength(20);
+    expect(shown.issues.slice(0, 15).every((issue) => issue.severity === "error")).toBe(true);
+    expect(new Set(shown.issues.map((issue) => issue.message)).size).toBe(20);
+  });
+
+  it("shortens a long line without splitting a character", () => {
+    const [shown] = toPlanCheck({ total_cost: 0, total_minutes: 0, issues: [{ severity: "error", message: "m", user_message: `${"a".repeat(298)}😀😀` }] }).issues;
+    expect(Array.from(shown.message)).toHaveLength(300);
+    expect(shown.message).not.toMatch(/[\uD800-\uDBFF](?![\uDC00-\uDFFF])/);
   });
 
   it("passes a plan with only warnings or no issues", () => {
