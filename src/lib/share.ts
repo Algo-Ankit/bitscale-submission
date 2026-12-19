@@ -97,7 +97,8 @@ const sharedPlanSchema = z.object({
     ctx.addIssue({ code: "custom", message: "check.passed is required" });
     return z.NEVER;
   }
-  return { ...shared, check: { total_cost, total_minutes, passed: passed && !issues.some((issue) => issue.severity === "error"), issues } };
+  const unique = issues.filter((issue, i) => issues.findIndex((other) => other.message === issue.message) === i);
+  return { ...shared, check: { total_cost, total_minutes, passed: passed && !issues.some((issue) => issue.severity === "error"), issues: unique } };
 });
 
 export type SharedPlan = z.output<typeof sharedPlanSchema>;
@@ -130,8 +131,9 @@ export function encodeShare({ result, budget, people, city }: ShareInput): strin
     weather: result.weather,
     country_code: result.country_code ?? result.start?.country_code,
   };
-  if (!sharedPlanSchema.safeParse(payload).success) return undefined;
-  const encoded = compressToEncodedURIComponent(JSON.stringify(payload));
+  const parsed = sharedPlanSchema.safeParse(payload);
+  if (!parsed.success) return undefined;
+  const encoded = compressToEncodedURIComponent(JSON.stringify({ ...parsed.data, v: SHARE_VERSION }));
   return encoded.length <= MAX_SHARE_LENGTH ? encoded : undefined;
 }
 

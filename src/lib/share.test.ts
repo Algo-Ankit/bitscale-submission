@@ -161,6 +161,13 @@ describe("share links", () => {
     expect(decodeShare(encoded)?.check.passed).toBe(false);
   });
 
+  it("drops repeated lines in a crafted link", () => {
+    const encoded = compressToEncodedURIComponent(
+      JSON.stringify({ v: 2, budget: 500, plan: result.plan, check: { total_cost: 1, total_minutes: 1, passed: true, issues: [{ severity: "warning", message: "a" }, { severity: "warning", message: "a" }] } }),
+    );
+    expect(decodeShare(encoded)?.check.issues).toEqual([{ severity: "warning", message: "a" }]);
+  });
+
   it("refuses a new link with no pass flag", () => {
     const missing = compressToEncodedURIComponent(
       JSON.stringify({ v: 2, budget: 500, people: 1, plan: result.plan, check: { total_cost: 60, total_minutes: 60, issues: [] } }),

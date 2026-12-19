@@ -4,7 +4,7 @@ import { findCities } from "../data/cities";
 import { searchNearbyFirst } from "../data/places";
 import { fetchGoogleDirectionsLegs, type GoogleTrafficLeg } from "../data/route";
 import { saturdayWeather, type Weather } from "../data/weather";
-import { type Place, type PlanRequest, planSchema, type StartPoint } from "../domain";
+import { type Place, type PlanCheck, type PlanRequest, planSchema, type StartPoint } from "../domain";
 import { errorMessage } from "../errors";
 import { type ClusterHop, clusterPlaces, extractExcludedNames } from "../intelligence/cluster-places";
 import { travelOptions } from "../intelligence/travel-modes";
@@ -218,7 +218,7 @@ const submitPlan = defineTool(
       ok: shown.passed,
       summary: shown.passed
         ? `Plan accepted: ${check.total_cost} total, ${check.total_minutes} min`
-        : `Plan finished with ${errors.length} ${errors.length === 1 ? "problem" : "problems"} it couldn't fix`,
+        : `Plan finished with ${problemCount(shown)} it couldn't fix`,
       final: {
         type: "plan",
         plan,
@@ -231,6 +231,11 @@ const submitPlan = defineTool(
     };
   },
 );
+
+function problemCount(check: PlanCheck): string {
+  const count = check.issues.filter((issue) => issue.severity === "error").length;
+  return `${count} ${count === 1 ? "problem" : "problems"}`;
+}
 
 const tools = [findCity, getWeather, searchPlacesTool, rankNeighborhoods, submitPlan, askUser];
 
