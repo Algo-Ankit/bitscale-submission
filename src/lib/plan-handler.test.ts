@@ -65,3 +65,66 @@ describe("POST /api/plan", () => {
     expect(await response.json()).toEqual({ error: "Your location must be valid coordinates." });
   });
 });
+
+describe("POST /api/plan abuse guard", () => {
+  const limited = async () => ({ ok: false as const, status: 429 as const, message: "You're planning very fast. Wait a minute and try again.", retryAfterSeconds: 30 });
+
+  it("refuses a body over 16 KB before reading it as JSON", async () => {
+    const huge = new Request("http://test/api/plan", { method: "POST", body: JSON.stringify({ ...validBody, pad: "x".repeat(17_000) }) });
+    expect((await planHandler(deps)(huge)).status).toBe(413);
+  });
+
+  it("refuses an oversized streamed body that has no length header", async () => {
+    const chunk = new TextEncoder().encode("x".repeat(8_000));
+    let sent = 0;
+    const body = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent++ < 5) controller.enqueue(chunk);
+        else controller.close();
+      },
+    });
+    const request = new Request("http://test/api/plan", { method: "POST", body, duplex: "half" } as RequestInit);
+    expect((await planHandler(deps)(request)).status).toBe(413);
+  });
+
+  it("refuses a body that lies about its length", async () => {
+    const request = new Request("http://test/api/plan", {
+      method: "POST",
+      body: JSON.stringify(validBody),
+      headers: { "content-length": "99999999" },
+    });
+    expect((await planHandler(deps)(request)).status).toBe(413);
+  });
+
+  it("returns the limit message and Retry-After without starting the agent", async () => {
+    let started = false;
+    const watched = () => {
+      started = true;
+      return deps();
+    };
+    const response = await planHandler(watched, limited)(post(validBody));
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("30");
+    expect(await response.json()).toEqual({ error: "You're planning very fast. Wait a minute and try again." });
+    expect(started).toBe(false);
+  });
+
+  it("does not spend quota on a request that fails validation", async () => {
+    let checked = 0;
+    const guard = async () => (checked++, { ok: true as const });
+    await planHandler(deps, guard)(post({ preferences: { ...validBody.preferences, available_time: "a while" } }));
+    expect(checked).toBe(0);
+  });
+
+  it("plans as usual when the guard allows it", async () => {
+    const response = await planHandler(deps, async () => ({ ok: true }))(post(validBody));
+    expect(response.status).toBe(200);
+  });
+
+  it("fails closed with a calm message if the guard itself breaks", async () => {
+    const response = await planHandler(deps, async () => Promise.reject(new Error("boom")))(post(validBody));
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).not.toContain("boom");
+  });
+});
