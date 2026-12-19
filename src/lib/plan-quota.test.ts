@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { checkPlanQuota, fallbackStore, memoryStore, planLimitsFromEnv, type RateStore, upstashStore } from "./plan-quota";
+import { createHash } from "node:crypto";
+import { checkPlanQuota, fallbackStore, memoryStore, planLimitsFromEnv, type RateStore, rateStoreFromEnv, upstashStore } from "./plan-quota";
 
 const limits = { perMinute: 2, perDay: 3, dailyCap: 5 };
 const noon = Date.UTC(2026, 11, 19, 12, 0, 30);
@@ -139,5 +140,35 @@ describe("memoryStore eviction", () => {
       await store.increment("busy", 60_000, 0);
     }
     expect(await store.increment("busy", 60_000, 0)).toBe(6);
+  });
+});
+
+describe("store keys", () => {
+  it("does not use a plain hash of the address that anyone could reverse", async () => {
+    const keys: string[] = [];
+    const spy: RateStore = { increment: async (key) => (keys.push(key), 1) };
+    await checkPlanQuota(spy, "1.2.3.4", noon, limits);
+    const plain = createHash("sha256").update("1.2.3.4").digest("hex").slice(0, 32);
+    expect(keys.join(" ")).not.toContain(plain);
+  });
+});
+
+describe("upstash expiry", () => {
+  it("rejects a reply where the expiry was not set, so keys never pile up", async () => {
+    const store = upstashStore({ url: "https://x.upstash.io", token: "t" }, (async () => Response.json([{ result: 1 }, { error: "ERR syntax" }])) as typeof fetch);
+    await expect(store.increment("k", 1000, 0)).rejects.toThrow();
+  });
+});
+
+describe("rateStoreFromEnv", () => {
+  it("warns once in production when limits are only per instance, without leaking values", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    rateStoreFromEnv({ VERCEL_ENV: "production", UPSTASH_REDIS_REST_TOKEN: "secret" });
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret");
+    warn.mockClear();
+    rateStoreFromEnv({ VERCEL_ENV: "production", UPSTASH_REDIS_REST_URL: "https://x.upstash.io", UPSTASH_REDIS_REST_TOKEN: "t" });
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

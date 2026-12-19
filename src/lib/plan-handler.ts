@@ -21,19 +21,19 @@ export function planHandler(makeDeps: () => AgentDeps, guard?: PlanGuard) {
     const parsed = planRequestSchema.safeParse(parseJson(text));
     if (!parsed.success) return Response.json({ error: parsed.error.issues[0].message }, { status: 400 });
 
+    let deps: AgentDeps;
+    try {
+      deps = makeDeps();
+    } catch (error) {
+      return Response.json({ error: errorMessage(error) }, { status: 503 });
+    }
+
     if (guard) {
       const quota = await guard(request).catch(() => null);
       if (!quota) return Response.json({ error: "The planner is busy right now. Try again in a minute." }, { status: 503 });
       if (!quota.ok) {
         return Response.json({ error: quota.message }, { status: quota.status, headers: { "Retry-After": String(quota.retryAfterSeconds) } });
       }
-    }
-
-    let deps: AgentDeps;
-    try {
-      deps = makeDeps();
-    } catch (error) {
-      return Response.json({ error: errorMessage(error) }, { status: 503 });
     }
 
     return new Response(toNdjson(runAgent(parsed.data, deps)), {

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHmac, randomBytes } from "node:crypto";
 
 export interface RateStore {
   increment(key: string, ttlMs: number, now: number): Promise<number>;
@@ -16,6 +16,7 @@ const DEFAULT_LIMITS: PlanLimits = { perMinute: 6, perDay: 40, dailyCap: 400 };
 const MINUTE_MS = 60_000;
 const DAY_MS = 86_400_000;
 const UPSTASH_TIMEOUT_MS = 1500;
+const PROCESS_SECRET = randomBytes(32).toString("hex");
 
 export function planLimitsFromEnv(env: Record<string, string | undefined>): PlanLimits {
   return {
@@ -31,13 +32,23 @@ function wholeNumber(text: string | undefined, fallback: number, min: number): n
   return Number.isSafeInteger(value) && value >= min ? value : fallback;
 }
 
-export async function checkPlanQuota(store: RateStore, client: string, now: number, limits: PlanLimits): Promise<QuotaResult> {
+export function rateKeySecret(env: Record<string, string | undefined>): string {
+  return env.RATE_KEY_SECRET?.trim() || env.UPSTASH_REDIS_REST_TOKEN?.trim() || PROCESS_SECRET;
+}
+
+export async function checkPlanQuota(
+  store: RateStore,
+  client: string,
+  now: number,
+  limits: PlanLimits,
+  secret: string = PROCESS_SECRET,
+): Promise<QuotaResult> {
   const untilTomorrow = Math.ceil((DAY_MS - (now % DAY_MS)) / 1000);
   if (limits.dailyCap === 0) {
     return { ok: false, status: 503, message: "Planning is paused right now. Please try again later.", retryAfterSeconds: 3600 };
   }
 
-  const who = createHash("sha256").update(client).digest("hex").slice(0, 32);
+  const who = createHmac("sha256", secret).update(client).digest("hex").slice(0, 32);
   const minute = Math.floor(now / MINUTE_MS);
   const day = Math.floor(now / DAY_MS);
 
@@ -101,8 +112,11 @@ export function upstashStore(config: { url: string; token: string }, fetchFn: ty
         signal: AbortSignal.timeout(UPSTASH_TIMEOUT_MS),
       });
       if (!response.ok) throw new Error(`Rate store replied ${response.status}`);
-      const replies = (await response.json()) as Array<{ result?: unknown }>;
-      const count = Array.isArray(replies) ? replies[0]?.result : undefined;
+      const replies = (await response.json()) as Array<{ result?: unknown; error?: unknown }>;
+      if (!Array.isArray(replies) || replies.length !== 2 || replies.some((reply) => reply?.error !== undefined)) {
+        throw new Error("Rate store sent an unexpected reply");
+      }
+      const count = replies[0]?.result;
       if (typeof count !== "number" || !Number.isSafeInteger(count)) throw new Error("Rate store sent an unexpected reply");
       return count;
     },
@@ -125,6 +139,11 @@ export function rateStoreFromEnv(env: Record<string, string | undefined>): RateS
   const memory = memoryStore();
   const url = env.UPSTASH_REDIS_REST_URL?.trim();
   const token = env.UPSTASH_REDIS_REST_TOKEN?.trim();
-  if (!url || !token || !url.startsWith("https://")) return memory;
+  if (!url || !token || !url.startsWith("https://")) {
+    if (env.VERCEL_ENV === "production") {
+      console.warn("Plan limits are per server instance. Set UPSTASH_REDIS_REST_URL and UPSTASH_REDIS_REST_TOKEN to share them.");
+    }
+    return memory;
+  }
   return fallbackStore(upstashStore({ url, token }), memory);
 }

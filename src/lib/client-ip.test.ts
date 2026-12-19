@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { clientKey } from "./client-ip";
+import { clientKey, trustsPlatformHeaders } from "./client-ip";
 
 const headers = (entries: Record<string, string>) => new Headers(entries);
 
@@ -30,5 +30,13 @@ describe("clientKey", () => {
 
   it("treats an IPv4-mapped IPv6 address as IPv4", () => {
     expect(clientKey(headers({ "x-real-ip": "::ffff:198.51.100.7" }), true)).toBe("198.51.100.7");
+  });
+});
+
+describe("trustsPlatformHeaders", () => {
+  it("trusts headers on Vercel even when only VERCEL_ENV is exposed", () => {
+    expect(trustsPlatformHeaders({ VERCEL: "1" })).toBe(true);
+    expect(trustsPlatformHeaders({ VERCEL_ENV: "preview" })).toBe(true);
+    expect(trustsPlatformHeaders({})).toBe(false);
   });
 });

@@ -24,12 +24,24 @@ describe("plan request bounds", () => {
   });
 
   it("caps clarification questions and answers", () => {
-    expect(fails({}, [{ question: "q".repeat(301), answer: "a" }])).toBe(true);
-    expect(fails({}, [{ question: "q", answer: "a".repeat(301) }])).toBe(true);
+    expect(fails({}, [{ question: "q", answer: "a".repeat(601) }])).toBe(true);
   });
 
   it("rejects an absurd budget", () => {
     expect(fails({ budget: 10_000_001 })).toBe(true);
     expect(fails({ budget: 10_000_000 })).toBe(false);
+  });
+});
+
+describe("clarification round trip", () => {
+  it("trims an over-long AI question instead of rejecting the user's answer", () => {
+    const parsed = planRequestSchema.safeParse({ preferences: base, clarifications: [{ question: "q".repeat(400), answer: "yes" }] });
+    expect(parsed.success).toBe(true);
+    expect(parsed.success && parsed.data.clarifications[0].question).toHaveLength(300);
+  });
+
+  it("fits a replace-stop answer with a long title, place name and reason", () => {
+    expect(fails({}, [{ question: "q", answer: "a".repeat(550) }])).toBe(false);
+    expect(fails({}, [{ question: "q", answer: "a".repeat(601) }])).toBe(true);
   });
 });

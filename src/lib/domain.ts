@@ -54,7 +54,7 @@ export const planRequestSchema = z.preprocess(
   (body) => (isBarePreferences(body) ? { preferences: body } : body),
   z.object({
     preferences: preferencesSchema,
-    clarifications: z.array(z.object({ question: z.string().max(300), answer: z.string().trim().min(1).max(300, "Keep each answer under 300 characters.") })).max(6).default([]),
+    clarifications: z.array(z.object({ question: z.string().transform((question) => question.slice(0, 300)), answer: z.string().trim().min(1).max(600, "Keep each answer under 600 characters.") })).max(6).default([]),
   }),
 );
 export type PlanRequest = z.infer<typeof planRequestSchema>;

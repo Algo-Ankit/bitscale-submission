@@ -98,10 +98,15 @@ describe("POST /api/plan abuse guard", () => {
 
   it("returns the limit message and Retry-After without starting the agent", async () => {
     let started = false;
-    const watched = () => {
-      started = true;
-      return deps();
-    };
+    const watched = (): AgentDeps => ({
+      ...deps(),
+      llm: {
+        startSession: (...args) => {
+          started = true;
+          return askingLlm.startSession(...args);
+        },
+      },
+    });
     const response = await planHandler(watched, limited)(post(validBody));
 
     expect(response.status).toBe(429);
@@ -114,6 +119,16 @@ describe("POST /api/plan abuse guard", () => {
     let checked = 0;
     const guard = async () => (checked++, { ok: true as const });
     await planHandler(deps, guard)(post({ preferences: { ...validBody.preferences, available_time: "a while" } }));
+    expect(checked).toBe(0);
+  });
+
+  it("does not spend quota when the server is misconfigured", async () => {
+    let checked = 0;
+    const guard = async () => (checked++, { ok: true as const });
+    const broken = () => {
+      throw new Error("The server is missing GEMINI_API_KEY.");
+    };
+    expect((await planHandler(broken, guard)(post(validBody))).status).toBe(503);
     expect(checked).toBe(0);
   });
 
