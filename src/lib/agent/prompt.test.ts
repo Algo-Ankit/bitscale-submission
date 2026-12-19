@@ -45,3 +45,9 @@ describe("time zone bound", () => {
     expect(parsed.success).toBe(false);
   });
 });
+
+describe("lookups done before the AI starts", () => {
+  it("tells the AI to use them instead of calling the same tools again", () => {
+    expect(SYSTEM_PROMPT).toContain('If the request has an "Already looked up" section');
+  });
+});

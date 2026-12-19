@@ -47,9 +47,12 @@ test("the real server rejects a bad request with a readable reason", async ({ pa
   await expect(planError(page)).toHaveText(/Say how long you're free/);
 });
 
-test.fixme("a stream that ends without a plan says so", async ({ page, planApi }) => {
-  // App gap, raised as its own ticket: the planner shows neither a plan nor an error when the stream just stops.
-  planApi.reply([...TRACE]);
+test("a stream that ends without a plan says so, and Try again replans", async ({ page, planApi }) => {
+  planApi.reply([...TRACE], [DAY_PLAN]);
   await submitPlan(page);
   await expect(planError(page)).toBeVisible();
+
+  await planError(page).getByRole("button", { name: "Try again" }).click();
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  expect(planApi.bodies()[1]).toEqual(planApi.bodies()[0]);
 });

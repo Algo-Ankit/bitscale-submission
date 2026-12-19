@@ -24,7 +24,7 @@ describe("POST /api/plan", () => {
 
     expect(response.headers.get("Content-Type")).toBe("application/x-ndjson");
     const lines = (await response.text()).trim().split("\n").map((line) => JSON.parse(line));
-    expect(lines.map((event) => event.type)).toEqual(["tool_call", "tool_result", "clarify"]);
+    expect(lines.map((event) => event.type)).toEqual(["tool_call", "tool_result", "tool_call", "tool_result", "clarify"]);
   });
 
   it("accepts the assignment's raw preferences JSON without a wrapper", async () => {
