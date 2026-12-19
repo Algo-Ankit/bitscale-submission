@@ -497,3 +497,13 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 - **Why:** live, "Bangalore" matched three places, so the forecast waited for the AI's pick and the AI spent a step on it.
 - **Rule:** `findCities` marks its first answer `largest` when it clearly leads: it is a bigger kind of place than the next match (a city over towns or villages), or the same kind and at least 1.5 times as well known by Nominatim's importance. The forecast is then read before the AI starts, as for a single match. Springfield (Illinois 0.6 against Missouri 0.5), ties, and a runner-up whose importance is unknown (Photon gives none) stay with the AI. After the user answers a question the leader rule is off, since the answer may name another city; a lone match still gets its forecast. The mark stays inside the server: the AI never sees it, so it cannot sway which city the AI picks.
 - **Safety:** the forecast says which place it is for, and the prompt already tells the AI to read the weather again if it picks another match.
+
+## 043 — Limits on share preview images (EP-06b)
+
+- **Rate limit:** `/p/og` draws at most 30 images a minute for one visitor and 300 a minute for the
+  whole site (`OG_LIMIT_PER_MINUTE`, `OG_SITE_LIMIT_PER_MINUTE`). Over the limit it answers 429 with
+  Retry-After and no caching. It uses the planner's rate store, and lets images through if the
+  store is down, so link previews keep working.
+- **Share link size:** links are unpacked by our own lz-string reader (`src/lib/lz-bounded.ts`), which
+  stops as soon as the text passes 50,000 characters, so a short crafted link can't expand into
+  megabytes. It also refuses characters a share link never contains.
