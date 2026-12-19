@@ -16,7 +16,7 @@ const POINTS: { title: string; body: string }[] = [
   },
   {
     title: "Visit counts without tracking",
-    body: "We count visits with Vercel Web Analytics. It sets no cookies and doesn't follow you to other sites. It sees the page you opened, the site you came from, your country, and your device type, browser and operating system, but never the plan inside a share link.",
+    body: "We count visits with Vercel Web Analytics. It sets no cookies and doesn't follow you to other sites. It sees the page you opened, the web address that linked you here, your country, and your device type, browser and operating system, but never the plan inside a share link.",
   },
   {
     title: "What you type goes to the planner",

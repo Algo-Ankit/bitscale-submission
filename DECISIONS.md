@@ -488,4 +488,7 @@ The product is now Outplan and plans the day the person picks, not only Saturday
   home page and for each shared plan. Font files are bundled under OFL; Jakarta latin-ext carries ₹.
 - **Visitor stats:** Vercel Web Analytics, which sets no cookies. The query and hash are stripped
   before a visit is sent, so the plan inside a share link never leaves the browser through it.
+- **Referrer:** `/p` sends `Referrer-Policy: no-referrer`, so the plan in its address never reaches
+  analytics or other sites as a referrer. The OpenStreetMap fallback tiles ask for `strict-origin`,
+  which sends only the site's origin, as OSM's tile policy wants.
 - **Search Console:** `GOOGLE_SITE_VERIFICATION` adds Google's verification tag without a code change.
