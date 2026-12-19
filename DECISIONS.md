@@ -422,7 +422,21 @@ share plans on WhatsApp. Stage 1 makes the plan easy to read, right for a group 
   of three reasons, rejects any extra field, and logs one line. A `/privacy` page says in plain
   words what goes where.
 
-## 036 — Honest results when a plan fails its checks (BUG-01, UX-01)
+## 036 — Abuse guard and daily AI cap on /api/plan
+
+- **Why:** the planner runs Gemini on the owner's key, so an open endpoint is an open bill.
+- **Limits:** 400 AI runs a UTC day site-wide by default. Per-visitor limits (per minute, per UTC
+  day) are off until set by env vars, since there are no outside users yet. `PLAN_DAILY_CAP=0`
+  pauses planning. Over a limit: 429 or 503, `Retry-After`,
+  and a plain message the form already shows.
+- **Store:** in memory by default, Upstash Redis REST (free tier) when configured, falling back to
+  memory on any error so limits never switch off. Without Upstash the counts are per instance.
+- **Who is a visitor:** IP from Vercel's own headers only, IPv6 grouped by /64, HMAC hashed before
+  it is stored.
+- **Input:** 16 KB body cap read as a stream, and `.max()` bounds on every free-text field and list.
+  AI-written clarification questions are trimmed, not rejected.
+
+## 037 — Honest results when a plan fails its checks (BUG-01, UX-01)
 
 - **Two texts per issue:** the checker writes a fix note for the AI and a plain line for people.
   Only the plain line and a `passed` flag leave the server; the AI still gets the full note.

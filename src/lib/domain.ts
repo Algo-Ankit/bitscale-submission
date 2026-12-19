@@ -12,8 +12,8 @@ export function parsePeople(text: string): number {
 const BAD_LOCATION = "Your location must be valid coordinates.";
 
 export const preferencesSchema = z.object({
-  city: z.string().trim().min(1, "Tell us which city you're in."),
-  budget: z.number().positive("Budget must be more than zero."),
+  city: z.string().trim().min(1, "Tell us which city you're in.").max(100, "Keep the city name short."),
+  budget: z.number().positive("Budget must be more than zero.").max(10_000_000, "That budget is too large."),
   people: z
     .number()
     .int("Count people in whole numbers.")
@@ -23,10 +23,11 @@ export const preferencesSchema = z.object({
   available_time: z
     .string()
     .trim()
+    .max(40, "Say how long you're free, e.g. '4 hours'.")
     .refine((text) => parseDuration(text) !== null, "Say how long you're free, e.g. '4 hours'."),
-  mood: z.string().trim().default(""),
-  interests: z.array(z.string().trim().min(1)).default([]),
-  constraints: z.array(z.string().trim().min(1)).default([]),
+  mood: z.string().trim().max(300, "Keep the mood under 300 characters.").default(""),
+  interests: z.array(z.string().trim().min(1).max(60, "Keep each interest short.")).max(12, "Pick 12 interests or fewer.").default([]),
+  constraints: z.array(z.string().trim().min(1).max(120, "Keep each constraint short.")).max(12, "List 12 constraints or fewer.").default([]),
   start_time: z
     .string()
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Give the start time as HH:MM, e.g. 10:00.")
@@ -54,7 +55,7 @@ export const planRequestSchema = z.preprocess(
   (body) => (isBarePreferences(body) ? { preferences: body } : body),
   z.object({
     preferences: preferencesSchema,
-    clarifications: z.array(z.object({ question: z.string(), answer: z.string().trim().min(1) })).max(6).default([]),
+    clarifications: z.array(z.object({ question: z.string().transform((question) => question.slice(0, 300)), answer: z.string().trim().min(1).max(600, "Keep each answer under 600 characters.") })).max(6).default([]),
   }),
 );
 export type PlanRequest = z.infer<typeof planRequestSchema>;
