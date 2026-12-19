@@ -234,6 +234,43 @@ test("on a wide screen, a map the reader zoomed keeps its zoom when the form ope
 
   await page.getByRole("region", { name: "Your request" }).getByRole("button", { name: "Change details" }).click();
   await expect(page.getByLabel("City")).toBeVisible();
-  await page.waitForTimeout(400);
-  expect(Math.abs((await gap()) - zoomed)).toBeLessThan(2);
+  await expect.poll(async () => Math.abs((await gap()) - zoomed)).toBeLessThan(2);
+});
+
+test("on a wide screen, the map reframes on every width change until the reader moves it", async ({
+  page,
+  planApi,
+  isMobile,
+}) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([DAY_PLAN]);
+  await fillRequired(page, { city: "Bangalore", time: "4 hours", budget: "2000" });
+  await submitPlan(page);
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  const map = page.getByRole("region", { name: "Map" });
+  const pinsInside = async () => {
+    const box = (await map.locator(".leaflet-container").boundingBox())!;
+    for (const pin of await map.locator(".map-pin").all()) {
+      const spot = (await pin.boundingBox())!;
+      expect(spot.x).toBeGreaterThanOrEqual(box.x);
+      expect(spot.x + spot.width).toBeLessThanOrEqual(box.x + box.width);
+    }
+  };
+  await page.getByRole("region", { name: "Your request" }).getByRole("button", { name: "Change details" }).click();
+  await expect(pinsInside).toPass();
+  await page.setViewportSize({ width: 1024, height: 800 });
+  await expect(pinsInside).toPass();
+});
+
+test("on a wide screen, the form folds after a plan that needed a question first", async ({ page, planApi, isMobile }) => {
+  test.skip(isMobile, "the form only folds on wide screens");
+  planApi.reply([CLARIFY], [DAY_PLAN]);
+  await fillRequired(page, { city: "Springfield", time: "3 hours", budget: "60" });
+  await submitPlan(page);
+  await page.getByLabel("Which Springfield do you mean?").fill("Springfield, Illinois");
+  await page.getByRole("button", { name: "Answer and plan" }).click();
+
+  await expectPlan(page, DAY_PLAN.plan.headline);
+  await expect(page.getByRole("region", { name: "Your request" })).toBeVisible();
+  await expect(page.getByLabel("City")).toBeHidden();
 });

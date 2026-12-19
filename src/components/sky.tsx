@@ -53,8 +53,8 @@ export function useStopInView(enabled: boolean): number | undefined {
 /**
  * The page's paper follows the time of day: warm in the morning, neutral at noon, amber in the evening.
  * While a day plan is on screen it follows the stop in the middle of the screen as you scroll.
- * A plan that mostly happens after dark switches the whole page to the night theme. The theme keys off
- * a marker rendered here, so a shared night plan is dark from the first paint, before any script runs.
+ * A plan that mostly happens after dark switches the whole page to the night theme through a marker
+ * rendered here. A shared night link is dark even sooner: the /p page's boot script reads its n=1 flag.
  */
 export function Sky({ hour, window: span, followStops, night: keepNight }: SkyProps & { night?: boolean }) {
   const night = keepNight ?? (followStops && planIsNight(span));

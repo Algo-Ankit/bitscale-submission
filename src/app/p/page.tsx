@@ -109,6 +109,7 @@ async function SharedPlan({ searchParams }: Props) {
     </>
   ) : (
     <section className="glass px-6 py-12 text-center">
+      <Sky hour={12} mood="neutral" marks={[]} lit={0} followStops={false} />
       <h1 className="font-display text-2xl font-bold tracking-tight">
         This plan link is incomplete
       </h1>

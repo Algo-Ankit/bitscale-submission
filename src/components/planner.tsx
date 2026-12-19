@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import type { AgentEvent } from "@/lib/agent/events";
 import type { PlanRequest } from "@/lib/domain";
-import { planIsNight } from "@/lib/paper-tint";
+import { planIsNight, stopsWindow } from "@/lib/paper-tint";
 import { readNdjson } from "@/lib/read-ndjson";
 import { mergeAnswers, mergeExcluded, REFINE_QUESTION, replaceRequest, retryArgs } from "@/lib/refine";
 import { moodOf } from "@/lib/sky";
@@ -44,12 +44,11 @@ function skyFor(wish: DayWish, events: AgentEvent[], running: boolean): SkyProps
   if (outcome?.type === "plan") {
     const { stops } = outcome.plan;
     const marks = stops.map((stop) => clockMinutes(stop.start) / 60);
-    const last = stops.at(-1);
     return {
       hour: marks[0] ?? DEFAULT_START_HOUR,
       mood,
       weather: outcome.weather,
-      window: last ? { from: marks[0], to: clockMinutes(last.end) / 60 } : undefined,
+      window: stopsWindow(stops),
       marks,
       lit: 1,
       followStops: true,
@@ -93,7 +92,6 @@ export function Planner() {
     startedAt.current = Date.now();
     // Fold the form after a plan from the form, or when it was folded already; never hide edits in progress.
     const fold = fromForm.current || !editing;
-    fromForm.current = false;
     const top = results.current?.getBoundingClientRect().top;
     const phone = window.matchMedia("(max-width: 1023px)").matches;
     if (top !== undefined && (phone || top < 0 || top > window.innerHeight * 0.6)) {
@@ -140,6 +138,7 @@ export function Planner() {
   const folded = !editing && request !== undefined;
 
   function edit() {
+    fromForm.current = false;
     setEditing(true);
     requestAnimationFrame(() => {
       formColumn.current?.scrollIntoView({ behavior: "smooth", block: "start" });

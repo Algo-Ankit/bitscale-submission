@@ -612,9 +612,14 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       const frame = () => {
         framing = true;
         if (points.length === 1) {
-          leaflet.setView(points[0], 15);
+          leaflet.setView(points[0], 15, { animate: false });
         } else if (allPoints.length > 1) {
-          leaflet.fitBounds(L.latLngBounds(allPoints), { paddingTopLeft: [52, 52], paddingBottomRight: [52, 72], maxZoom: 16 });
+          leaflet.fitBounds(L.latLngBounds(allPoints), {
+            paddingTopLeft: [52, 52],
+            paddingBottomRight: [52, 72],
+            maxZoom: 16,
+            animate: false,
+          });
         }
         framing = false;
       };

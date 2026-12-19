@@ -27,7 +27,8 @@ function lastChange(clarifications: { question: string; answer: string }[]): str
   const answer = clarifications.findLast((c) => c.question === REFINE_QUESTION)?.answer.trim();
   if (!answer) return undefined;
   const short = answer.split(/:|\. | because\b/)[0].trim();
-  return short.length > 80 ? `${short.slice(0, 79)}…` : short;
+  const chars = Array.from(short);
+  return chars.length > 80 ? `${chars.slice(0, 79).join("")}…` : short;
 }
 
 /** The short "what you asked for" card shown beside a finished plan on wide screens. */

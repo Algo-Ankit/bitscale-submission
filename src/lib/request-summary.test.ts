@@ -36,6 +36,7 @@ describe("requestSummary", () => {
     expect(requestSummary(BASE, [tweak("Make it cheaper: x"), tweak("start after lunch")]).change).toBe("start after lunch");
     expect(requestSummary(BASE, [{ question: "Which Springfield?", answer: "Illinois" }]).change).toBeUndefined();
     expect(requestSummary(BASE, [tweak("x".repeat(200))]).change).toHaveLength(80);
+    expect(requestSummary(BASE, [tweak("a".repeat(78) + "😀😀😀")]).change).toBe(`${"a".repeat(78)}😀…`);
   });
 
   it("uses plain numbers outside India", () => {
