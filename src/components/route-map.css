@@ -108,11 +108,12 @@
   }
 }
 
-/* The ink route: 1.8s, ease-out, like ink soaking into paper. Each path has pathLength=1. */
+/* The ink route: 1.8s, like ink soaking along the streets. Each path has pathLength=1. */
 .route-line,
 .route-casing {
   stroke-dasharray: 1 1;
-  animation: route-draw 1800ms cubic-bezier(0.22, 1, 0.36, 1) 400ms both;
+  /* Keep the easing in step with INK_EASE in src/lib/ink-timing.ts. */
+  animation: route-draw 1800ms cubic-bezier(0.45, 0, 0.25, 1) 400ms both;
 }
 
 @keyframes route-draw {

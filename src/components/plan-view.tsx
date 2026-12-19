@@ -228,7 +228,7 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
                   />
                   <span>
                     {issue.severity === "error" && <strong className="font-semibold text-alert">Check this: </strong>}
-                    {issue.message}
+                    {readableTimes(issue.message, countryCode)}
                   </span>
                 </li>
               ))}
@@ -257,6 +257,11 @@ export function PlanView({ result, budget, city, people = 1, onFeedback, share }
       <BudgetProof plan={plan} check={check} budget={budget} people={people} places={places} cash={cash} />
     </article>
   );
+}
+
+/** The plan checker writes clock times as HH:MM; show them the way the rest of the plan does. */
+function readableTimes(text: string, countryCode?: string): string {
+  return text.replace(/\b([01]\d|2[0-3]):[0-5]\d\b/g, (time) => displayTime(time, countryCode));
 }
 
 function ClockIcon() {
@@ -540,36 +545,38 @@ function Stop({ index, count, stop, place, city, forecast, day, people, countryC
       </div>
 
       <div className="min-w-0 pb-2">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={detailsId}
-          onClick={() => setOpen((value) => !value)}
-          className="stop-button"
-        >
-          <span className="block text-[1.06rem] leading-snug font-semibold text-ink">{stop.title}</span>
-          <span className="mt-0.5 block text-[0.95rem] text-ink-2 tabular-nums">
-            {displayTime(stop.start, countryCode)} · {formatSpan(minutes)} · {cost}
-          </span>
-          <span className="mt-0.5 block text-sm text-muted">
-            {place ? place.name : "A general idea, no checked venue"}
-          </span>
-          {(hours === "closed" || hours === "partial") && (
-            <span className="mt-1.5 flex items-center gap-1.5 text-sm text-ink">
-              <ClockIcon />
-              {hours === "closed" ? "Listed as closed at this time." : "Open for only part of this stop."}
+        <h3 className="m-0 font-sans font-normal">
+          <button
+            type="button"
+            aria-expanded={open}
+            aria-controls={detailsId}
+            onClick={() => setOpen((value) => !value)}
+            className="stop-button"
+          >
+            <span className="block text-[1.06rem] leading-snug font-semibold text-ink">{stop.title}</span>
+            <span className="mt-0.5 block text-[0.95rem] text-ink-2 tabular-nums">
+              {displayTime(stop.start, countryCode)} · {formatSpan(minutes)} · {cost}
             </span>
-          )}
-          <span className={`mt-1.5 text-[0.93rem] leading-relaxed text-ink-2 ${open ? "block" : "line-clamp-2"}`}>
-            {stop.why}
-          </span>
-          <span className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-text">
-            {open ? "Less" : "More about this stop"}
-            <span aria-hidden className="stop-chevron inline-block">
-              ⌄
+            <span className="mt-0.5 block text-sm text-muted">
+              {place ? place.name : "A general idea, no checked venue"}
             </span>
-          </span>
-        </button>
+            {(hours === "closed" || hours === "partial") && (
+              <span className="mt-1.5 flex items-center gap-1.5 text-sm text-ink">
+                <ClockIcon />
+                {hours === "closed" ? "Listed as closed at this time." : "Open for only part of this stop."}
+              </span>
+            )}
+            <span className={`mt-1.5 text-[0.93rem] leading-relaxed text-ink-2 ${open ? "block" : "line-clamp-2"}`}>
+              {stop.why}
+            </span>
+            <span className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-accent-text">
+              {open ? "Less" : "More about this stop"}
+              <span aria-hidden className="stop-chevron inline-block">
+                ⌄
+              </span>
+            </span>
+          </button>
+        </h3>
 
         <div id={detailsId} className="stop-more" inert={!open}>
           <div className="min-h-0 overflow-hidden">

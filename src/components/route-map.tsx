@@ -6,6 +6,7 @@ import { useEffect, useId, useRef } from "react";
 import { placePhotos } from "@/lib/data/photos";
 import type { Leg, Route } from "@/lib/data/route";
 import type { Place, Plan } from "@/lib/domain";
+import { inkArrivalMs, routeFractions } from "@/lib/ink-timing";
 import { spreadPins } from "@/lib/pin-spread";
 
 type Leaflet = typeof import("leaflet");
@@ -75,9 +76,10 @@ function loadPlacePhotos(place: Place): Promise<string[]> {
 }
 
 /** Each pin drops as the ink route reaches it. */
-const pinHtml = (label: number, count: number, offset = { dx: 0, dy: 0 }, settled = false) => {
-  const delay = ROUTE_START_MS + (count > 1 ? ((label - 1) / (count - 1)) * ROUTE_DRAW_MS : 0);
-  const pin = `<div class="map-pin${settled ? " is-settled" : ""}" style="--delay: ${Math.round(delay)}ms; translate: ${offset.dx}px ${offset.dy}px" aria-hidden="true">${label}</div>`;
+const pinHtml = (label: number, delayMs: number, offset = { dx: 0, dy: 0 }, settled = false) => {
+  const dx = Math.round(offset.dx) || 0;
+  const dy = Math.round(offset.dy) || 0;
+  const pin = `<div class="map-pin${settled ? " is-settled" : ""}" style="--delay: ${Math.round(delayMs) || 0}ms; translate: ${dx}px ${dy}px" aria-hidden="true">${label}</div>`;
   // A pin nudged off a close neighbour keeps a small ink dot on its true spot.
   return offset.dx || offset.dy ? `<span class="map-pin-spot" aria-hidden="true"></span>${pin}` : pin;
 };
@@ -531,10 +533,15 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
         }
       }
 
+      // Each pin drops when the ink, drawn along the real path, reaches its stop.
+      const fractions = routeFractions(
+        route.path,
+        stops.map(({ place }): [number, number] => [place.lat, place.lon]),
+      );
       const pinIcon = (i: number, offset?: { dx: number; dy: number }, settled = false) =>
         L.divIcon({
           className: "map-pin-host",
-          html: pinHtml(i + 1, stops.length, offset, settled),
+          html: pinHtml(i + 1, inkArrivalMs(fractions[i], ROUTE_START_MS, ROUTE_DRAW_MS), offset, settled),
           iconSize: PIN_SIZE,
           iconAnchor: [15, 15],
           popupAnchor: [offset?.dx ?? 0, (offset?.dy ?? 0) - 4],
@@ -597,7 +604,7 @@ export function RouteMap({ stops, route, city }: { stops: MapStop[]; route: Rout
       if (points.length === 1) {
         map.setView(points[0], 15);
       } else if (allPoints.length > 1) {
-        map.fitBounds(L.latLngBounds(allPoints), { padding: [52, 52], maxZoom: 16 });
+        map.fitBounds(L.latLngBounds(allPoints), { paddingTopLeft: [52, 52], paddingBottomRight: [52, 72], maxZoom: 16 });
       }
       spread();
       map.on("zoomend", spread);
