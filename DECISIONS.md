@@ -476,3 +476,16 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 - **Lookup memory:** city, area, place-search and forecast answers are kept in server memory per instance (cities and areas a day, places 6 hours, forecasts 30 minutes, at most 500 entries, oldest dropped first). A refine or a repeat plan then waits on no lookups. Only public map and weather answers are kept, never a failure, an empty answer, an answer where one map service failed or sent a broken reply (a Photon-only fallback), or anything read at the device location (its street name and its forecast). Every reader gets its own copy. A request that joins a lookup another request already started only takes its answer if that answer was kept; if the first request was cancelled or its answer was partial, the joiner looks it up itself. Place searches around the device location are not kept either. Search points are rounded (about 10 m for places, 1 km for forecasts) so nearby requests share answers.
 - **Simulated result:** 16 s to 14.6 s for a first plan, 9.5 s for a repeat or refine.
 - **Not done here, each needs a live eval first:** a lower Gemini thinking level, running `rank_neighborhoods` without its own AI turn, and fixing small timing slips without a resubmit.
+
+## 041 — Search, share previews and visitor stats (EP-06)
+
+- **One home:** titles, descriptions, robots, sitemap and JSON-LD live in `src/lib/seo.ts`, so screen
+  redesigns don't touch them. The canonical site is https://outplan.vercel.app, switchable with
+  `NEXT_PUBLIC_SITE_URL` (https only). Canonical is set per page, never in the root layout.
+- **Shared plans:** stay `noindex` and out of the sitemap, but are not blocked in robots.txt, because
+  chat and social preview bots obey robots.txt and would show no card.
+- **Share cards:** one editorial card (paper, ink, terracotta, Fraunces and Plus Jakarta Sans) for the
+  home page and for each shared plan. Font files are bundled under OFL; Jakarta latin-ext carries ₹.
+- **Visitor stats:** Vercel Web Analytics, which sets no cookies. The query and hash are stripped
+  before a visit is sent, so the plan inside a share link never leaves the browser through it.
+- **Search Console:** `GOOGLE_SITE_VERIFICATION` adds Google's verification tag without a code change.
