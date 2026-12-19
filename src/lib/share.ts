@@ -6,12 +6,13 @@ import { MAX_PEOPLE, MAX_SHOWN_ISSUES, planSchema } from "./domain";
 import { inflateShare } from "./lz-bounded";
 import { money } from "./money";
 import { isCalendarDate } from "./plan-day";
+import { clockMinutes } from "./time";
 
 type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
 
 /**
  * A shared plan travels inside the link itself, so sharing needs no database and no sign-in.
- * Only what the read-only view needs goes in: the plan, its check, the places it stops at
+ * Only what the read-only view needs goes in: the plan, whether its check passed, the places it stops at
  * and the forecast. The start point stays out, because it can be the sender's own location.
  */
 const SHARE_VERSION = 2;
@@ -92,17 +93,22 @@ const sharedPlanSchema = z.object({
   weather: weatherSchema.optional(),
   country_code: z.string().max(3).optional(),
 }).transform((shared, ctx) => {
-  const { total_cost, total_minutes, passed, issues } = shared.check;
-  if (shared.v === 1) {
-    return { ...shared, check: { total_cost, total_minutes, passed: !issues.some((issue) => issue.severity === "error"), issues: [] } };
-  }
-  if (passed === undefined) {
+  const { passed, issues } = shared.check;
+  const failed = issues.some((issue) => issue.severity === "error");
+  if (shared.v !== 1 && passed === undefined) {
     ctx.addIssue({ code: "custom", message: "check.passed is required" });
     return z.NEVER;
   }
-  const unique = issues.filter((issue, i) => issues.findIndex((other) => other.message === issue.message) === i);
-  return { ...shared, check: { total_cost, total_minutes, passed: passed && !issues.some((issue) => issue.severity === "error"), issues: unique } };
+  const { total_cost, total_minutes } = totalsOf(shared.plan);
+  return { ...shared, check: { total_cost, total_minutes, passed: shared.v === 1 ? !failed : Boolean(passed) && !failed, issues: [] } };
 });
+
+/** Totals worked out from the stops, so a crafted link can't show a made-up price or length. */
+function totalsOf(plan: z.output<typeof planSchema>): { total_cost: number; total_minutes: number } {
+  const total_cost = plan.stops.reduce((sum, stop) => sum + stop.estimated_cost, plan.travel_cost);
+  const span = clockMinutes(plan.stops[plan.stops.length - 1].end) - clockMinutes(plan.stops[0].start);
+  return { total_cost, total_minutes: Math.max(0, span) };
+}
 
 export type SharedPlan = z.output<typeof sharedPlanSchema>;
 
@@ -129,7 +135,7 @@ export function encodeShare({ result, budget, people, city }: ShareInput): strin
     budget,
     people,
     plan: result.plan,
-    check: { ...result.check, issues: result.check.issues.slice(0, MAX_SHOWN_ISSUES) },
+    check: { ...result.check, issues: [] },
     places,
     date: result.date,
     weather: result.weather,
