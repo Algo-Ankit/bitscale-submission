@@ -1,69 +1,54 @@
-# Outplan Design v2
+# Outplan Design v2.1
 
-Editable Figma-ready vector frames, motion spec, and interactive prototype for Outplan v2 ("City at golden hour" + "Quiet luxury" night alternative).
+Editable Figma-ready vector frames, real Chrome retina PNG renders (`./renders/`), motion spec, and standalone interactive prototype for Outplan v2.1 ("City at golden hour" + "Quiet luxury" night alternative).
 
 ## Contents
 
-- **Interactive Prototype (all 6 signature animations, Night mode Alt B, Desktop D03, Motion spec, Reduced motion):** [./index.html](./index.html)
+- **Standalone Interactive Prototype (zero Antigravity CDN, all 6 signature animations, native `prefers-reduced-motion`):** [./index.html](./index.html)
 - **Generator & Automated Rules / WCAG AA Contrast Verifier:** [./build_and_verify_v2.mjs](./build_and_verify_v2.mjs) (`node build_and_verify_v2.mjs`)
-- **12 Editable Figma-Ready `.svg` Frames** (drag directly onto your Figma canvas as editable vector layers):
-  1. [01-landing-start-390.svg](./figma-frames/01-landing-start-390.svg)
-  2. [02-planning-city-wakes-up-390.svg](./figma-frames/02-planning-city-wakes-up-390.svg)
-  3. [03-plan-result-day-390.svg](./figma-frames/03-plan-result-day-390.svg)
-  4. [03B-alt-b-night-mode-390x844.svg](./figma-frames/03B-alt-b-night-mode-390x844.svg)
-  5. [04-stop-detail-glass-sheet-390x844.svg](./figma-frames/04-stop-detail-glass-sheet-390x844.svg)
-  6. [05-refine-glass-bar-390x844.svg](./figma-frames/05-refine-glass-bar-390x844.svg)
-  7. [07-shared-plan-390.svg](./figma-frames/07-shared-plan-390.svg)
-  8. [08-share-card-9x16-390x693.svg](./figma-frames/08-share-card-9x16-390x693.svg)
-  9. [D01-desktop-landing-1440x900.svg](./figma-frames/D01-desktop-landing-1440x900.svg)
-  10. [D03-desktop-plan-result-1440x900.svg](./figma-frames/D03-desktop-plan-result-1440x900.svg)
-  11. [D07-desktop-shared-plan-1440x900.svg](./figma-frames/D07-desktop-shared-plan-1440x900.svg)
-  12. [10-motion-spec-1440x960.svg](./figma-frames/10-motion-spec-1440x960.svg)
+- **Chrome Headless Retina Renderer & `getBBox()` Text-Width Auditor:** [./render_pngs.mjs](./render_pngs.mjs) (`node render_pngs.mjs`)
+- **12 Editable Figma-Ready `.svg` Frames** + **12 Real Chrome `@2x` PNG Renders:**
 
-## Real Bengaluru Street Route
+| Frame | Editable SVG | Chrome Render (`@2x`) |
+|---|---|---|
+| `01 · Landing & start` | [01-landing-start-390.svg](./figma-frames/01-landing-start-390.svg) | [01-landing-start-390.png](./renders/01-landing-start-390.png) |
+| `02 · Planning: city wakes up` | [02-planning-city-wakes-up-390.svg](./figma-frames/02-planning-city-wakes-up-390.svg) | [02-planning-city-wakes-up-390.png](./renders/02-planning-city-wakes-up-390.png) |
+| `03 · Plan result (day)` | [03-plan-result-day-390.svg](./figma-frames/03-plan-result-day-390.svg) | [03-plan-result-day-390.png](./renders/03-plan-result-day-390.png) |
+| `03B · Alt B Night mode` | [03B-alt-b-night-mode-390x844.svg](./figma-frames/03B-alt-b-night-mode-390x844.svg) | [03B-alt-b-night-mode-390x844.png](./renders/03B-alt-b-night-mode-390x844.png) |
+| `04 · Stop detail glass sheet` | [04-stop-detail-glass-sheet-390x844.svg](./figma-frames/04-stop-detail-glass-sheet-390x844.svg) | [04-stop-detail-glass-sheet-390x844.png](./renders/04-stop-detail-glass-sheet-390x844.png) |
+| `05 · Refine glass bar` | [05-refine-glass-bar-390x844.svg](./figma-frames/05-refine-glass-bar-390x844.svg) | [05-refine-glass-bar-390x844.png](./renders/05-refine-glass-bar-390x844.png) |
+| `07 · Shared plan` | [07-shared-plan-390.svg](./figma-frames/07-shared-plan-390.svg) | [07-shared-plan-390.png](./renders/07-shared-plan-390.png) |
+| `08 · Share card (9:16)` | [08-share-card-9x16-390x693.svg](./figma-frames/08-share-card-9x16-390x693.svg) | [08-share-card-9x16-390x693.png](./renders/08-share-card-9x16-390x693.png) |
+| `D01 · Desktop landing` | [D01-desktop-landing-1440x900.svg](./figma-frames/D01-desktop-landing-1440x900.svg) | [D01-desktop-landing-1440x900.png](./renders/D01-desktop-landing-1440x900.png) |
+| `D03 · Desktop plan result` | [D03-desktop-plan-result-1440x900.svg](./figma-frames/D03-desktop-plan-result-1440x900.svg) | [D03-desktop-plan-result-1440x900.png](./renders/D03-desktop-plan-result-1440x900.png) |
+| `D07 · Desktop shared plan` | [D07-desktop-shared-plan-1440x900.svg](./figma-frames/D07-desktop-shared-plan-1440x900.svg) | [D07-desktop-shared-plan-1440x900.png](./renders/D07-desktop-shared-plan-1440x900.png) |
+| `10 · Motion spec` | [10-motion-spec-1440x960.svg](./figma-frames/10-motion-spec-1440x960.svg) | [10-motion-spec-1440x960.png](./renders/10-motion-spec-1440x960.png) |
 
-West-to-east with zero backtracking, labeled with only 3 landmarks (`Cubbon Park`, `MG Road metro`, `100 Feet Road`):
+## Figma Post-Import Note: Background Blur 24
 
-1. **Champaca Bookstore** (4:00 PM, Edward Road / Queens Road near Cubbon Park)
-2. *Queens Road -> MG Road (past MG Road metro) -> CMH Road -> 12th Main Road (`14 min by metro`)*
-3. **Araku Coffee** (5:30 PM, 12th Main Road, Indiranagar)
-4. *East across to 100 Feet Road (`5 min walk`)*
-5. **Burma Burma** (7:15 PM, 100 Feet Road, Indiranagar)
+Each glass layer in the SVGs includes a genuine `feGaussianBlur` backdrop render for browsers and Chrome PNGs, and its group ID is tagged **`(Figma Background Blur 24)`** (`data-figma-background-blur="24"`).
 
-## Summary of Changes Per Screen
+After dragging the SVGs into Figma:
+1. Select each group whose name ends with `(Figma Background Blur 24)` (strictly 5 places: `02` planning chip, `03` bottom action bar, `04` stop detail sheet, `05` refine bar, `07` shared plan bar; plus `Glass/Night` on `03B` and swatches in `10-motion-spec`).
+2. Add Figma's native **Effects -> Background blur: `24`**.
+3. Optionally delete the static SVG blur helper sub-group inside it so live Figma map panning blurs dynamically.
 
-- **`01 · Landing & start`**: Removed duplicate city pill; added `Other...` to City and Budget; Budget (`₹1,500 per person`) and Mood (`Relaxed`) on one compact line; inline calm `"Pondicherry isn't mapped yet. Try another city"` error under City chips; terracotta `#C2552D` pill CTA.
-- **`02 · Planning (City wakes up)`**: Real Bengaluru day map with 36 ink candidate dots clustering into 3 groups; `Glass/Day` floating day chip; calm `"Checking which cafes are open at 4"` caption.
-- **`03 · Plan result (day)`**: Height `864px` with `24px` bottom padding (zero clipping); `80px` full-width hero Sun Arc on evening tint `#F3E4D6`; Fraunces title `"An evening in Indiranagar"`; borderless stop rows joined by `2px` dotted terracotta spine (3 stops fit on one phone screen below the map); inline `"Closes at 6 PM today. Swap it"` on Stop 2; `Glass/Day` action bar over map strip.
-- **`03B · Alt B Night mode`**: Full `390×844` dark copy of Screen 03 (`#0F1014` / `#F3ECE3` / `#E07A4F`) with dark Bengaluru map, crescent moon on the arc, `Glass/Night` bar, and zero light fills.
-- **`04 · Stop detail sheet`**: Floating `Glass/Day` sheet over real Indiranagar map; honest `"Venue photo"` placeholder instead of an AI image presented as a real venue.
-- **`05 · Refine`**: Floating `Glass/Day` sheet over map with `radius 999` chips and `#C2552D` `"Update plan"` button.
-- **`07 · Shared plan`**: `"An evening in Indiranagar"` with borderless 3-stop spine and `Glass/Day` `"Plan your own day"` bar over map strip.
-- **`08 · Share card (9:16)`**: Type-and-route card featuring the real Bengaluru map, 3 stops, and `"₹1,320 per person"`.
-- **`D01 / D03 / D07` Desktop (`1440×900`)**: `D01` shows empty day map with no route; `D03` and `D07` use `58%` map left (`835px`) / `42%` timeline right (`605px`) with action bar pinned directly under the list.
-- **`10 · Motion spec`**: Trigger, duration, easing, and reduced-motion fallback for all 6 animations (`The ink route`, `The moving sun`, `City wakes up`, `Paper turn`, `Chip press`, `Glass sheet`) plus `Glass/Day` and `Glass/Night` swatches.
+## Real Bengaluru Street Map (`build_and_verify_v2.mjs`)
 
-## 5-Second Phone Test
+- **Lat/lon projection:** `77.580°E .. 77.656°E`, `12.946°N .. 13.004°N` with `cos(12.975°)` aspect scaling.
+- **60 real curved/angled road segments** (`26` major arteries + `34` minor streets & park paths) traced from Bengaluru geography: MG Road, Old Madras Road, CMH Road, Indiranagar 100 Feet Road, 80 Feet Road, Old Airport Road, Brigade Road, Residency Road, Richmond Road, Queen's Road, Kasturba Road, Ambedkar Veedhi, Cunningham Road, Infantry Road, Cubbon Road, St John's / Tank Bund Road, Kensington Road, Cambridge Road, Murphy Road, Victoria Road, Edward Road, Church Street, Lavelle Road, Vittal Mallya Road, Indiranagar 12th Main + cross streets.
+- **Organic water & parks:** Multi-bay **Ulsoor Lake** with 3 green islands, **Cubbon Park** silhouette with internal curved paths, Indira Gandhi Musical Fountain Park, Bangalore Golf Club, Parade Ground, Coles Park, Defence Colony Park, KGA Golf Course.
+- **Route (west-to-east, zero backtracking):** `Champaca Bookstore` (Edward Rd / Queen's Rd) -> Queen's Rd -> MG Rd (past `MG Road metro`) -> Trinity Circle -> Old Madras Rd -> CMH Rd -> `12th Main Rd` (`Araku Coffee`) -> east to `100 Feet Road` (`Burma Burma`).
 
-| Screen | What is this screen for? | What do I tap next? | What was cut |
-|---|---|---|---|
-| `01 Start` | Pick city, time, group, budget & mood (~2s) | **`Plan our evening`** | Duplicate city pill, multi-row Budget/Mood blocks |
-| `02 Planning` | Finding open places nearby (~2s) | Wait or tap **`Skip`** | Developer logs, debug chips, spinners |
-| `03 Plan` | Today's 3-stop evening route & ₹ total (~3s) | Stop row, **`Refine`**, or **`Share plan`** | Card boxes, `"More ›"` links, 4th stop fold, black buttons |
-| `04 Detail` | Hours, vibe & tips for one stop (~2s) | **`Open in Maps`** or **`Swap this stop`** | AI photo masquerading as a real venue |
-| `05 Refine` | Tweak one thing fast (~2s) | Chip or **`Update plan`** | Separate full-page form |
-| `07 Shared` | Friend's evening plan (~2s) | **`Plan your own day`** | Heavy top disclaimer banner |
-| `08 Share` | Post-ready 9:16 route story card (~2s) | Share / download | Off-city haveli photo |
+## Verified v2.1 Fixes & Audits
 
-## Automated Rules & WCAG AA Contrast Audit
-
-Verified via `node build_and_verify_v2.mjs` (exit 0):
-- Zero em dashes, zero `"Saturday"`, zero `"/person"` or `"pp"`.
-- Zero stray `#FFFFFF` / `#FFFDF9` wrapper fills, zero black primary buttons, zero light fills in Night `Alt B`.
-- Glass used strictly in the 5 allowed map-backed spots (`02`, `03`, `04`, `05`, `07`).
-- Contrast ratios:
-  - Day ink `#1F1A17` on `#F6EFE6`: **15.11:1** (PASS)
-  - Day muted **66%** on `#F6EFE6` / `#F3E4D6`: **5.27:1** / **5.03:1** (PASS; nudged from 60% which measured 4.34:1)
-  - Day terracotta CTA `#FFF8F0` on `#C2552D`: **4.31:1** (kept exact requested values; `#B84D26` hits 4.82:1 for strict normal-text AA)
-  - Day ink on `Glass/Day`: **15.40:1** over land, **9.85:1** over route (PASS)
-  - Night `#F3ECE3` on `#0F1014`: **16.22:1** · Muted 68%: **7.86:1** · CTA `#0F1014` on `#E07A4F`: **6.40:1** · Bone on `Glass/Night`: **15.62:1** (PASS)
+- **Map `clipPath` bug fixed:** All `<clipPath>` rects now sit at local `x="0" y="0"` inside untransformed wrapper groups. Full map cards and footer strips render cleanly with zero spill.
+- **Contrast upgraded to strict WCAG AA (`#B84D26`):**
+  - Day CTA `#FFF8F0` on **`#B84D26`**: **`4.83:1`** (PASS)
+  - Day ink `#1F1A17` on `#F6EFE6`: **`15.11:1`** (PASS)
+  - Day muted 66% on `#F6EFE6` / `#F3E4D6`: **`5.27:1`** / **`5.03:1`** (PASS)
+  - Day ink on `Glass/Day`: **`15.40:1`** (land), **`9.52:1`** (route) (PASS)
+  - Night `#F3ECE3` on `#0F1014`: **`16.22:1`** · Muted 68%: **`7.86:1`** · Night CTA `#0F1014` on `#E07A4F`: **`6.40:1`** · Bone on `Glass/Night`: **`15.62:1`** (PASS)
+- **Titles & text bounds:** Mobile plan titles set to `Fraunces 26px` SemiBold; Chrome `getBBox()` check confirmed **0 text overflows (`>342px`) and 0 clipped layers** across all 12 frames.
+- **All 6 animations built in `index.html`:** `The ink route` (`1.8s` ease-out + spring pins), `The moving sun` (live scroll-linked sun/moon + `300ms` tint crossfade), `City wakes up` (`36` dots stagger `40ms` -> `1.5s` drift -> 3 terracotta glow loop), `Paper turn` (`450ms` left-hinge `-90°` out / right-hinge share card in), `Chip press` (`160ms` tap-origin terracotta ripple + `96%` press), `Glass sheet` (`backdrop-filter: blur(0px -> 24px)` over `220ms` + spring rise), plus automatic `@media (prefers-reduced-motion: reduce)`.
+- **Small fixes:** Zero `rx="999"` (all pills use explicit half-height `rx` and `ry`), `Budget` and `Mood` split into two labelled rows (`₹1,500 per person` / `Other budget...` and `Relaxed` / `Great food` / `Quiet cafes`), and zero Antigravity dev CDN URLs.

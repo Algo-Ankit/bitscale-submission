@@ -3,17 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Outplan v2 · Live Interactive Prototype</title>
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <title>Outplan v2.1 · Live Interactive Prototype</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <style>
     :root {
       --paper: #F6EFE6;
       --morning: #F8EEDC;
       --afternoon: #F6EFE6;
       --evening: #F3E4D6;
+      --late-evening: #EBD8C6;
       --ink: #1F1A17;
       --muted: rgba(31, 26, 23, 0.66);
-      --accent: #C2552D;
+      --accent: #B84D26;
       --accent-text: #FFF8F0;
       --outline: rgba(31, 26, 23, 0.80);
       --divider: rgba(31, 26, 23, 0.12);
@@ -22,7 +25,7 @@
       --road-case: #E2D6C4;
       --park: #DCE3C8;
       --water: #C9D8DA;
-      --label-ink: rgba(31, 26, 23, 0.55);
+      --label-ink: rgba(31, 26, 23, 0.58);
       --sun: #E9A23B;
       --glass-bg: rgba(255, 248, 240, 0.62);
       --glass-border: rgba(255, 255, 255, 0.55);
@@ -37,6 +40,7 @@
       --morning: #0F1014;
       --afternoon: #0F1014;
       --evening: #0F1014;
+      --late-evening: #0F1014;
       --ink: #F3ECE3;
       --muted: rgba(243, 236, 227, 0.68);
       --accent: #E07A4F;
@@ -56,321 +60,391 @@
       --glass-ink: #F3ECE3;
     }
 
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      margin: 0;
       font-family: var(--sans);
       background: #E8E0D5;
       color: #1F1A17;
       -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
     }
-    body.night-shell { background: #09090C; color: #F3ECE3; }
+    body.night { background: #09090C; color: #F3ECE3; }
     .serif { font-family: var(--serif); }
 
-    /* Allowed Glassmorphism Recipes ONLY */
-    .glass-day-night {
+    .shell { max-width: 1480px; margin: 0 auto; padding: 20px 16px 36px; }
+    .topbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+    .brand-group { display: flex; align-items: baseline; gap: 12px; }
+    .brand-name { font-family: var(--serif); font-size: 24px; font-weight: 700; color: var(--accent); letter-spacing: -0.02em; }
+    .brand-sub { font-size: 12px; opacity: 0.72; }
+    .nav-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .divider-v { width: 1px; height: 20px; background: rgba(31,26,23,0.18); margin: 0 4px; }
+    body.night .divider-v { background: rgba(243,236,227,0.22); }
+
+    .toolbar-pill {
+      min-height: 36px; padding: 0 12px; border-radius: 18px;
+      border: 1px solid rgba(31,26,23,0.18);
+      background: rgba(255,248,240,0.88); color: #1F1A17;
+      font-family: var(--sans); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    body.night .toolbar-pill { background: #1A1920; color: #F3ECE3; border-color: rgba(243,236,227,0.18); }
+    .toolbar-pill.on { background: var(--accent); border-color: var(--accent); color: var(--accent-text); }
+
+    .stage { display: flex; justify-content: center; align-items: flex-start; min-height: 844px; perspective: 1400px; position: relative; }
+
+    /* Phone Shell */
+    .phone {
+      width: 390px; height: 844px; background: var(--paper); color: var(--ink);
+      border-radius: 28px; border: 1px solid var(--divider);
+      overflow: hidden; position: relative;
+      box-shadow: 0 24px 64px rgba(31, 26, 23, 0.14);
+      display: flex; flex-direction: column;
+      transition: background 300ms ease, color 300ms ease;
+    }
+    .phone-scroll { overflow-y: auto; flex: 1; scrollbar-width: none; }
+    .phone-scroll::-webkit-scrollbar { display: none; }
+
+    /* Desktop Split Shell (58% / 42%) */
+    .desktop {
+      width: 100%; max-width: 1440px; height: 820px;
+      background: var(--paper); color: var(--ink);
+      border-radius: 20px; border: 1px solid var(--divider);
+      overflow: hidden; display: flex;
+      transition: background 300ms ease, color 300ms ease;
+    }
+    .desktop-map { width: 58%; height: 100%; border-right: 1px solid var(--divider); position: relative; }
+    .desktop-side { width: 42%; height: 100%; display: flex; flex-direction: column; overflow-y: auto; }
+
+    /* Glass Styles (strictly 5 allowed map-backed spots) */
+    .glass {
       background: var(--glass-bg);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
       border: 1px solid var(--glass-border);
       box-shadow: var(--glass-shadow);
       border-radius: 20px;
       color: var(--glass-ink);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
     }
 
+    /* Animation 6: Glass Sheet rising spring + backdrop-filter 0 -> 24px over 220ms */
+    .glass-sheet-anim {
+      backdrop-filter: blur(0px);
+      -webkit-backdrop-filter: blur(0px);
+      animation:
+        sheetSpring 420ms cubic-bezier(0.22, 1.24, 0.36, 1) forwards,
+        blurIn 220ms ease-out forwards;
+    }
+    @keyframes sheetSpring {
+      from { transform: translateY(100%); opacity: 0.5; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes blurIn {
+      from { backdrop-filter: blur(0px); -webkit-backdrop-filter: blur(0px); }
+      to   { backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); }
+    }
+
+    /* Buttons */
     .btn-primary {
-      background: var(--accent);
-      color: var(--accent-text);
-      border: none;
-      border-radius: 999px;
-      font-weight: 600;
-      min-height: 44px;
-      padding: 0 20px;
-      cursor: pointer;
-      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+      background: var(--accent); color: var(--accent-text);
+      border: none; border-radius: 26px; font-family: var(--sans);
+      font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 20px;
+      cursor: pointer; transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .btn-primary:active { transform: scale(0.96); }
-
     .btn-secondary {
-      background: transparent;
-      color: var(--ink);
-      border: 1.5px solid var(--outline);
-      border-radius: 999px;
-      font-weight: 600;
-      min-height: 44px;
-      padding: 0 20px;
-      cursor: pointer;
-      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+      background: transparent; color: var(--ink);
+      border: 1.5px solid var(--outline); border-radius: 26px; font-family: var(--sans);
+      font-size: 15px; font-weight: 600; min-height: 44px; padding: 0 20px;
+      cursor: pointer; transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
     }
     .btn-secondary:active { transform: scale(0.96); }
 
+    /* Animation 5: Chip press (scale 0.96 + terracotta fill spreading from tap point in 160ms) */
     .chip {
-      position: relative;
-      overflow: hidden;
-      min-height: 44px;
-      padding: 0 18px;
-      border-radius: 999px;
-      border: 1.5px solid var(--outline);
-      background: transparent;
-      color: var(--ink);
-      font-size: 14px;
-      font-weight: 500;
-      cursor: pointer;
-      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease, border-color 160ms ease;
+      position: relative; overflow: hidden;
+      min-height: 44px; padding: 0 18px; border-radius: 22px;
+      border: 1.5px solid var(--outline); background: transparent; color: var(--ink);
+      font-family: var(--sans); font-size: 14px; font-weight: 500;
+      cursor: pointer; isolation: isolate;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), border-color 160ms ease, color 160ms ease;
     }
-    .chip.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: var(--accent-text);
-      font-weight: 600;
+    .chip.active { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+    .chip.pressing { transform: scale(0.96); }
+    .chip .ripple {
+      position: absolute; border-radius: 50%; background: var(--accent);
+      width: 24px; height: 24px; margin-left: -12px; margin-top: -12px;
+      transform: scale(0); opacity: 0.92; pointer-events: none; z-index: -1;
+      animation: chipRipple 160ms ease-out forwards;
     }
-    .chip:active { transform: scale(0.96); }
-
-    .phone-frame {
-      width: 390px;
-      min-height: 844px;
-      background: var(--paper);
-      color: var(--ink);
-      border-radius: 28px;
-      border: 1px solid rgba(31,26,23,0.14);
-      overflow: hidden;
-      position: relative;
-      box-shadow: 0 24px 64px rgba(31, 26, 23, 0.14);
-      transition: background 300ms ease, color 300ms ease;
-    }
+    @keyframes chipRipple { to { transform: scale(10); opacity: 1; } }
 
     /* Animation 1: The ink route (1.8s cubic-bezier(0.22, 1, 0.36, 1)) */
-    .ink-route {
-      stroke-dasharray: 920;
-      stroke-dashoffset: 920;
-      animation: drawInk 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
+    .ink-route { stroke-dasharray: 1200; stroke-dashoffset: 1200; animation: drawInk 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     @keyframes drawInk { to { stroke-dashoffset: 0; } }
-
     .pin-drop {
-      transform-box: fill-box;
-      transform-origin: center;
-      opacity: 0;
+      transform-box: fill-box; transform-origin: center; opacity: 0;
       transform: scale(0.55) translateY(-10px);
       animation: pinSpring 460ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
     }
     @keyframes pinSpring { to { opacity: 1; transform: scale(1) translateY(0); } }
-
-    .row-rise {
-      opacity: 0;
-      transform: translateY(8px);
-      animation: rowLift 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
-    }
+    .row-rise { opacity: 0; transform: translateY(8px); animation: rowLift 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards; }
     @keyframes rowLift { to { opacity: 1; transform: translateY(0); } }
 
-    /* Animation 3: City wakes up (gentle loop, 4.4s) */
+    /* Animation 3: City wakes up choreography (fade in 40ms stagger -> drift 1.5s -> glow 3) */
     .wake-dot {
-      animation: dotPulse 4.4s ease-in-out infinite;
+      opacity: 0; transform: translate(0, 0);
+      transition: transform 1.5s cubic-bezier(0.22, 1, 0.36, 1), opacity 420ms ease, fill 320ms ease;
     }
-    @keyframes dotPulse {
-      0%   { opacity: 0.08; transform: translate(0, 0); }
-      35%  { opacity: 0.45; transform: translate(var(--dx, 6px), var(--dy, -4px)); }
-      70%  { opacity: 0.12; transform: translate(var(--dx, 6px), var(--dy, -4px)); }
-      100% { opacity: 0.08; transform: translate(0, 0); }
-    }
-    .halo-pulse {
-      animation: haloGlow 4.4s ease-in-out infinite;
-    }
-    @keyframes haloGlow {
-      0%, 40% { opacity: 0.12; transform: scale(0.85); }
-      72%     { opacity: 0.38; transform: scale(1.18); }
-      100%    { opacity: 0.12; transform: scale(0.85); }
+    .wake-halo {
+      opacity: 0; transform-box: fill-box; transform-origin: center; transform: scale(0.6);
+      transition: opacity 420ms ease, transform 520ms cubic-bezier(0.34, 1.56, 0.64, 1);
     }
 
-    /* Animation 4: Paper turn (450ms spring) */
-    .paper-turn {
-      transform-origin: left center;
-      animation: foldIn 450ms cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+    /* Animation 4: True Paper Turn (450ms spring: plan hinges left to -90deg, share card turns in from right) */
+    .turn-stage { position: relative; width: 390px; height: 844px; perspective: 1400px; }
+    .turn-out {
+      position: absolute; inset: 0; transform-origin: left center; backface-visibility: hidden;
+      animation: pageTurnOut 450ms cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+      pointer-events: none;
     }
-    @keyframes foldIn {
-      from { opacity: 0; transform: perspective(1000px) rotateY(-18deg) scale(0.95); }
-      to   { opacity: 1; transform: perspective(1000px) rotateY(0deg) scale(1); }
+    @keyframes pageTurnOut {
+      from { transform: rotateY(0deg); opacity: 1; }
+      to   { transform: rotateY(-90deg); opacity: 0; }
+    }
+    .turn-in {
+      position: relative; transform-origin: right center; backface-visibility: hidden;
+      animation: pageTurnIn 450ms cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+    }
+    @keyframes pageTurnIn {
+      from { transform: rotateY(88deg); opacity: 0.25; }
+      to   { transform: rotateY(0deg); opacity: 1; }
     }
 
-    /* Animation 6: Glass sheet spring rise + backdrop blur 0->24 */
-    .sheet-rise {
-      animation: sheetSpring 420ms cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+    /* Timeline layout */
+    .timeline { position: relative; padding-left: 42px; display: flex; flex-direction: column; gap: 20px; }
+    .timeline::before {
+      content: ""; position: absolute; left: 13px; top: 18px; bottom: 24px; width: 2px;
+      background-image: radial-gradient(circle, var(--accent) 1.2px, transparent 1.4px);
+      background-size: 2px 7px; background-repeat: repeat-y;
     }
-    @keyframes sheetSpring {
-      from { transform: translateY(100%); opacity: 0.4; }
-      to   { transform: translateY(0); opacity: 1; }
+    .stop-row { position: relative; cursor: pointer; }
+    .stop-pin {
+      position: absolute; left: -42px; top: 2px; width: 28px; height: 28px; border-radius: 14px;
+      background: var(--accent); color: var(--accent-text);
+      display: grid; place-items: center; font-size: 13px; font-weight: 700;
     }
 
-    /* Reduced motion override */
-    body.reduced *, body.reduced .ink-route, body.reduced .pin-drop,
-    body.reduced .row-rise, body.reduced .wake-dot, body.reduced .halo-pulse,
-    body.reduced .paper-turn, body.reduced .sheet-rise {
-      animation: fadeOnly 200ms ease forwards !important;
-      transition: opacity 200ms ease, background 200ms ease !important;
-      stroke-dashoffset: 0 !important;
-      transform: none !important;
+    /* Motion spec table */
+    .spec-card { width: 100%; max-width: 1180px; background: var(--paper); color: var(--ink); border-radius: 20px; border: 1px solid var(--divider); padding: 32px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; text-align: left; }
+    th { padding: 12px 16px 12px 0; color: var(--muted); border-bottom: 1px solid var(--divider); }
+    td { padding: 14px 16px 14px 0; border-bottom: 1px solid var(--divider); vertical-align: top; }
+
+    /* Native phone Reduced Motion + manual toggle */
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 200ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 200ms !important;
+      }
+      .ink-route { stroke-dashoffset: 0 !important; animation: fadeOnly 200ms ease forwards !important; }
+      .pin-drop, .row-rise, .turn-in, .glass-sheet-anim { transform: none !important; animation: fadeOnly 200ms ease forwards !important; backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(24px) !important; }
+      .turn-out { display: none !important; }
+      .chip .ripple { display: none !important; }
     }
+    body.reduced *, body.reduced *::before, body.reduced *::after {
+      animation-duration: 200ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 200ms !important;
+    }
+    body.reduced .ink-route { stroke-dashoffset: 0 !important; animation: fadeOnly 200ms ease forwards !important; }
+    body.reduced .pin-drop, body.reduced .row-rise, body.reduced .turn-in, body.reduced .glass-sheet-anim {
+      transform: none !important; animation: fadeOnly 200ms ease forwards !important;
+      backdrop-filter: blur(24px) !important; -webkit-backdrop-filter: blur(24px) !important;
+    }
+    body.reduced .turn-out { display: none !important; }
+    body.reduced .chip .ripple { display: none !important; }
     @keyframes fadeOnly { from { opacity: 0.6; } to { opacity: 1; } }
 
-    .timeline-spine {
-      position: relative;
-      padding-left: 42px;
-    }
-    .timeline-spine::before {
-      content: "";
-      position: absolute;
-      left: 13px;
-      top: 18px;
-      bottom: 24px;
-      width: 2px;
-      background-image: radial-gradient(circle, var(--accent) 1.2px, transparent 1.4px);
-      background-size: 2px 7px;
-      background-repeat: repeat-y;
-    }
-    .stop-pin {
-      position: absolute;
-      left: 0;
-      top: 2px;
-      width: 28px;
-      height: 28px;
-      border-radius: 999px;
-      background: var(--accent);
-      color: var(--accent-text);
-      display: grid;
-      place-items: center;
-      font-size: 13px;
-      font-weight: 700;
-    }
-
-    .toolbar-pill {
-      min-height: 36px;
-      padding: 0 12px;
-      border-radius: 999px;
-      border: 1px solid rgba(31,26,23,0.18);
-      background: rgba(255,248,240,0.85);
-      color: #1F1A17;
-      font-size: 12px;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    .toolbar-pill.on { background: #C2552D; border-color: #C2552D; color: #FFF8F0; }
+    .p24 { padding: 24px; } .px24 { padding-left: 24px; padding-right: 24px; }
+    .mb4 { margin-bottom: 4px; } .mb12 { margin-bottom: 12px; } .mb16 { margin-bottom: 16px; } .mb20 { margin-bottom: 20px; }
+    .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
-  <div class="max-w-[1480px] mx-auto px-4 py-5">
-    <!-- Top Prototype Switcher -->
-    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
-      <div class="flex items-center gap-3">
-        <span class="serif text-2xl font-bold tracking-tight" style="color:var(--accent,#C2552D)">outplan v2</span>
-        <span class="text-xs opacity-70">Live prototype · Real Bengaluru street map · 6 signature animations</span>
+  <div class="shell">
+    <header class="topbar">
+      <div class="brand-group">
+        <span class="brand-name">outplan v2.1</span>
+        <span class="brand-sub">Real Bengaluru OSM map · #B84D26 AA · All 6 animations</span>
       </div>
-      <div class="flex flex-wrap items-center gap-2">
-        <button class="toolbar-pill on" data-view="m01">01 Start</button>
+      <nav class="nav-pills">
+        <button class="toolbar-pill" data-view="m01">01 Start</button>
         <button class="toolbar-pill" data-view="m02">02 Planning</button>
-        <button class="toolbar-pill" data-view="m03">03 Plan</button>
+        <button class="toolbar-pill on" data-view="m03">03 Plan</button>
         <button class="toolbar-pill" data-view="m04">04 Stop sheet</button>
         <button class="toolbar-pill" data-view="m05">05 Refine</button>
         <button class="toolbar-pill" data-view="m07">07 Shared</button>
         <button class="toolbar-pill" data-view="m08">08 Share 9:16</button>
         <button class="toolbar-pill" data-view="d03">D03 Desktop</button>
         <button class="toolbar-pill" data-view="spec">Motion spec</button>
-        <span class="w-px h-5 bg-black/15 mx-1"></span>
+        <span class="divider-v"></span>
         <button id="toggleNight" class="toolbar-pill">Night (Alt B)</button>
         <button id="toggleReduced" class="toolbar-pill">Reduced motion</button>
-      </div>
-    </div>
-
-    <!-- Stage -->
-    <div id="stage" class="flex justify-center items-start min-h-[844px]"></div>
+      </nav>
+    </header>
+    <main id="stage" class="stage"></main>
   </div>
 
   <script>
+    const OS_REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const state = {
       view: 'm03',
+      prevView: null,
       night: false,
-      reduced: false,
+      reduced: OS_REDUCED,
       city: 'Bengaluru',
       when: 'Today, 4 PM',
       who: '4 friends',
       budget: '₹1,500 per person',
       mood: 'Relaxed',
       cityError: true,
-      selectedStop: 1,
-      sunProgress: 0.22,
+      selectedStop: 2,
+      sunU: 0.22,
+      sunTint: '#F8EEDC',
     };
 
-    const BLR_PARKS = [
-      'M55,260 L165,245 L240,285 L265,375 L235,470 L135,495 L70,435 L48,345 Z',
-      'M208,215 L258,210 L272,262 L222,272 Z',
-      'M760,150 L812,145 L815,198 L762,202 Z',
-      'M685,435 L775,420 L790,485 L698,505 Z',
+    // Exact same lat/lon Bengaluru projection as build_and_verify_v2.mjs
+    const LON_MIN = 77.580, LON_MAX = 77.656, LAT_MIN = 12.946, LAT_MAX = 13.004;
+    const COS_LAT = Math.cos(12.975 * Math.PI / 180);
+    const WW = 1000, WH = Math.round(WW * (LAT_MAX - LAT_MIN) / ((LON_MAX - LON_MIN) * COS_LAT));
+    const proj = (la, lo) => [
+      +(((lo - LON_MIN) / (LON_MAX - LON_MIN)) * WW).toFixed(1),
+      +(((LAT_MAX - la) / (LAT_MAX - LAT_MIN)) * WH).toFixed(1),
     ];
-    const BLR_WATER = [
-      'M470,92 L548,80 L608,118 L618,195 L562,238 L495,214 L462,158 Z',
-      'M125,382 C142,374 162,386 156,404 C150,418 124,414 120,398 Z',
+    function crPath(lls, closed = false) {
+      const pts = lls.map(([la, lo]) => proj(la, lo));
+      const g = (i) => closed ? pts[(i + pts.length) % pts.length] : pts[Math.max(0, Math.min(pts.length - 1, i))];
+      let d = `M${pts[0][0]},${pts[0][1]}`;
+      for (let i = 0; i < (closed ? pts.length : pts.length - 1); i++) {
+        const p0 = g(i-1), p1 = g(i), p2 = g(i+1), p3 = g(i+2);
+        d += ` C${(p1[0]+(p2[0]-p0[0])/6).toFixed(1)},${(p1[1]+(p2[1]-p0[1])/6).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])/6).toFixed(1)},${(p2[1]-(p3[1]-p1[1])/6).toFixed(1)} ${p2[0]},${p2[1]}`;
+      }
+      return closed ? d + ' Z' : d;
+    }
+    const lineP = (lls) => lls.map((ll, i) => { const p = proj(...ll); return `${i?'L':'M'}${p[0]},${p[1]}`; }).join(' ');
+
+    const ULSOOR = crPath([[12.9862,77.6186],[12.9868,77.6212],[12.9854,77.6238],[12.9830,77.6246],[12.9808,77.6236],[12.9794,77.6210],[12.9798,77.6182],[12.9810,77.6164],[12.9826,77.6152],[12.9844,77.6158],[12.9852,77.6174]], true);
+    const ISLANDS = [
+      crPath([[12.9838,77.6188],[12.9843,77.6199],[12.9834,77.6205],[12.9829,77.6194]], true),
+      crPath([[12.9820,77.6210],[12.9824,77.6222],[12.9815,77.6226],[12.9811,77.6214]], true),
+      crPath([[12.9848,77.6218],[12.9852,77.6226],[12.9845,77.6230],[12.9841,77.6221]], true),
     ];
-    const BLR_MINOR = [
-      'M192,380 L195,525','M120,468 L285,455','M278,325 L418,312','M240,422 L510,395',
-      'M345,425 L360,575','M665,120 L672,385','M735,115 L742,395','M650,185 L895,172',
-      'M655,235 L895,228','M660,348 L898,338','M485,228 L640,218','M578,215 L588,370',
-      'M110,255 L268,248','M168,65 L205,345',
+    const WATERS = [ULSOOR, crPath([[12.9746,77.5934],[12.9752,77.5944],[12.9746,77.5952],[12.9737,77.5947],[12.9738,77.5936]], true), crPath([[12.9906,77.5914],[12.9912,77.5928],[12.9904,77.5936],[12.9896,77.5922]], true)];
+    const PARKS = [
+      crPath([[12.9812,77.5936],[12.9806,77.5964],[12.9788,77.5988],[12.9762,77.5994],[12.9728,77.5982],[12.9702,77.5964],[12.9690,77.5936],[12.9696,77.5906],[12.9722,77.5886],[12.9754,77.5884],[12.9784,77.5898],[12.9804,77.5916]], true),
+      crPath([[12.9838,77.5904],[12.9866,77.5918],[12.9862,77.5948],[12.9832,77.5942],[12.9826,77.5918]], true),
+      crPath([[12.9905,77.5818],[12.9942,77.5858],[12.9922,77.5912],[12.9878,77.5904],[12.9868,77.5844]], true),
+      crPath([[12.9788,77.6032],[12.9794,77.6098],[12.9766,77.6104],[12.9760,77.6038]], true),
+      crPath([[12.9754,77.6416],[12.9764,77.6442],[12.9742,77.6446],[12.9736,77.6420]], true),
+      crPath([[12.9684,77.6348],[12.9694,77.6368],[12.9674,77.6372],[12.9668,77.6352]], true),
+      crPath([[12.9612,77.6410],[12.9624,77.6498],[12.9562,77.6524],[12.9522,77.6476],[12.9542,77.6406]], true),
     ];
-    const BLR_MAJOR = [
-      'M240,180 L252,485',
-      'M170,368 L285,355 L385,348 L515,328 L610,275 L735,205 L955,145',
-      'M335,348 L368,535',
-      'M515,328 L675,305 L825,295 L965,288',
-      'M822,60 L832,395 L848,585',
-      'M915,85 L925,465',
-      'M832,395 L685,540 L520,595',
-      'M285,355 L302,485',
-      'M60,348 L285,355',
+    const MAJORS = [
+      crPath([[12.9756,77.5994],[12.9756,77.6042],[12.9755,77.6068],[12.9751,77.6114],[12.9736,77.6168],[12.9726,77.6202]]),
+      crPath([[12.9726,77.6202],[12.9762,77.6238],[12.9806,77.6292],[12.9844,77.6368],[12.9866,77.6448],[12.9896,77.6552]]),
+      crPath([[12.9784,77.6288],[12.9785,77.6348],[12.9784,77.6386],[12.9782,77.6408],[12.9776,77.6462],[12.9770,77.6538]]),
+      crPath([[12.9852,77.6412],[12.9782,77.6408],[12.9728,77.6408],[12.9690,77.6408],[12.9628,77.6404],[12.9578,77.6368],[12.9522,77.6310],[12.9468,77.6248]]),
+      crPath([[12.9874,77.6486],[12.9822,77.6482],[12.9776,77.6462],[12.9718,77.6458],[12.9652,77.6462],[12.9606,77.6420]]),
+      crPath([[12.9726,77.6202],[12.9682,77.6214],[12.9636,77.6264],[12.9612,77.6338],[12.9602,77.6404],[12.9598,77.6492]]),
+      crPath([[12.9692,77.5966],[12.9684,77.6032],[12.9696,77.6088],[12.9714,77.6148],[12.9726,77.6202]]),
+      crPath([[12.9755,77.6068],[12.9708,77.6074],[12.9668,77.6088],[12.9614,77.6108],[12.9532,77.6122]]),
+      crPath([[12.9964,77.5968],[12.9896,77.5982],[12.9845,77.5992],[12.9802,77.5994],[12.9756,77.5994]]),
+      crPath([[12.9756,77.5994],[12.9714,77.5988],[12.9676,77.5968],[12.9648,77.5934]]),
+      crPath([[12.9808,77.5938],[12.9788,77.5902],[12.9746,77.5882],[12.9698,77.5888],[12.9648,77.5912]]),
+      crPath([[12.9794,77.5988],[12.9798,77.6048],[12.9798,77.6108],[12.9792,77.6164]]),
+      crPath([[12.9792,77.6164],[12.9832,77.6148],[12.9874,77.6162],[12.9906,77.6142],[12.9978,77.6126]]),
+      crPath([[12.9874,77.6162],[12.9876,77.6226],[12.9854,77.6258],[12.9796,77.6252],[12.9762,77.6238]]),
+      crPath([[12.9726,77.6202],[12.9718,77.6254],[12.9708,77.6308],[12.9672,77.6334]]),
+      crPath([[12.9756,77.6088],[12.9818,77.6096],[12.9888,77.6104]]),
+      crPath([[12.9818,77.5942],[12.9820,77.6008],[12.9824,77.6074],[12.9830,77.6132]]),
+      crPath([[12.9922,77.5886],[12.9882,77.5938],[12.9845,77.5992]]),
+      crPath([[12.9876,77.6226],[12.9924,77.6202],[12.9972,77.6168]]),
+      crPath([[12.9714,77.6148],[12.9662,77.6178],[12.9602,77.6194]]),
     ];
-    const BLR_ROUTE = 'M185,255 L205,345 L285,355 L385,348 L515,328 L675,305 L728,298 L735,235 L824,232 L832,295';
+    const MINORS = [
+      crPath([[12.9845,77.5960],[12.9845,77.5992],[12.9846,77.6024]]),
+      crPath([[12.9756,77.6012],[12.9749,77.6042],[12.9746,77.6088]]),
+      crPath([[12.9742,77.5994],[12.9698,77.5998],[12.9652,77.6004]]),
+      crPath([[12.9718,77.5962],[12.9712,77.6016],[12.9708,77.6054]]),
+      crPath([[12.9746,77.6026],[12.9694,77.6024],[12.9656,77.6028]]),
+      crPath([[12.9822,77.6054],[12.9822,77.6098],[12.9818,77.6128]]),
+      crPath([[12.9812,77.6360],[12.9784,77.6358],[12.9742,77.6358],[12.9718,77.6358],[12.9672,77.6360],[12.9632,77.6362]]),
+      crPath([[12.9784,77.6328],[12.9712,77.6326],[12.9660,77.6328]]),
+      crPath([[12.9782,77.6382],[12.9694,77.6380]]),
+      crPath([[12.9780,77.6432],[12.9682,77.6432],[12.9628,77.6432]]),
+      crPath([[12.9760,77.6312],[12.9758,77.6408],[12.9756,77.6486]]),
+      crPath([[12.9736,77.6312],[12.9736,77.6408],[12.9734,77.6492]]),
+      crPath([[12.9718,77.6316],[12.9718,77.6358],[12.9716,77.6408],[12.9714,77.6488]]),
+      crPath([[12.9692,77.6322],[12.9690,77.6408],[12.9688,77.6486]]),
+      crPath([[12.9658,77.6326],[12.9656,77.6406],[12.9654,77.6468]]),
+      crPath([[12.9790,77.5944],[12.9762,77.5924],[12.9728,77.5930],[12.9708,77.5952]]),
+      crPath([[12.9798,77.6108],[12.9802,77.6152]]),
+      crPath([[12.9768,77.6248],[12.9742,77.6272],[12.9718,77.6296]]),
+      crPath([[12.9826,77.6382],[12.9826,77.6448]]),
+      crPath([[12.9936,77.5978],[12.9942,77.6088],[12.9940,77.6194]]),
+    ];
+
+    const ROUTE = lineP([
+      [12.9845,77.5992],[12.9802,77.5994],[12.9756,77.5994],[12.9756,77.6042],[12.9755,77.6068],
+      [12.9751,77.6114],[12.9736,77.6168],[12.9726,77.6202],[12.9762,77.6238],[12.9784,77.6288],
+      [12.9785,77.6348],[12.9784,77.6358],[12.9742,77.6358],[12.9718,77.6358],[12.9716,77.6408],[12.9690,77.6408],
+    ]);
+
     const STOPS = [
-      { id: 1, name: 'Champaca Bookstore', time: '4:00 PM', cost: '₹180 per person', hop: '14 min by metro', x: 185, y: 255, why: 'Quiet reading room overlooking Queens Road greenery.', try: 'Filter coffee and lemon loaf', info: 'Edward Road · Open till 8:00 PM' },
-      { id: 2, name: 'Araku Coffee', time: '5:30 PM', cost: '₹340 per person', hop: '5 min walk', x: 735, y: 235, closed: true, why: 'Sunlit upstairs seating with room for four to talk comfortably.', try: 'Cold brew · Almond croissant · Pour-over', info: '12th Main Road · Open till 11:00 PM' },
-      { id: 3, name: 'Burma Burma', time: '7:15 PM', cost: '₹800 per person', hop: null, x: 832, y: 295, why: 'Warm evening dining right on 100 Feet Road.', try: 'Oh No Khowsuey · Lotus stem', info: '100 Feet Road · Open till 10:30 PM' },
+      { id: 1, name: 'Champaca Bookstore', time: '4:00 PM', cost: '₹180 per person', hop: '14 min by metro', u: 0.22, tint: '#F8EEDC', ll: [12.9845,77.5992], why: 'Quiet reading room overlooking Queens Road greenery.', try: 'Filter coffee and lemon loaf', info: 'Edward Road · Open till 8:00 PM' },
+      { id: 2, name: 'Araku Coffee', time: '5:30 PM', cost: '₹340 per person', hop: '5 min walk', u: 0.50, tint: '#F6EFE6', ll: [12.9718,77.6358], closed: true, why: 'Sunlit upstairs seating with room for four to talk comfortably.', try: 'Cold brew · Almond croissant · Pour-over', info: '12th Main Road · Open till 11:00 PM' },
+      { id: 3, name: 'Burma Burma', time: '7:15 PM', cost: '₹800 per person', hop: null, u: 0.78, tint: '#F3E4D6', ll: [12.9690,77.6408], why: 'Warm evening dining right on 100 Feet Road.', try: 'Oh No Khowsuey · Lotus stem', info: '100 Feet Road · Open till 10:30 PM' },
     ];
+    const STOP_PTS = STOPS.map(s => ({ ...s, pt: proj(...s.ll) }));
+    const LABELS = [['Cubbon Park', ...proj(12.9742, 77.5936)], ['MG Road metro', ...proj(12.9755, 77.6068)], ['100 Feet Road', ...proj(12.9768, 77.6408)]];
+
+    // 36 dots for "City wakes up" choreography
     const WAKE_DOTS = Array.from({ length: 36 }, (_, i) => {
-      const cluster = i < 12 ? [185, 290] : i < 24 ? [475, 325] : [785, 255];
-      const ang = (i * 1.9) % (Math.PI * 2);
-      const rad = 28 + (i % 5) * 18;
-      return {
-        x: Math.round(cluster[0] + Math.cos(ang) * rad),
-        y: Math.round(cluster[1] + Math.sin(ang) * rad * 0.7),
-        dx: Math.round(-Math.cos(ang) * 18),
-        dy: Math.round(-Math.sin(ang) * 14),
-        delay: ((i % 9) * 0.24).toFixed(2),
-      };
+      const target = STOP_PTS[i < 12 ? 0 : i < 24 ? 1 : 2].pt;
+      const isChosen = (i === 0 || i === 12 || i === 24);
+      const ang = i * 2.1;
+      const rad = isChosen ? 0 : 38 + (i % 6) * 26;
+      const sx = target[0] + Math.cos(ang) * rad;
+      const sy = target[1] + Math.sin(ang) * rad * 0.75;
+      const cx = target[0] + Math.cos(ang) * (isChosen ? 0 : 12 + (i % 3) * 8);
+      const cy = target[1] + Math.sin(ang) * (isChosen ? 0 : 10 + (i % 3) * 7);
+      return { i, sx: sx.toFixed(1), sy: sy.toFixed(1), dx: (cx - sx).toFixed(1), dy: (cy - sy).toFixed(1), isChosen, chosenIdx: i===0?0:i===12?1:2 };
     });
 
-    function bengaluruMapSVG({ viewBox = '30 85 890 420', route = true, pins = true, dots = false, labels = true, animate = false, h = '100%' } = {}) {
-      const pinStroke = state.night ? '#0F1014' : '#FFF8F0';
+    function mapSVG({ vb = '120 140 760 400', route = true, pins = true, dots = false, labels = true, animate = false, h = '100%' } = {}) {
+      const pinText = state.night ? '#0F1014' : '#FFF8F0';
       return `
-        <svg viewBox="${viewBox}" preserveAspectRatio="xMidYMid slice" style="width:100%;height:${h};display:block;background:var(--land)">
-          ${BLR_PARKS.map(d => `<path d="${d}" fill="var(--park)"/>`).join('')}
-          ${BLR_WATER.map(d => `<path d="${d}" fill="var(--water)"/>`).join('')}
-          ${BLR_MINOR.map(d => `<path d="${d}" fill="none" stroke="var(--road)" stroke-width="2.4" stroke-linecap="round"/>`).join('')}
-          ${BLR_MAJOR.map(d => `<path d="${d}" fill="none" stroke="var(--road-case)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
-          ${BLR_MAJOR.map(d => `<path d="${d}" fill="none" stroke="var(--road)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
-          ${dots ? WAKE_DOTS.map(d => `<circle class="wake-dot" cx="${d.x}" cy="${d.y}" r="6" fill="var(--ink)" style="--dx:${d.dx}px;--dy:${d.dy}px;animation-delay:${d.delay}s"/>`).join('') + STOPS.map(s => `<circle class="halo-pulse" cx="${s.x}" cy="${s.y}" r="28" fill="var(--accent)"/>`).join('') : ''}
-          ${route ? `<path d="${BLR_ROUTE}" class="${animate ? 'ink-route' : ''}" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
-          ${labels ? `
-            <text x="150" y="342" text-anchor="middle" font-size="18" font-weight="600" fill="var(--label-ink)" stroke="var(--land)" stroke-width="5" paint-order="stroke">Cubbon Park</text>
-            <text x="385" y="382" text-anchor="middle" font-size="18" font-weight="600" fill="var(--label-ink)" stroke="var(--land)" stroke-width="5" paint-order="stroke">MG Road metro</text>
-            <text x="832" y="138" text-anchor="middle" font-size="18" font-weight="600" fill="var(--label-ink)" stroke="var(--land)" stroke-width="5" paint-order="stroke">100 Feet Road</text>
-          ` : ''}
-          ${pins ? STOPS.map((s, idx) => `
-            <g class="${animate ? 'pin-drop' : ''}" style="${animate ? `animation-delay:${0.35 + idx * 0.55}s` : ''}">
-              <circle cx="${s.x}" cy="${s.y}" r="22" fill="var(--accent)"/>
-              <text x="${s.x}" y="${s.y + 7}" text-anchor="middle" font-size="20" font-weight="700" fill="${pinStroke}">${s.id}</text>
+        <svg viewBox="${vb}" preserveAspectRatio="xMidYMid slice" style="width:100%;height:${h};display:block;background:var(--land)">
+          ${PARKS.map(d => `<path d="${d}" fill="var(--park)"/>`).join('')}
+          ${WATERS.map(d => `<path d="${d}" fill="var(--water)"/>`).join('')}
+          ${ISLANDS.map(d => `<path d="${d}" fill="var(--park)"/>`).join('')}
+          ${MINORS.map(d => `<path d="${d}" fill="none" stroke="var(--road)" stroke-width="2.2" stroke-linecap="round"/>`).join('')}
+          ${MAJORS.map(d => `<path d="${d}" fill="none" stroke="var(--road-case)" stroke-width="7.8" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
+          ${MAJORS.map(d => `<path d="${d}" fill="none" stroke="var(--road)" stroke-width="4.4" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
+          ${dots ? WAKE_DOTS.map(d => `<circle class="wake-dot" data-i="${d.i}" data-chosen="${d.isChosen?1:0}" data-dx="${d.dx}" data-dy="${d.dy}" cx="${d.sx}" cy="${d.sy}" r="${d.isChosen?7:5}" fill="var(--ink)"/>`).join('') +
+            STOP_PTS.map((s, idx) => `<circle class="wake-halo" data-h="${idx}" cx="${s.pt[0]}" cy="${s.pt[1]}" r="26" fill="var(--accent)"/>`).join('') : ''}
+          ${route ? `<path d="${ROUTE}" class="${animate ? 'ink-route' : ''}" fill="none" stroke="var(--accent)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+          ${labels ? LABELS.map(([lbl, lx, ly]) => `<text x="${lx}" y="${lbl==='MG Road metro'?ly+22:lbl==='100 Feet Road'?ly-12:ly+5}" text-anchor="middle" font-size="15" font-weight="600" fill="var(--label-ink)" stroke="var(--land)" stroke-width="4.5" paint-order="stroke">${lbl}</text>`).join('') : ''}
+          ${pins ? STOP_PTS.map((s, idx) => `
+            <g class="${animate ? 'pin-drop' : ''}" style="${animate ? `animation-delay:${0.25 + idx * 0.62}s` : ''}">
+              <circle cx="${s.pt[0]}" cy="${s.pt[1]}" r="20" fill="var(--accent)"/>
+              <text x="${s.pt[0]}" y="${s.pt[1] + 5.5}" text-anchor="middle" font-size="17" font-weight="700" fill="${pinText}">${s.id}</text>
             </g>
           `).join('') : ''}
         </svg>`;
     }
 
-    function sunArcHTML(u = 0.22, labelLeft = '4:00 PM', labelRight = '9:00 PM') {
+    function sunArcHTML(u = state.sunU) {
       const x0 = 28, mid = 195, x1 = 362;
       const sx = (1-u)**2*x0 + 2*(1-u)*u*mid + u**2*x1;
       const sy = (1-u)**2*62 + 2*(1-u)*u*(-10) + u**2*62;
@@ -379,43 +453,173 @@
         const ty = (1-t)**2*62 + 2*(1-t)*t*(-10) + t**2*62;
         return `<line x1="${tx.toFixed(1)}" y1="${(ty-3).toFixed(1)}" x2="${tx.toFixed(1)}" y2="${(ty+3).toFixed(1)}" stroke="var(--ink)" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>`;
       }).join('');
-      const body = state.night
-        ? `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="#F3ECE3"/><circle cx="${(sx+3.5).toFixed(1)}" cy="${(sy-2).toFixed(1)}" r="6.5" fill="var(--evening)"/>`
-        : `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="var(--sun)"/>`;
+      const orb = state.night
+        ? `<circle id="sunOrb" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="#F3ECE3"/><circle id="moonCut" cx="${(sx+3.5).toFixed(1)}" cy="${(sy-2).toFixed(1)}" r="6.5" fill="var(--evening)"/>`
+        : `<circle id="sunOrb" cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="var(--sun)"/>`;
       return `
-        <div class="w-full h-[80px] relative" style="background:var(--evening);transition:background 300ms ease">
-          <svg viewBox="0 0 390 80" class="w-full h-full">
+        <div id="sunHero" style="width:100%;height:80px;position:relative;flex-shrink:0;background:${state.night?'#0F1014':state.sunTint};transition:background 300ms ease">
+          <svg viewBox="0 0 390 80" style="width:100%;height:100%;display:block">
             <path d="M28,62 Q195,-10 362,62" fill="none" stroke="var(--ink)" stroke-opacity="0.30" stroke-width="1.5"/>
-            ${ticks}
-            ${body}
+            ${ticks}${orb}
           </svg>
-          <span class="absolute left-7 bottom-1.5 text-[11px] font-medium" style="color:var(--muted)">${state.night ? '8:00 PM' : labelLeft}</span>
-          <span class="absolute right-7 bottom-1.5 text-[11px] font-medium" style="color:var(--muted)">${state.night ? '12:00 AM' : labelRight}</span>
+          <span style="position:absolute;left:28px;bottom:6px;font-size:11px;font-weight:500;color:var(--muted)">${state.night?'8:00 PM':'4:00 PM'}</span>
+          <span style="position:absolute;right:28px;bottom:6px;font-size:11px;font-weight:500;color:var(--muted)">${state.night?'12:00 AM':'9:00 PM'}</span>
         </div>`;
     }
 
     function timelineHTML({ showClosed = true, animate = false } = {}) {
+      return `<div class="timeline">${STOP_PTS.map((s, idx) => `
+        <div class="stop-row ${animate ? 'row-rise' : ''}" data-stop-idx="${idx}" style="${animate ? `animation-delay:${0.3 + idx * 0.62}s` : ''}" onclick="openStop(${s.id})">
+          <div class="stop-pin">${s.id}</div>
+          <div style="font-size:17px;font-weight:600">${s.name}</div>
+          <div style="font-size:15px;color:var(--muted);margin-top:2px">${s.time} · ${s.cost}</div>
+          ${showClosed && s.closed ? `
+            <div style="display:flex;align-items:center;gap:8px;margin-top:6px;font-size:13px">
+              <span>Closes at 6 PM today.</span>
+              <button style="color:var(--accent);background:none;border:none;font-weight:600;cursor:pointer;min-height:44px;padding:0 4px" onclick="event.stopPropagation();this.parentNode.innerHTML='Swapped to Third Wave Coffee on 12th Main Road (open till 11 PM).'">Swap it</button>
+            </div>` : ''}
+          ${s.hop ? `<div style="font-size:13px;color:var(--muted);font-weight:500;margin-top:8px">${s.hop}</div>` : ''}
+        </div>`).join('')}</div>`;
+    }
+
+    let wakeTimer = null;
+    function stopWakeLoop() { if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; } }
+    function startWakeLoop() {
+      stopWakeLoop();
+      if (state.view !== 'm02' || state.reduced) {
+        if (state.view === 'm02') {
+          document.querySelectorAll('.wake-dot').forEach(el => {
+            const c = el.dataset.chosen === '1';
+            el.style.opacity = c ? '1' : '0';
+            if (c) el.setAttribute('fill', 'var(--accent)');
+          });
+          document.querySelectorAll('.wake-halo').forEach(el => { el.style.opacity = '0.32'; el.style.transform = 'scale(1.1)'; });
+        }
+        return;
+      }
+      const dots = [...document.querySelectorAll('.wake-dot')];
+      const halos = [...document.querySelectorAll('.wake-halo')];
+      const captions = ['Finding open places near MG Road and Indiranagar', 'Checking which cafes are open at 4', 'Ordering stops so you never backtrack'];
+      let cycle = 0;
+
+      const runCycle = () => {
+        if (state.view !== 'm02') return;
+        const capEl = document.getElementById('wakeCaption');
+        if (capEl) capEl.textContent = captions[cycle % captions.length];
+        cycle++;
+        // Phase 0: reset
+        dots.forEach(d => {
+          d.style.transition = 'none';
+          d.style.opacity = '0';
+          d.style.transform = 'translate(0, 0)';
+          d.setAttribute('fill', 'var(--ink)');
+        });
+        halos.forEach(h => { h.style.opacity = '0'; h.style.transform = 'scale(0.6)'; });
+
+        // Phase 1: 36 dots fade in one by one (40ms apart = 1440ms)
+        dots.forEach((d, idx) => {
+          setTimeout(() => {
+            if (state.view !== 'm02') return;
+            d.style.transition = 'opacity 260ms ease, transform 1500ms cubic-bezier(0.22, 1, 0.36, 1), fill 320ms ease';
+            d.style.opacity = '0.52';
+          }, idx * 40);
+        });
+        // Phase 2: drift into 3 clusters over 1.5s
+        wakeTimer = setTimeout(() => {
+          dots.forEach(d => { d.style.transform = `translate(${d.dataset.dx}px, ${d.dataset.dy}px)`; });
+          // Phase 3: fade unchosen out, chosen 3 glow terracotta
+          wakeTimer = setTimeout(() => {
+            dots.forEach(d => {
+              if (d.dataset.chosen === '1') {
+                d.style.opacity = '1';
+                d.setAttribute('fill', 'var(--accent)');
+              } else {
+                d.style.opacity = '0';
+              }
+            });
+            halos.forEach(h => { h.style.opacity = '0.35'; h.style.transform = 'scale(1.18)'; });
+            // Repeat gently after a calm pause
+            wakeTimer = setTimeout(runCycle, 1600);
+          }, 1550);
+        }, 1480);
+      };
+      runCycle();
+    }
+
+    function wireChipRipples() {
+      document.querySelectorAll('.chip').forEach(btn => {
+        btn.addEventListener('pointerdown', (e) => {
+          btn.classList.add('pressing');
+          if (!state.reduced) {
+            const rect = btn.getBoundingClientRect();
+            const r = document.createElement('span');
+            r.className = 'ripple';
+            r.style.left = `${e.clientX - rect.left}px`;
+            r.style.top = `${e.clientY - rect.top}px`;
+            btn.appendChild(r);
+            setTimeout(() => r.remove(), 190);
+          }
+          setTimeout(() => btn.classList.remove('pressing'), 160);
+        });
+      });
+    }
+
+    function wireMovingSun() {
+      const scroller = document.getElementById('planScroller');
+      if (!scroller || state.reduced) return;
+      scroller.addEventListener('scroll', () => {
+        const rows = [...scroller.querySelectorAll('.stop-row')];
+        if (!rows.length) return;
+        const sTop = scroller.getBoundingClientRect().top + 80;
+        let nearest = STOP_PTS[0], best = Infinity;
+        rows.forEach((el, i) => {
+          const d = Math.abs(el.getBoundingClientRect().top - sTop);
+          if (d < best) { best = d; nearest = STOP_PTS[i]; }
+        });
+        const u = nearest.u;
+        const x0 = 28, mid = 195, x1 = 362;
+        const sx = (1-u)**2*x0 + 2*(1-u)*u*mid + u**2*x1;
+        const sy = (1-u)**2*62 + 2*(1-u)*u*(-10) + u**2*62;
+        const orb = document.getElementById('sunOrb');
+        const cut = document.getElementById('moonCut');
+        const hero = document.getElementById('sunHero');
+        if (orb) { orb.setAttribute('cx', sx.toFixed(1)); orb.setAttribute('cy', sy.toFixed(1)); }
+        if (cut) { cut.setAttribute('cx', (sx+3.5).toFixed(1)); cut.setAttribute('cy', (sy-2).toFixed(1)); }
+        if (hero && !state.night) { hero.style.background = nearest.tint; }
+        const frame = document.getElementById('planPhone');
+        if (frame && !state.night) { frame.style.background = nearest.tint; }
+      }, { passive: true });
+    }
+
+    function planCardInner(animate = true) {
       return `
-        <div class="timeline-spine space-y-5">
-          ${STOPS.map((s, idx) => `
-            <div class="relative cursor-pointer ${animate ? 'row-rise' : ''}" style="${animate ? `animation-delay:${0.4 + idx * 0.55}s` : ''}" onclick="openStop(${s.id})">
-              <div class="stop-pin">${s.id}</div>
-              <div class="text-[17px] font-semibold leading-tight">${s.name}</div>
-              <div class="text-[15px] mt-0.5" style="color:var(--muted)">${s.time} · ${s.cost}</div>
-              ${showClosed && s.closed ? `
-                <div class="flex items-center gap-2 mt-1.5 text-[13px]">
-                  <span>Closes at 6 PM today.</span>
-                  <button class="font-semibold underline-offset-2 hover:underline" style="color:var(--accent);background:none;border:none;cursor:pointer;padding:0" onclick="event.stopPropagation();alert('Swapped to Third Wave Coffee on 12th Main Road (open till 11 PM).')">Swap it</button>
-                </div>` : ''}
-              ${s.hop ? `<div class="text-[13px] mt-2 font-medium" style="color:var(--muted)">${s.hop}</div>` : ''}
-            </div>
-          `).join('')}
+        ${sunArcHTML(0.22)}
+        <div id="planScroller" class="phone-scroll">
+          <div class="px24" style="padding-top:12px;padding-bottom:12px">
+            <h1 class="serif" style="font-size:26px;font-weight:600;line-height:1.18">${state.night ? 'A night in Indiranagar' : 'An evening in Indiranagar'}</h1>
+            <p style="font-size:13.5px;color:var(--muted);margin-top:4px">${state.night ? 'Tonight · 8:00 PM to 12:00 AM · ₹1,320 per person' : 'Today · 4:00 to 9:00 PM · ₹1,320 of ₹1,500 per person'}</p>
+          </div>
+          <div class="px24">
+            <div style="width:100%;height:180px;border-radius:12px;overflow:hidden">${mapSVG({ animate })}</div>
+          </div>
+          <div class="px24" style="padding-top:20px;padding-bottom:120px">
+            ${timelineHTML({ showClosed: !state.night, animate })}
+            <p style="font-size:12px;color:var(--muted);margin-top:36px;padding-top:20px;border-top:1px solid var(--divider)">Scroll to watch the ${state.night ? 'moon' : 'sun'} glide along the arc to each stop time.</p>
+            <div style="height:260px"></div>
+          </div>
+        </div>
+        <div style="position:relative;height:112px;flex-shrink:0">
+          ${mapSVG({ pins: false, labels: false, vb: '160 280 680 220' })}
+          <div class="glass" style="position:absolute;left:24px;right:24px;bottom:24px;height:66px;padding:0 10px;display:flex;align-items:center;gap:10px">
+            <button class="btn-secondary" style="flex:1" onclick="go('m05')">Refine</button>
+            <button class="btn-primary" style="flex:1.5" onclick="go('m08')">Share plan</button>
+          </div>
         </div>`;
     }
 
     function render() {
+      stopWakeLoop();
       document.body.classList.toggle('night', state.night);
-      document.body.classList.toggle('night-shell', state.night);
       document.body.classList.toggle('reduced', state.reduced);
       document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
       document.getElementById('toggleNight').classList.toggle('on', state.night);
@@ -425,230 +629,185 @@
 
       if (state.view === 'm01') {
         stage.innerHTML = `
-          <div class="phone-frame flex flex-col justify-between p-6">
-            <div>
-              <div class="serif text-[22px] font-bold mb-6">outplan</div>
-              <h1 class="serif text-[34px] font-semibold leading-tight">Where and when?</h1>
-              <p class="text-[15px] mt-1 mb-6" style="color:var(--muted)">Tell us a little. We'll plan the rest.</p>
-
-              <div class="mb-4">
-                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">City</div>
-                <div class="flex flex-wrap gap-2">
-                  ${['Bengaluru','Mumbai','Delhi NCR','Other...'].map(c => `<button class="chip ${state.city===c?'active':''}" onclick="state.city='${c}';state.cityError=(c==='Other...');render()">${c}</button>`).join('')}
-                </div>
-                ${state.cityError ? `
-                  <div class="flex items-center gap-2 mt-2.5 text-[13px]">
-                    <span>Pondicherry isn't mapped yet.</span>
-                    <button style="color:var(--accent);background:none;border:none;font-weight:600;cursor:pointer" onclick="state.city='Bengaluru';state.cityError=false;render()">Try another city</button>
-                  </div>` : ''}
+          <div class="phone" style="height:908px">
+            <div class="p24 phone-scroll" style="display:flex;flex-direction:column;gap:18px">
+              <div class="serif" style="font-size:22px;font-weight:700">outplan</div>
+              <div>
+                <h1 class="serif" style="font-size:34px;font-weight:600;line-height:1.1">Where and when?</h1>
+                <p style="font-size:15px;color:var(--muted);margin-top:4px">Tell us a little. We'll plan the rest.</p>
               </div>
-
-              <div class="mb-4">
-                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">When</div>
-                <div class="flex flex-wrap gap-2">
-                  ${['Today, 4 PM','Tomorrow','Weekend'].map(w => `<button class="chip ${state.when===w?'active':''}" onclick="state.when='${w}';render()">${w}</button>`).join('')}
-                </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px">City</div>
+                <div class="row">${['Bengaluru','Mumbai','Delhi NCR','Other...'].map(c => `<button class="chip ${state.city===c?'active':''}" onclick="state.city='${c}';state.cityError=(c==='Other...');setTimeout(render,170)">${c}</button>`).join('')}</div>
+                ${state.cityError ? `<div style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px"><span>Pondicherry isn't mapped yet.</span><button style="color:var(--accent);background:none;border:none;font-weight:600;cursor:pointer;min-height:44px" onclick="state.city='Bengaluru';state.cityError=false;render()">Try another city</button></div>` : ''}
               </div>
-
-              <div class="mb-4">
-                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">Who</div>
-                <div class="flex flex-wrap gap-2">
-                  ${['4 friends','Couple','Just me'].map(w => `<button class="chip ${state.who===w?'active':''}" onclick="state.who='${w}';render()">${w}</button>`).join('')}
-                </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px">When</div>
+                <div class="row">${['Today, 4 PM','Tomorrow','Weekend'].map(w => `<button class="chip ${state.when===w?'active':''}" onclick="state.when='${w}';setTimeout(render,170)">${w}</button>`).join('')}</div>
               </div>
-
-              <div class="mb-4">
-                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">Budget and mood</div>
-                <div class="flex flex-wrap gap-2">
-                  <button class="chip active">₹1,500 per person</button>
-                  <button class="chip">Other...</button>
-                  <button class="chip">Relaxed</button>
-                </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px">Who</div>
+                <div class="row">${['4 friends','Couple','Just me'].map(w => `<button class="chip ${state.who===w?'active':''}" onclick="state.who='${w}';setTimeout(render,170)">${w}</button>`).join('')}</div>
+              </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px">Budget</div>
+                <div class="row">${['₹1,500 per person','Other budget...'].map(b => `<button class="chip ${state.budget===b?'active':''}" onclick="state.budget='${b}';setTimeout(render,170)">${b}</button>`).join('')}</div>
+              </div>
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--muted);margin-bottom:8px">Mood</div>
+                <div class="row">${['Relaxed','Great food','Quiet cafes'].map(m => `<button class="chip ${state.mood===m?'active':''}" onclick="state.mood='${m}';setTimeout(render,170)">${m}</button>`).join('')}</div>
               </div>
             </div>
-
-            <div class="pt-4 border-t" style="border-color:var(--divider)">
-              <button class="btn-primary w-full h-[52px] text-[15px]" onclick="go('m02')">Plan our evening</button>
+            <div style="padding:16px 24px 24px;border-top:1px solid var(--divider)">
+              <button class="btn-primary" style="width:100%;height:52px" onclick="go('m02')">Plan our evening</button>
             </div>
           </div>`;
       } else if (state.view === 'm02') {
         stage.innerHTML = `
-          <div class="phone-frame flex flex-col">
-            <div class="relative h-[716px]">
-              ${bengaluruMapSVG({ route: false, pins: false, dots: true })}
-              <div class="glass-day-night absolute top-10 left-6 right-6 h-12 flex items-center justify-center text-[14px] font-semibold">
-                Today · 4 friends · ₹1,500 per person
+          <div class="phone">
+            <div style="position:relative;height:716px">
+              ${mapSVG({ route: false, pins: false, dots: true })}
+              <div class="glass" style="position:absolute;top:40px;left:24px;right:24px;height:48px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600">
+                Today · ${state.who} · ${state.budget}
               </div>
             </div>
-            <div class="p-6 text-center" style="background:var(--paper)">
-              <div class="serif text-[19px] font-semibold">Checking which cafes are open at 4</div>
-              <div class="w-40 h-1 rounded-full mx-auto mt-3" style="background:var(--divider)">
-                <div class="h-full w-2/3 rounded-full" style="background:var(--accent)"></div>
+            <div style="padding:20px 24px 24px;text-align:center;background:var(--paper)">
+              <div id="wakeCaption" class="serif" style="font-size:19px;font-weight:600">Checking which cafes are open at 4</div>
+              <div style="width:160px;height:4px;border-radius:2px;margin:12px auto 0;background:var(--divider);overflow:hidden">
+                <div style="height:100%;width:66%;border-radius:2px;background:var(--accent)"></div>
               </div>
-              <button class="mt-4 text-[13px] font-semibold min-h-[44px] px-4" style="color:var(--muted);background:none;border:none;cursor:pointer" onclick="go('m03')">Skip</button>
+              <button style="margin-top:12px;font-size:13px;font-weight:600;min-height:44px;padding:0 16px;color:var(--muted);background:none;border:none;cursor:pointer" onclick="go('m03')">Skip</button>
             </div>
           </div>`;
+        startWakeLoop();
       } else if (state.view === 'm03') {
-        stage.innerHTML = `
-          <div class="phone-frame flex flex-col" style="min-height:864px">
-            ${sunArcHTML(state.sunProgress)}
-            <div class="px-6 pt-3 pb-3">
-              <h1 class="serif text-[28px] font-semibold leading-tight">${state.night ? 'A night in Indiranagar' : 'An evening in Indiranagar'}</h1>
-              <p class="text-[14px] mt-1" style="color:var(--muted)">${state.night ? 'Tonight · 8:00 PM to 12:00 AM · ₹1,320 per person' : 'Today · 4:00 to 9:00 PM · ₹1,320 of ₹1,500 per person'}</p>
-            </div>
-            <div class="px-6">
-              <div class="w-full h-[176px] rounded-[12px] overflow-hidden">
-                ${bengaluruMapSVG({ animate: true })}
-              </div>
-            </div>
-            <div class="px-6 pt-5 pb-6 flex-1">
-              ${timelineHTML({ showClosed: !state.night, animate: true })}
-            </div>
-            <div class="relative h-[108px] mt-auto">
-              ${bengaluruMapSVG({ pins: false, labels: false, viewBox: '40 210 880 220' })}
-              <div class="glass-day-night absolute left-6 right-6 bottom-6 h-[66px] px-2.5 flex items-center gap-2.5">
-                <button class="btn-secondary flex-1" onclick="go('m05')">Refine</button>
-                <button class="btn-primary flex-[1.5]" onclick="go('m08')">Share plan</button>
-              </div>
-            </div>
-          </div>`;
+        stage.innerHTML = `<div id="planPhone" class="phone">${planCardInner(true)}</div>`;
+        wireMovingSun();
       } else if (state.view === 'm04') {
-        const stop = STOPS.find(s => s.id === state.selectedStop) || STOPS[1];
+        const stop = STOP_PTS.find(s => s.id === state.selectedStop) || STOP_PTS[1];
         stage.innerHTML = `
-          <div class="phone-frame relative" style="height:844px">
-            <div class="absolute inset-0">${bengaluruMapSVG({ viewBox: '420 80 540 520' })}</div>
-            <div class="glass-day-night sheet-rise absolute left-3 right-3 bottom-4 p-5">
-              <div class="w-10 h-1 rounded-full mx-auto mb-3" style="background:var(--divider)"></div>
-              <div class="flex items-center justify-between mb-3">
-                <span class="text-[13px] font-semibold" style="color:var(--accent)">Stop ${stop.id} of 3</span>
-                <button class="text-[14px] font-semibold min-h-[44px] px-2" style="color:var(--ink);background:none;border:none;cursor:pointer" onclick="go('m03')">Close</button>
+          <div class="phone">
+            <div style="position:absolute;inset:0">${mapSVG({ vb: '560 220 340 420' })}</div>
+            <div class="glass glass-sheet-anim" style="position:absolute;left:12px;right:12px;bottom:16px;padding:20px">
+              <div style="width:40px;height:4px;border-radius:2px;margin:0 auto 12px;background:var(--divider)"></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+                <span style="font-size:13px;font-weight:600;color:var(--accent)">Stop ${stop.id} of 3</span>
+                <button style="font-size:14px;font-weight:600;min-height:44px;padding:0 8px;color:var(--ink);background:none;border:none;cursor:pointer" onclick="go('m03')">Close</button>
               </div>
-              <div class="w-full h-[148px] rounded-[12px] flex flex-col items-center justify-center mb-4 border" style="background:var(--land);border-color:var(--divider)">
-                <span class="text-[13px] font-medium" style="color:var(--muted)">Venue photo</span>
+              <div style="width:100%;height:148px;border-radius:12px;display:flex;align-items:center;justify-content:center;margin-bottom:16px;background:var(--land);border:1px solid var(--divider);color:var(--muted);font-size:13px">Venue photo</div>
+              <h2 class="serif" style="font-size:28px;font-weight:600">${stop.name}</h2>
+              <p style="font-size:15px;color:var(--muted);margin:4px 0 16px">${stop.time} · ${stop.cost}</p>
+              <div style="display:flex;flex-direction:column;gap:12px;font-size:14px;margin-bottom:20px">
+                <div><div style="font-size:12px;font-weight:600;color:var(--muted)">Why it fits</div><div>${stop.why}</div></div>
+                <div><div style="font-size:12px;font-weight:600;color:var(--muted)">What to try</div><div>${stop.try}</div></div>
+                <div><div style="font-size:12px;font-weight:600;color:var(--muted)">Getting there and hours</div><div>${stop.info}</div></div>
               </div>
-              <h2 class="serif text-[28px] font-semibold">${stop.name}</h2>
-              <p class="text-[15px] mt-1 mb-4" style="color:var(--muted)">${stop.time} · ${stop.cost}</p>
-              <div class="space-y-3 text-[14px] mb-5">
-                <div><div class="text-[12px] font-semibold" style="color:var(--muted)">Why it fits</div><div>${stop.why}</div></div>
-                <div><div class="text-[12px] font-semibold" style="color:var(--muted)">What to try</div><div>${stop.try}</div></div>
-                <div><div class="text-[12px] font-semibold" style="color:var(--muted)">Getting there and hours</div><div>${stop.info}</div></div>
-              </div>
-              <div class="flex gap-2.5">
-                <button class="btn-secondary flex-1" onclick="go('m03')">Swap this stop</button>
-                <button class="btn-primary flex-1" onclick="go('m03')">Open in Maps</button>
+              <div style="display:flex;gap:10px">
+                <button class="btn-secondary" style="flex:1" onclick="go('m03')">Swap this stop</button>
+                <button class="btn-primary" style="flex:1" onclick="go('m03')">Open in Maps</button>
               </div>
             </div>
           </div>`;
       } else if (state.view === 'm05') {
         stage.innerHTML = `
-          <div class="phone-frame relative" style="height:844px">
-            <div class="absolute inset-0">${bengaluruMapSVG({ viewBox: '60 60 860 780' })}</div>
-            <div class="glass-day-night sheet-rise absolute left-3 right-3 bottom-4 p-5">
-              <div class="w-10 h-1 rounded-full mx-auto mb-3" style="background:var(--divider)"></div>
-              <div class="flex items-center justify-between mb-4">
-                <h2 class="serif text-[24px] font-semibold">Change one thing</h2>
-                <button class="text-[14px] font-semibold min-h-[44px] px-2" style="color:var(--ink);background:none;border:none;cursor:pointer" onclick="go('m03')">Close</button>
+          <div class="phone">
+            <div style="position:absolute;inset:0">${mapSVG({ vb: '100 100 820 640' })}</div>
+            <div class="glass glass-sheet-anim" style="position:absolute;left:12px;right:12px;bottom:16px;padding:20px">
+              <div style="width:40px;height:4px;border-radius:2px;margin:0 auto 12px;background:var(--divider)"></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+                <h2 class="serif" style="font-size:24px;font-weight:600">Change one thing</h2>
+                <button style="font-size:14px;font-weight:600;min-height:44px;padding:0 8px;color:var(--ink);background:none;border:none;cursor:pointer" onclick="go('m03')">Close</button>
               </div>
-              <div class="flex flex-wrap gap-2 mb-4">
-                <button class="chip active">Make it cheaper</button>
-                <button class="chip">More food</button>
-                <button class="chip">Start later</button>
-                <button class="chip">Quieter spots</button>
+              <div class="row mb16">
+                <button class="chip active">Make it cheaper</button><button class="chip">More food</button><button class="chip">Start later</button><button class="chip">Quieter spots</button>
               </div>
-              <input placeholder="Or say it in your own words..." class="w-full h-12 rounded-full px-4 mb-4 text-[14px] bg-transparent border" style="border-color:var(--outline);color:var(--ink)" />
-              <button class="btn-primary w-full h-[52px]" onclick="go('m03')">Update plan</button>
+              <input placeholder="Or say it in your own words..." style="width:100%;height:48px;border-radius:24px;padding:0 16px;margin-bottom:16px;font-size:14px;background:transparent;border:1.5px solid var(--outline);color:var(--ink)" />
+              <button class="btn-primary" style="width:100%;height:52px" onclick="go('m03')">Update plan</button>
             </div>
           </div>`;
       } else if (state.view === 'm07') {
         stage.innerHTML = `
-          <div class="phone-frame flex flex-col" style="min-height:864px">
+          <div class="phone">
             ${sunArcHTML(0.22)}
-            <div class="px-6 pt-3 pb-3">
-              <div class="text-[13px] font-semibold" style="color:var(--accent)">Ankit shared a plan</div>
-              <h1 class="serif text-[28px] font-semibold leading-tight mt-0.5">An evening in Indiranagar</h1>
-              <p class="text-[14px] mt-1" style="color:var(--muted)">Today · 4:00 to 9:00 PM · ₹1,320 per person</p>
+            <div class="px24" style="padding-top:12px;padding-bottom:12px">
+              <div style="font-size:13px;font-weight:600;color:var(--accent)">Ankit shared a plan</div>
+              <h1 class="serif" style="font-size:26px;font-weight:600;line-height:1.18">An evening in Indiranagar</h1>
+              <p style="font-size:13.5px;color:var(--muted);margin-top:4px">Today · 4:00 to 9:00 PM · ₹1,320 per person</p>
             </div>
-            <div class="px-6">
-              <div class="w-full h-[176px] rounded-[12px] overflow-hidden">${bengaluruMapSVG()}</div>
-            </div>
-            <div class="px-6 pt-5 pb-4 flex-1">
+            <div class="px24"><div style="width:100%;height:180px;border-radius:12px;overflow:hidden">${mapSVG()}</div></div>
+            <div class="px24 phone-scroll" style="padding-top:20px;padding-bottom:16px">
               ${timelineHTML({ showClosed: false })}
-              <p class="text-[12px] text-center mt-5" style="color:var(--muted)">Hours and prices checked today. Estimates may vary.</p>
+              <p style="font-size:12px;color:var(--muted);text-align:center;margin-top:20px">Hours and prices checked today. Estimates may vary.</p>
             </div>
-            <div class="relative h-[108px] mt-auto">
-              ${bengaluruMapSVG({ pins: false, labels: false, viewBox: '40 210 880 220' })}
-              <div class="glass-day-night absolute left-6 right-6 bottom-6 h-[66px] px-2.5 flex items-center gap-2.5">
-                <button class="btn-secondary flex-1" onclick="go('m03')">Open route</button>
-                <button class="btn-primary flex-[1.5]" onclick="go('m01')">Plan your own day</button>
+            <div style="position:relative;height:112px;flex-shrink:0">
+              ${mapSVG({ pins: false, labels: false, vb: '160 280 680 220' })}
+              <div class="glass" style="position:absolute;left:24px;right:24px;bottom:24px;height:66px;padding:0 10px;display:flex;align-items:center;gap:10px">
+                <button class="btn-secondary" style="flex:1" onclick="go('m03')">Open route</button>
+                <button class="btn-primary" style="flex:1.5" onclick="go('m01')">Plan your own day</button>
               </div>
             </div>
           </div>`;
       } else if (state.view === 'm08') {
+        const useTurn = state.prevView === 'm03' && !state.reduced;
         stage.innerHTML = `
-          <div class="phone-frame paper-turn flex flex-col justify-between p-6" style="min-height:693px">
-            <div>
-              <div class="text-[13px] font-semibold mb-2" style="color:var(--accent)">Bengaluru · Today, 4:00 PM</div>
-              <h1 class="serif text-[34px] font-semibold leading-[1.08] mb-5">An evening in<br/>Indiranagar</h1>
-              <div class="w-full h-[250px] rounded-[12px] overflow-hidden mb-6">${bengaluruMapSVG({ animate: true })}</div>
-              <div class="space-y-4">
-                ${STOPS.map(s => `
-                  <div class="flex items-center justify-between text-[16px]">
-                    <div class="flex items-center gap-3"><span class="font-bold" style="color:var(--accent)">${s.id}</span><span class="font-semibold">${s.name}</span></div>
-                    <span class="text-[14px]" style="color:var(--muted)">${s.time}</span>
-                  </div>`).join('')}
+          <div class="turn-stage">
+            ${useTurn ? `<div class="phone turn-out">${planCardInner(false)}</div>` : ''}
+            <div class="phone ${useTurn ? 'turn-in' : ''}" style="height:693px;padding:24px;justify-content:space-between">
+              <div>
+                <div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:8px">Bengaluru · Today, 4:00 PM</div>
+                <h1 class="serif" style="font-size:32px;font-weight:600;line-height:1.08;margin-bottom:18px">An evening in<br/>Indiranagar</h1>
+                <div style="width:100%;height:260px;border-radius:12px;overflow:hidden;margin-bottom:24px">${mapSVG({ animate: false })}</div>
+                <div style="display:flex;flex-direction:column;gap:14px">
+                  ${STOP_PTS.map(s => `<div style="display:flex;align-items:center;justify-content:space-between;font-size:16px"><div style="display:flex;gap:12px"><span style="font-weight:700;color:var(--accent)">${s.id}</span><span style="font-weight:600">${s.name}</span></div><span style="font-size:14px;color:var(--muted)">${s.time}</span></div>`).join('')}
+                </div>
               </div>
-            </div>
-            <div class="pt-4 mt-6 border-t flex items-center justify-between cursor-pointer" style="border-color:var(--divider)" onclick="go('m07')">
-              <span class="text-[18px] font-bold">₹1,320 per person</span>
-              <span class="serif text-[22px] font-bold" style="color:var(--accent)">outplan</span>
+              <div style="padding-top:16px;border-top:1px solid var(--divider);display:flex;align-items:center;justify-content:space-between;cursor:pointer" onclick="go('m07')">
+                <span style="font-size:18px;font-weight:700">₹1,320 per person</span>
+                <span class="serif" style="font-size:22px;font-weight:700;color:var(--accent)">outplan</span>
+              </div>
             </div>
           </div>`;
       } else if (state.view === 'd03') {
         stage.innerHTML = `
-          <div class="w-full max-w-[1440px] h-[760px] rounded-[20px] overflow-hidden flex border" style="background:var(--paper);color:var(--ink);border-color:var(--divider)">
-            <div class="w-[58%] h-full border-r" style="border-color:var(--divider)">${bengaluruMapSVG({ viewBox: '20 30 960 560', animate: true })}</div>
-            <div class="w-[42%] flex flex-col">
+          <div class="desktop">
+            <div class="desktop-map">${mapSVG({ vb: '110 120 790 480', animate: true })}</div>
+            <div class="desktop-side">
               ${sunArcHTML(0.22)}
-              <div class="px-10 pt-5 pb-4 border-b" style="border-color:var(--divider)">
-                <h1 class="serif text-[34px] font-semibold leading-tight">An evening in Indiranagar</h1>
-                <p class="text-[15px] mt-1" style="color:var(--muted)">Today · 4:00 to 9:00 PM · ₹1,320 of ₹1,500 per person</p>
+              <div style="padding:28px 40px 20px;border-bottom:1px solid var(--divider)">
+                <h1 class="serif" style="font-size:34px;font-weight:600;line-height:1.12">An evening in Indiranagar</h1>
+                <p style="font-size:15px;color:var(--muted);margin-top:6px">Today · 4:00 to 9:00 PM · ₹1,320 of ₹1,500 per person</p>
               </div>
-              <div class="px-10 py-6">${timelineHTML({ showClosed: true, animate: true })}</div>
-              <div class="px-10 pt-4 pb-6 border-t flex gap-3" style="border-color:var(--divider)">
-                <button class="btn-secondary flex-1" onclick="go('m05')">Refine</button>
-                <button class="btn-primary flex-[1.7]" onclick="go('m08')">Share plan</button>
+              <div style="padding:28px 40px">${timelineHTML({ showClosed: true, animate: true })}</div>
+              <div style="padding:20px 40px 28px;border-top:1px solid var(--divider);display:flex;gap:12px">
+                <button class="btn-secondary" style="flex:1" onclick="go('m05')">Refine</button>
+                <button class="btn-primary" style="flex:1.7" onclick="go('m08')">Share plan</button>
               </div>
             </div>
           </div>`;
       } else if (state.view === 'spec') {
         stage.innerHTML = `
-          <div class="w-full max-w-[1180px] rounded-[20px] p-8 border" style="background:var(--paper);color:var(--ink);border-color:var(--divider)">
-            <div class="text-[13px] font-semibold mb-1" style="color:var(--accent)">Outplan v2 · Signature motion spec</div>
-            <h1 class="serif text-[36px] font-semibold mb-2">Motion spec</h1>
-            <p class="text-[14px] mb-6" style="color:var(--muted)">No looping decoration outside planning, nothing over 2 s except the planning loop, every animation has a reduced-motion fallback.</p>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left text-[13px] border-collapse">
-                <thead>
-                  <tr class="border-b" style="border-color:var(--divider);color:var(--muted)">
-                    <th class="py-3 pr-4">Animation</th><th class="py-3 pr-4">Trigger</th><th class="py-3 pr-4">Duration</th><th class="py-3 pr-4">Easing</th><th class="py-3">Reduced-motion fallback</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">1. The ink route</td><td class="pr-4">Plan appears</td><td class="pr-4 font-semibold" style="color:var(--accent)">1.8 s</td><td class="pr-4">cubic-bezier(0.22, 1, 0.36, 1) + spring (300/22)</td><td>Full route and rows with 200 ms fade</td></tr>
-                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">2. The moving sun</td><td class="pr-4">Scroll plan</td><td class="pr-4 font-semibold" style="color:var(--accent)">300 ms crossfade</td><td class="pr-4">Scroll-linked + ease-out tint</td><td>Sun fixed at start time</td></tr>
-                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">3. City wakes up</td><td class="pr-4">Screen 02</td><td class="pr-4 font-semibold" style="color:var(--accent)">3 to 6 s loop</td><td class="pr-4">Organic cluster drift</td><td>Static map with caption only</td></tr>
-                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">4. Paper turn</td><td class="pr-4">Tap Share plan</td><td class="pr-4 font-semibold" style="color:var(--accent)">450 ms</td><td class="pr-4">Spring (240 / 24)</td><td>200 ms crossfade</td></tr>
-                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">5. Chip press</td><td class="pr-4">Tap any chip</td><td class="pr-4 font-semibold" style="color:var(--accent)">160 ms</td><td class="pr-4">Spring scale 0.96 to 1.0</td><td>Instant colour swap</td></tr>
-                  <tr><td class="py-3.5 pr-4 serif text-[16px] font-semibold">6. Glass sheet</td><td class="pr-4">Tap stop / Refine</td><td class="pr-4 font-semibold" style="color:var(--accent)">220 ms blur + spring</td><td class="pr-4">Spring (260 / 26)</td><td>180 ms opacity fade</td></tr>
-                </tbody>
-              </table>
-            </div>
+          <div class="spec-card">
+            <div style="font-size:13px;font-weight:600;color:var(--accent);margin-bottom:4px">Outplan v2.1 · Signature motion spec</div>
+            <h1 class="serif" style="font-size:36px;font-weight:600;margin-bottom:8px">Motion spec</h1>
+            <p style="font-size:14px;color:var(--muted);margin-bottom:24px">No looping decoration outside planning, nothing over 2 s except the planning loop, and native @media (prefers-reduced-motion: reduce) fallbacks everywhere.</p>
+            <table>
+              <thead><tr><th>Animation</th><th>Trigger</th><th>Duration</th><th>Easing and behavior</th><th>Reduced-motion fallback</th></tr></thead>
+              <tbody>
+                <tr><td class="serif" style="font-size:16px;font-weight:600">1. The ink route</td><td>Plan appears</td><td style="font-weight:600;color:var(--accent)">1.8 s</td><td>cubic-bezier(0.22, 1, 0.36, 1) + pin spring (300/22)</td><td>Full route and rows with 200 ms fade</td></tr>
+                <tr><td class="serif" style="font-size:16px;font-weight:600">2. The moving sun</td><td>Scroll plan</td><td style="font-weight:600;color:var(--accent)">300 ms crossfade</td><td>Scroll-linked arc slide + tint shift</td><td>Sun fixed at start time</td></tr>
+                <tr><td class="serif" style="font-size:16px;font-weight:600">3. City wakes up</td><td>Screen 02</td><td style="font-weight:600;color:var(--accent)">4.4 s loop</td><td>36 dots stagger 40 ms -> drift 1.5 s -> glow 3</td><td>Static real map with caption only</td></tr>
+                <tr><td class="serif" style="font-size:16px;font-weight:600">4. Paper turn</td><td>Tap Share plan</td><td style="font-weight:600;color:var(--accent)">450 ms</td><td>Spring hinge left -90 deg / share card in right</td><td>200 ms crossfade</td></tr>
+                <tr><td class="serif" style="font-size:16px;font-weight:600">5. Chip press</td><td>Tap any chip</td><td style="font-weight:600;color:var(--accent)">160 ms</td><td>Scale 0.96 + terracotta ripple from tap point</td><td>Instant colour swap</td></tr>
+                <tr><td class="serif" style="font-size:16px;font-weight:600">6. Glass sheet</td><td>Tap stop / Refine</td><td style="font-weight:600;color:var(--accent)">220 ms blur + spring</td><td>Spring (260/26) + backdrop-filter 0 to 24 px</td><td>180 ms opacity fade</td></tr>
+              </tbody>
+            </table>
           </div>`;
       }
+      wireChipRipples();
     }
 
-    function go(v) { state.view = v; render(); }
-    function openStop(id) { state.selectedStop = id; state.view = 'm04'; render(); }
+    function go(v) { state.prevView = state.view; state.view = v; render(); }
+    function openStop(id) { state.selectedStop = id; go('m04'); }
 
     document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => go(btn.dataset.view)));
     document.getElementById('toggleNight').addEventListener('click', () => { state.night = !state.night; render(); });
