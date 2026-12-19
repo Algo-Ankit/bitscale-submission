@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fakeFetch } from "./fake-fetch";
-import { fetchGoogleDirectionsLegs, walkingRoute } from "./route";
+import { fetchGoogleDirectionsLegs, MAX_LIVE_HOPS_PER_PLAN, walkingRoute } from "./route";
 
 const park = { lat: 12.9763, lon: 77.5929 };
 const cafe = { lat: 12.9719, lon: 77.6012 };
@@ -82,18 +82,11 @@ describe("fetchGoogleDirectionsLegs", () => {
     expect(urls).toHaveLength(0);
   });
 
-  it("returns traffic-aware driving legs from Google Directions API", async () => {
-    const { fetchFn, urls } = fakeFetch({
-      status: "OK",
-      routes: [
-        {
-          legs: [
-            { distance: { value: 1540 }, duration: { value: 300 }, duration_in_traffic: { value: 490 } },
-            { distance: { value: 980 }, duration: { value: 210 }, duration_in_traffic: { value: 330 } },
-          ],
-        },
-      ],
-    });
+  it("BUG-06: asks one hop at a time, so every hop gets live traffic", async () => {
+    const { fetchFn, urls } = fakeFetch(
+      { status: "OK", routes: [{ legs: [{ distance: { value: 1540 }, duration: { value: 300 }, duration_in_traffic: { value: 490 } }] }] },
+      { status: "OK", routes: [{ legs: [{ distance: { value: 980 }, duration: { value: 210 }, duration_in_traffic: { value: 330 } }] }] },
+    );
 
     const legs = await fetchGoogleDirectionsLegs([park, cafe, bookshop], 1797060600, "test-key", fetchFn);
 
@@ -101,10 +94,34 @@ describe("fetchGoogleDirectionsLegs", () => {
       { km: 1.5, durationMinutes: 5, trafficMinutes: 8 },
       { km: 1, durationMinutes: 4, trafficMinutes: 6 },
     ]);
-    expect(urls[0]).toContain("mode=driving");
-    expect(urls[0]).toContain("departure_time=1797060600");
-    expect(urls[0]).toContain("traffic_model=best_guess");
-    expect(urls[0]).toContain("waypoints=12.9719%2C77.6012");
+    expect(urls).toHaveLength(2);
+    for (const url of urls) {
+      expect(url).toContain("mode=driving");
+      expect(url).toContain("departure_time=1797060600");
+      expect(url).toContain("traffic_model=best_guess");
+      expect(url).not.toContain("waypoints");
+    }
+    expect(urls[1]).toContain("origin=12.9719%2C77.6012");
+  });
+
+  it("asks Google once per hop and departure within a plan, and stops past the plan's budget", async () => {
+    const ok = { status: "OK", routes: [{ legs: [{ distance: { value: 1000 }, duration: { value: 200 }, duration_in_traffic: { value: 250 } }] }] };
+    const { fetchFn, urls } = fakeFetch(ok, ok);
+    const memo = new Map();
+    await fetchGoogleDirectionsLegs([park, cafe, bookshop], 1797060600, "test-key", fetchFn, memo);
+    const again = await fetchGoogleDirectionsLegs([park, cafe, bookshop], 1797060600, "test-key", fetchFn, memo);
+    expect(urls).toHaveLength(2);
+    expect(again).toHaveLength(2);
+
+    const full = new Map(Array.from({ length: MAX_LIVE_HOPS_PER_PLAN }, (_, i) => [`k${i}`, Promise.resolve(null)]));
+    const { fetchFn: unused, urls: none } = fakeFetch(ok);
+    expect(await fetchGoogleDirectionsLegs([park, cafe], 1797060600, "test-key", unused, full)).toBeNull();
+    expect(none).toHaveLength(0);
+  });
+
+  it("BUG-06: a hop without live traffic says so instead of claiming light traffic", async () => {
+    const { fetchFn } = fakeFetch({ status: "OK", routes: [{ legs: [{ distance: { value: 1540 }, duration: { value: 300 } }] }] });
+    expect(await fetchGoogleDirectionsLegs([park, cafe], 1797060600, "test-key", fetchFn)).toEqual([{ km: 1.5, durationMinutes: 5 }]);
   });
 
   it("returns null gracefully when Google Directions fails or returns non-OK status", async () => {
@@ -113,5 +130,9 @@ describe("fetchGoogleDirectionsLegs", () => {
 
     const { fetchFn: denied } = fakeFetch({ status: "REQUEST_DENIED", routes: [] });
     expect(await fetchGoogleDirectionsLegs([park, cafe], 1797060600, "test-key", denied)).toBeNull();
+
+    const ok = { status: "OK", routes: [{ legs: [{ distance: { value: 1000 }, duration: { value: 200 }, duration_in_traffic: { value: 250 } }] }] };
+    const { fetchFn: oneFails } = fakeFetch(ok, 500);
+    expect(await fetchGoogleDirectionsLegs([park, cafe, bookshop], 1797060600, "test-key", oneFails)).toBeNull();
   });
 });
