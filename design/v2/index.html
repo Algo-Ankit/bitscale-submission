@@ -1,0 +1,660 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Outplan v2 · Live Interactive Prototype</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --paper: #F6EFE6;
+      --morning: #F8EEDC;
+      --afternoon: #F6EFE6;
+      --evening: #F3E4D6;
+      --ink: #1F1A17;
+      --muted: rgba(31, 26, 23, 0.66);
+      --accent: #C2552D;
+      --accent-text: #FFF8F0;
+      --outline: rgba(31, 26, 23, 0.80);
+      --divider: rgba(31, 26, 23, 0.12);
+      --land: #EFE6D8;
+      --road: #FFFDF8;
+      --road-case: #E2D6C4;
+      --park: #DCE3C8;
+      --water: #C9D8DA;
+      --label-ink: rgba(31, 26, 23, 0.55);
+      --sun: #E9A23B;
+      --glass-bg: rgba(255, 248, 240, 0.62);
+      --glass-border: rgba(255, 255, 255, 0.55);
+      --glass-shadow: 0 8px 32px rgba(31, 26, 23, 0.10);
+      --glass-ink: #1F1A17;
+      --serif: "Fraunces", Georgia, "Times New Roman", serif;
+      --sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    body.night {
+      --paper: #0F1014;
+      --morning: #0F1014;
+      --afternoon: #0F1014;
+      --evening: #0F1014;
+      --ink: #F3ECE3;
+      --muted: rgba(243, 236, 227, 0.68);
+      --accent: #E07A4F;
+      --accent-text: #0F1014;
+      --outline: rgba(243, 236, 227, 0.75);
+      --divider: rgba(243, 236, 227, 0.14);
+      --land: #121217;
+      --road: #24232B;
+      --road-case: #1B1A22;
+      --park: #1A2019;
+      --water: #161E24;
+      --label-ink: rgba(243, 236, 227, 0.45);
+      --sun: #F3ECE3;
+      --glass-bg: rgba(23, 22, 28, 0.58);
+      --glass-border: rgba(255, 255, 255, 0.10);
+      --glass-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
+      --glass-ink: #F3ECE3;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: #E8E0D5;
+      color: #1F1A17;
+      -webkit-font-smoothing: antialiased;
+    }
+    body.night-shell { background: #09090C; color: #F3ECE3; }
+    .serif { font-family: var(--serif); }
+
+    /* Allowed Glassmorphism Recipes ONLY */
+    .glass-day-night {
+      background: var(--glass-bg);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border: 1px solid var(--glass-border);
+      box-shadow: var(--glass-shadow);
+      border-radius: 20px;
+      color: var(--glass-ink);
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: none;
+      border-radius: 999px;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 0 20px;
+      cursor: pointer;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease;
+    }
+    .btn-primary:active { transform: scale(0.96); }
+
+    .btn-secondary {
+      background: transparent;
+      color: var(--ink);
+      border: 1.5px solid var(--outline);
+      border-radius: 999px;
+      font-weight: 600;
+      min-height: 44px;
+      padding: 0 20px;
+      cursor: pointer;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-secondary:active { transform: scale(0.96); }
+
+    .chip {
+      position: relative;
+      overflow: hidden;
+      min-height: 44px;
+      padding: 0 18px;
+      border-radius: 999px;
+      border: 1.5px solid var(--outline);
+      background: transparent;
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), color 160ms ease, border-color 160ms ease;
+    }
+    .chip.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--accent-text);
+      font-weight: 600;
+    }
+    .chip:active { transform: scale(0.96); }
+
+    .phone-frame {
+      width: 390px;
+      min-height: 844px;
+      background: var(--paper);
+      color: var(--ink);
+      border-radius: 28px;
+      border: 1px solid rgba(31,26,23,0.14);
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0 24px 64px rgba(31, 26, 23, 0.14);
+      transition: background 300ms ease, color 300ms ease;
+    }
+
+    /* Animation 1: The ink route (1.8s cubic-bezier(0.22, 1, 0.36, 1)) */
+    .ink-route {
+      stroke-dasharray: 920;
+      stroke-dashoffset: 920;
+      animation: drawInk 1.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes drawInk { to { stroke-dashoffset: 0; } }
+
+    .pin-drop {
+      transform-box: fill-box;
+      transform-origin: center;
+      opacity: 0;
+      transform: scale(0.55) translateY(-10px);
+      animation: pinSpring 460ms cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+    @keyframes pinSpring { to { opacity: 1; transform: scale(1) translateY(0); } }
+
+    .row-rise {
+      opacity: 0;
+      transform: translateY(8px);
+      animation: rowLift 360ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    @keyframes rowLift { to { opacity: 1; transform: translateY(0); } }
+
+    /* Animation 3: City wakes up (gentle loop, 4.4s) */
+    .wake-dot {
+      animation: dotPulse 4.4s ease-in-out infinite;
+    }
+    @keyframes dotPulse {
+      0%   { opacity: 0.08; transform: translate(0, 0); }
+      35%  { opacity: 0.45; transform: translate(var(--dx, 6px), var(--dy, -4px)); }
+      70%  { opacity: 0.12; transform: translate(var(--dx, 6px), var(--dy, -4px)); }
+      100% { opacity: 0.08; transform: translate(0, 0); }
+    }
+    .halo-pulse {
+      animation: haloGlow 4.4s ease-in-out infinite;
+    }
+    @keyframes haloGlow {
+      0%, 40% { opacity: 0.12; transform: scale(0.85); }
+      72%     { opacity: 0.38; transform: scale(1.18); }
+      100%    { opacity: 0.12; transform: scale(0.85); }
+    }
+
+    /* Animation 4: Paper turn (450ms spring) */
+    .paper-turn {
+      transform-origin: left center;
+      animation: foldIn 450ms cubic-bezier(0.22, 1.15, 0.36, 1) forwards;
+    }
+    @keyframes foldIn {
+      from { opacity: 0; transform: perspective(1000px) rotateY(-18deg) scale(0.95); }
+      to   { opacity: 1; transform: perspective(1000px) rotateY(0deg) scale(1); }
+    }
+
+    /* Animation 6: Glass sheet spring rise + backdrop blur 0->24 */
+    .sheet-rise {
+      animation: sheetSpring 420ms cubic-bezier(0.22, 1.25, 0.36, 1) forwards;
+    }
+    @keyframes sheetSpring {
+      from { transform: translateY(100%); opacity: 0.4; }
+      to   { transform: translateY(0); opacity: 1; }
+    }
+
+    /* Reduced motion override */
+    body.reduced *, body.reduced .ink-route, body.reduced .pin-drop,
+    body.reduced .row-rise, body.reduced .wake-dot, body.reduced .halo-pulse,
+    body.reduced .paper-turn, body.reduced .sheet-rise {
+      animation: fadeOnly 200ms ease forwards !important;
+      transition: opacity 200ms ease, background 200ms ease !important;
+      stroke-dashoffset: 0 !important;
+      transform: none !important;
+    }
+    @keyframes fadeOnly { from { opacity: 0.6; } to { opacity: 1; } }
+
+    .timeline-spine {
+      position: relative;
+      padding-left: 42px;
+    }
+    .timeline-spine::before {
+      content: "";
+      position: absolute;
+      left: 13px;
+      top: 18px;
+      bottom: 24px;
+      width: 2px;
+      background-image: radial-gradient(circle, var(--accent) 1.2px, transparent 1.4px);
+      background-size: 2px 7px;
+      background-repeat: repeat-y;
+    }
+    .stop-pin {
+      position: absolute;
+      left: 0;
+      top: 2px;
+      width: 28px;
+      height: 28px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: var(--accent-text);
+      display: grid;
+      place-items: center;
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .toolbar-pill {
+      min-height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid rgba(31,26,23,0.18);
+      background: rgba(255,248,240,0.85);
+      color: #1F1A17;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .toolbar-pill.on { background: #C2552D; border-color: #C2552D; color: #FFF8F0; }
+  </style>
+</head>
+<body>
+  <div class="max-w-[1480px] mx-auto px-4 py-5">
+    <!-- Top Prototype Switcher -->
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-5">
+      <div class="flex items-center gap-3">
+        <span class="serif text-2xl font-bold tracking-tight" style="color:var(--accent,#C2552D)">outplan v2</span>
+        <span class="text-xs opacity-70">Live prototype · Real Bengaluru street map · 6 signature animations</span>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button class="toolbar-pill on" data-view="m01">01 Start</button>
+        <button class="toolbar-pill" data-view="m02">02 Planning</button>
+        <button class="toolbar-pill" data-view="m03">03 Plan</button>
+        <button class="toolbar-pill" data-view="m04">04 Stop sheet</button>
+        <button class="toolbar-pill" data-view="m05">05 Refine</button>
+        <button class="toolbar-pill" data-view="m07">07 Shared</button>
+        <button class="toolbar-pill" data-view="m08">08 Share 9:16</button>
+        <button class="toolbar-pill" data-view="d03">D03 Desktop</button>
+        <button class="toolbar-pill" data-view="spec">Motion spec</button>
+        <span class="w-px h-5 bg-black/15 mx-1"></span>
+        <button id="toggleNight" class="toolbar-pill">Night (Alt B)</button>
+        <button id="toggleReduced" class="toolbar-pill">Reduced motion</button>
+      </div>
+    </div>
+
+    <!-- Stage -->
+    <div id="stage" class="flex justify-center items-start min-h-[844px]"></div>
+  </div>
+
+  <script>
+    const state = {
+      view: 'm03',
+      night: false,
+      reduced: false,
+      city: 'Bengaluru',
+      when: 'Today, 4 PM',
+      who: '4 friends',
+      budget: '₹1,500 per person',
+      mood: 'Relaxed',
+      cityError: true,
+      selectedStop: 1,
+      sunProgress: 0.22,
+    };
+
+    const BLR_PARKS = [
+      'M55,260 L165,245 L240,285 L265,375 L235,470 L135,495 L70,435 L48,345 Z',
+      'M208,215 L258,210 L272,262 L222,272 Z',
+      'M760,150 L812,145 L815,198 L762,202 Z',
+      'M685,435 L775,420 L790,485 L698,505 Z',
+    ];
+    const BLR_WATER = [
+      'M470,92 L548,80 L608,118 L618,195 L562,238 L495,214 L462,158 Z',
+      'M125,382 C142,374 162,386 156,404 C150,418 124,414 120,398 Z',
+    ];
+    const BLR_MINOR = [
+      'M192,380 L195,525','M120,468 L285,455','M278,325 L418,312','M240,422 L510,395',
+      'M345,425 L360,575','M665,120 L672,385','M735,115 L742,395','M650,185 L895,172',
+      'M655,235 L895,228','M660,348 L898,338','M485,228 L640,218','M578,215 L588,370',
+      'M110,255 L268,248','M168,65 L205,345',
+    ];
+    const BLR_MAJOR = [
+      'M240,180 L252,485',
+      'M170,368 L285,355 L385,348 L515,328 L610,275 L735,205 L955,145',
+      'M335,348 L368,535',
+      'M515,328 L675,305 L825,295 L965,288',
+      'M822,60 L832,395 L848,585',
+      'M915,85 L925,465',
+      'M832,395 L685,540 L520,595',
+      'M285,355 L302,485',
+      'M60,348 L285,355',
+    ];
+    const BLR_ROUTE = 'M185,255 L205,345 L285,355 L385,348 L515,328 L675,305 L728,298 L735,235 L824,232 L832,295';
+    const STOPS = [
+      { id: 1, name: 'Champaca Bookstore', time: '4:00 PM', cost: '₹180 per person', hop: '14 min by metro', x: 185, y: 255, why: 'Quiet reading room overlooking Queens Road greenery.', try: 'Filter coffee and lemon loaf', info: 'Edward Road · Open till 8:00 PM' },
+      { id: 2, name: 'Araku Coffee', time: '5:30 PM', cost: '₹340 per person', hop: '5 min walk', x: 735, y: 235, closed: true, why: 'Sunlit upstairs seating with room for four to talk comfortably.', try: 'Cold brew · Almond croissant · Pour-over', info: '12th Main Road · Open till 11:00 PM' },
+      { id: 3, name: 'Burma Burma', time: '7:15 PM', cost: '₹800 per person', hop: null, x: 832, y: 295, why: 'Warm evening dining right on 100 Feet Road.', try: 'Oh No Khowsuey · Lotus stem', info: '100 Feet Road · Open till 10:30 PM' },
+    ];
+    const WAKE_DOTS = Array.from({ length: 36 }, (_, i) => {
+      const cluster = i < 12 ? [185, 290] : i < 24 ? [475, 325] : [785, 255];
+      const ang = (i * 1.9) % (Math.PI * 2);
+      const rad = 28 + (i % 5) * 18;
+      return {
+        x: Math.round(cluster[0] + Math.cos(ang) * rad),
+        y: Math.round(cluster[1] + Math.sin(ang) * rad * 0.7),
+        dx: Math.round(-Math.cos(ang) * 18),
+        dy: Math.round(-Math.sin(ang) * 14),
+        delay: ((i % 9) * 0.24).toFixed(2),
+      };
+    });
+
+    function bengaluruMapSVG({ viewBox = '30 85 890 420', route = true, pins = true, dots = false, labels = true, animate = false, h = '100%' } = {}) {
+      const pinStroke = state.night ? '#0F1014' : '#FFF8F0';
+      return `
+        <svg viewBox="${viewBox}" preserveAspectRatio="xMidYMid slice" style="width:100%;height:${h};display:block;background:var(--land)">
+          ${BLR_PARKS.map(d => `<path d="${d}" fill="var(--park)"/>`).join('')}
+          ${BLR_WATER.map(d => `<path d="${d}" fill="var(--water)"/>`).join('')}
+          ${BLR_MINOR.map(d => `<path d="${d}" fill="none" stroke="var(--road)" stroke-width="2.4" stroke-linecap="round"/>`).join('')}
+          ${BLR_MAJOR.map(d => `<path d="${d}" fill="none" stroke="var(--road-case)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
+          ${BLR_MAJOR.map(d => `<path d="${d}" fill="none" stroke="var(--road)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`).join('')}
+          ${dots ? WAKE_DOTS.map(d => `<circle class="wake-dot" cx="${d.x}" cy="${d.y}" r="6" fill="var(--ink)" style="--dx:${d.dx}px;--dy:${d.dy}px;animation-delay:${d.delay}s"/>`).join('') + STOPS.map(s => `<circle class="halo-pulse" cx="${s.x}" cy="${s.y}" r="28" fill="var(--accent)"/>`).join('') : ''}
+          ${route ? `<path d="${BLR_ROUTE}" class="${animate ? 'ink-route' : ''}" fill="none" stroke="var(--accent)" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+          ${labels ? `
+            <text x="150" y="342" text-anchor="middle" font-size="18" font-weight="600" fill="var(--label-ink)" stroke="var(--land)" stroke-width="5" paint-order="stroke">Cubbon Park</text>
+            <text x="385" y="382" text-anchor="middle" font-size="18" font-weight="600" fill="var(--label-ink)" stroke="var(--land)" stroke-width="5" paint-order="stroke">MG Road metro</text>
+            <text x="832" y="138" text-anchor="middle" font-size="18" font-weight="600" fill="var(--label-ink)" stroke="var(--land)" stroke-width="5" paint-order="stroke">100 Feet Road</text>
+          ` : ''}
+          ${pins ? STOPS.map((s, idx) => `
+            <g class="${animate ? 'pin-drop' : ''}" style="${animate ? `animation-delay:${0.35 + idx * 0.55}s` : ''}">
+              <circle cx="${s.x}" cy="${s.y}" r="22" fill="var(--accent)"/>
+              <text x="${s.x}" y="${s.y + 7}" text-anchor="middle" font-size="20" font-weight="700" fill="${pinStroke}">${s.id}</text>
+            </g>
+          `).join('') : ''}
+        </svg>`;
+    }
+
+    function sunArcHTML(u = 0.22, labelLeft = '4:00 PM', labelRight = '9:00 PM') {
+      const x0 = 28, mid = 195, x1 = 362;
+      const sx = (1-u)**2*x0 + 2*(1-u)*u*mid + u**2*x1;
+      const sy = (1-u)**2*62 + 2*(1-u)*u*(-10) + u**2*62;
+      const ticks = [0.22, 0.50, 0.78].map(t => {
+        const tx = (1-t)**2*x0 + 2*(1-t)*t*mid + t**2*x1;
+        const ty = (1-t)**2*62 + 2*(1-t)*t*(-10) + t**2*62;
+        return `<line x1="${tx.toFixed(1)}" y1="${(ty-3).toFixed(1)}" x2="${tx.toFixed(1)}" y2="${(ty+3).toFixed(1)}" stroke="var(--ink)" stroke-opacity="0.45" stroke-width="1.5" stroke-linecap="round"/>`;
+      }).join('');
+      const body = state.night
+        ? `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="#F3ECE3"/><circle cx="${(sx+3.5).toFixed(1)}" cy="${(sy-2).toFixed(1)}" r="6.5" fill="var(--evening)"/>`
+        : `<circle cx="${sx.toFixed(1)}" cy="${sy.toFixed(1)}" r="8" fill="var(--sun)"/>`;
+      return `
+        <div class="w-full h-[80px] relative" style="background:var(--evening);transition:background 300ms ease">
+          <svg viewBox="0 0 390 80" class="w-full h-full">
+            <path d="M28,62 Q195,-10 362,62" fill="none" stroke="var(--ink)" stroke-opacity="0.30" stroke-width="1.5"/>
+            ${ticks}
+            ${body}
+          </svg>
+          <span class="absolute left-7 bottom-1.5 text-[11px] font-medium" style="color:var(--muted)">${state.night ? '8:00 PM' : labelLeft}</span>
+          <span class="absolute right-7 bottom-1.5 text-[11px] font-medium" style="color:var(--muted)">${state.night ? '12:00 AM' : labelRight}</span>
+        </div>`;
+    }
+
+    function timelineHTML({ showClosed = true, animate = false } = {}) {
+      return `
+        <div class="timeline-spine space-y-5">
+          ${STOPS.map((s, idx) => `
+            <div class="relative cursor-pointer ${animate ? 'row-rise' : ''}" style="${animate ? `animation-delay:${0.4 + idx * 0.55}s` : ''}" onclick="openStop(${s.id})">
+              <div class="stop-pin">${s.id}</div>
+              <div class="text-[17px] font-semibold leading-tight">${s.name}</div>
+              <div class="text-[15px] mt-0.5" style="color:var(--muted)">${s.time} · ${s.cost}</div>
+              ${showClosed && s.closed ? `
+                <div class="flex items-center gap-2 mt-1.5 text-[13px]">
+                  <span>Closes at 6 PM today.</span>
+                  <button class="font-semibold underline-offset-2 hover:underline" style="color:var(--accent);background:none;border:none;cursor:pointer;padding:0" onclick="event.stopPropagation();alert('Swapped to Third Wave Coffee on 12th Main Road (open till 11 PM).')">Swap it</button>
+                </div>` : ''}
+              ${s.hop ? `<div class="text-[13px] mt-2 font-medium" style="color:var(--muted)">${s.hop}</div>` : ''}
+            </div>
+          `).join('')}
+        </div>`;
+    }
+
+    function render() {
+      document.body.classList.toggle('night', state.night);
+      document.body.classList.toggle('night-shell', state.night);
+      document.body.classList.toggle('reduced', state.reduced);
+      document.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b.dataset.view === state.view));
+      document.getElementById('toggleNight').classList.toggle('on', state.night);
+      document.getElementById('toggleReduced').classList.toggle('on', state.reduced);
+
+      const stage = document.getElementById('stage');
+
+      if (state.view === 'm01') {
+        stage.innerHTML = `
+          <div class="phone-frame flex flex-col justify-between p-6">
+            <div>
+              <div class="serif text-[22px] font-bold mb-6">outplan</div>
+              <h1 class="serif text-[34px] font-semibold leading-tight">Where and when?</h1>
+              <p class="text-[15px] mt-1 mb-6" style="color:var(--muted)">Tell us a little. We'll plan the rest.</p>
+
+              <div class="mb-4">
+                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">City</div>
+                <div class="flex flex-wrap gap-2">
+                  ${['Bengaluru','Mumbai','Delhi NCR','Other...'].map(c => `<button class="chip ${state.city===c?'active':''}" onclick="state.city='${c}';state.cityError=(c==='Other...');render()">${c}</button>`).join('')}
+                </div>
+                ${state.cityError ? `
+                  <div class="flex items-center gap-2 mt-2.5 text-[13px]">
+                    <span>Pondicherry isn't mapped yet.</span>
+                    <button style="color:var(--accent);background:none;border:none;font-weight:600;cursor:pointer" onclick="state.city='Bengaluru';state.cityError=false;render()">Try another city</button>
+                  </div>` : ''}
+              </div>
+
+              <div class="mb-4">
+                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">When</div>
+                <div class="flex flex-wrap gap-2">
+                  ${['Today, 4 PM','Tomorrow','Weekend'].map(w => `<button class="chip ${state.when===w?'active':''}" onclick="state.when='${w}';render()">${w}</button>`).join('')}
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">Who</div>
+                <div class="flex flex-wrap gap-2">
+                  ${['4 friends','Couple','Just me'].map(w => `<button class="chip ${state.who===w?'active':''}" onclick="state.who='${w}';render()">${w}</button>`).join('')}
+                </div>
+              </div>
+
+              <div class="mb-4">
+                <div class="text-[13px] font-semibold mb-2" style="color:var(--muted)">Budget and mood</div>
+                <div class="flex flex-wrap gap-2">
+                  <button class="chip active">₹1,500 per person</button>
+                  <button class="chip">Other...</button>
+                  <button class="chip">Relaxed</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="pt-4 border-t" style="border-color:var(--divider)">
+              <button class="btn-primary w-full h-[52px] text-[15px]" onclick="go('m02')">Plan our evening</button>
+            </div>
+          </div>`;
+      } else if (state.view === 'm02') {
+        stage.innerHTML = `
+          <div class="phone-frame flex flex-col">
+            <div class="relative h-[716px]">
+              ${bengaluruMapSVG({ route: false, pins: false, dots: true })}
+              <div class="glass-day-night absolute top-10 left-6 right-6 h-12 flex items-center justify-center text-[14px] font-semibold">
+                Today · 4 friends · ₹1,500 per person
+              </div>
+            </div>
+            <div class="p-6 text-center" style="background:var(--paper)">
+              <div class="serif text-[19px] font-semibold">Checking which cafes are open at 4</div>
+              <div class="w-40 h-1 rounded-full mx-auto mt-3" style="background:var(--divider)">
+                <div class="h-full w-2/3 rounded-full" style="background:var(--accent)"></div>
+              </div>
+              <button class="mt-4 text-[13px] font-semibold min-h-[44px] px-4" style="color:var(--muted);background:none;border:none;cursor:pointer" onclick="go('m03')">Skip</button>
+            </div>
+          </div>`;
+      } else if (state.view === 'm03') {
+        stage.innerHTML = `
+          <div class="phone-frame flex flex-col" style="min-height:864px">
+            ${sunArcHTML(state.sunProgress)}
+            <div class="px-6 pt-3 pb-3">
+              <h1 class="serif text-[28px] font-semibold leading-tight">${state.night ? 'A night in Indiranagar' : 'An evening in Indiranagar'}</h1>
+              <p class="text-[14px] mt-1" style="color:var(--muted)">${state.night ? 'Tonight · 8:00 PM to 12:00 AM · ₹1,320 per person' : 'Today · 4:00 to 9:00 PM · ₹1,320 of ₹1,500 per person'}</p>
+            </div>
+            <div class="px-6">
+              <div class="w-full h-[176px] rounded-[12px] overflow-hidden">
+                ${bengaluruMapSVG({ animate: true })}
+              </div>
+            </div>
+            <div class="px-6 pt-5 pb-6 flex-1">
+              ${timelineHTML({ showClosed: !state.night, animate: true })}
+            </div>
+            <div class="relative h-[108px] mt-auto">
+              ${bengaluruMapSVG({ pins: false, labels: false, viewBox: '40 210 880 220' })}
+              <div class="glass-day-night absolute left-6 right-6 bottom-6 h-[66px] px-2.5 flex items-center gap-2.5">
+                <button class="btn-secondary flex-1" onclick="go('m05')">Refine</button>
+                <button class="btn-primary flex-[1.5]" onclick="go('m08')">Share plan</button>
+              </div>
+            </div>
+          </div>`;
+      } else if (state.view === 'm04') {
+        const stop = STOPS.find(s => s.id === state.selectedStop) || STOPS[1];
+        stage.innerHTML = `
+          <div class="phone-frame relative" style="height:844px">
+            <div class="absolute inset-0">${bengaluruMapSVG({ viewBox: '420 80 540 520' })}</div>
+            <div class="glass-day-night sheet-rise absolute left-3 right-3 bottom-4 p-5">
+              <div class="w-10 h-1 rounded-full mx-auto mb-3" style="background:var(--divider)"></div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-[13px] font-semibold" style="color:var(--accent)">Stop ${stop.id} of 3</span>
+                <button class="text-[14px] font-semibold min-h-[44px] px-2" style="color:var(--ink);background:none;border:none;cursor:pointer" onclick="go('m03')">Close</button>
+              </div>
+              <div class="w-full h-[148px] rounded-[12px] flex flex-col items-center justify-center mb-4 border" style="background:var(--land);border-color:var(--divider)">
+                <span class="text-[13px] font-medium" style="color:var(--muted)">Venue photo</span>
+              </div>
+              <h2 class="serif text-[28px] font-semibold">${stop.name}</h2>
+              <p class="text-[15px] mt-1 mb-4" style="color:var(--muted)">${stop.time} · ${stop.cost}</p>
+              <div class="space-y-3 text-[14px] mb-5">
+                <div><div class="text-[12px] font-semibold" style="color:var(--muted)">Why it fits</div><div>${stop.why}</div></div>
+                <div><div class="text-[12px] font-semibold" style="color:var(--muted)">What to try</div><div>${stop.try}</div></div>
+                <div><div class="text-[12px] font-semibold" style="color:var(--muted)">Getting there and hours</div><div>${stop.info}</div></div>
+              </div>
+              <div class="flex gap-2.5">
+                <button class="btn-secondary flex-1" onclick="go('m03')">Swap this stop</button>
+                <button class="btn-primary flex-1" onclick="go('m03')">Open in Maps</button>
+              </div>
+            </div>
+          </div>`;
+      } else if (state.view === 'm05') {
+        stage.innerHTML = `
+          <div class="phone-frame relative" style="height:844px">
+            <div class="absolute inset-0">${bengaluruMapSVG({ viewBox: '60 60 860 780' })}</div>
+            <div class="glass-day-night sheet-rise absolute left-3 right-3 bottom-4 p-5">
+              <div class="w-10 h-1 rounded-full mx-auto mb-3" style="background:var(--divider)"></div>
+              <div class="flex items-center justify-between mb-4">
+                <h2 class="serif text-[24px] font-semibold">Change one thing</h2>
+                <button class="text-[14px] font-semibold min-h-[44px] px-2" style="color:var(--ink);background:none;border:none;cursor:pointer" onclick="go('m03')">Close</button>
+              </div>
+              <div class="flex flex-wrap gap-2 mb-4">
+                <button class="chip active">Make it cheaper</button>
+                <button class="chip">More food</button>
+                <button class="chip">Start later</button>
+                <button class="chip">Quieter spots</button>
+              </div>
+              <input placeholder="Or say it in your own words..." class="w-full h-12 rounded-full px-4 mb-4 text-[14px] bg-transparent border" style="border-color:var(--outline);color:var(--ink)" />
+              <button class="btn-primary w-full h-[52px]" onclick="go('m03')">Update plan</button>
+            </div>
+          </div>`;
+      } else if (state.view === 'm07') {
+        stage.innerHTML = `
+          <div class="phone-frame flex flex-col" style="min-height:864px">
+            ${sunArcHTML(0.22)}
+            <div class="px-6 pt-3 pb-3">
+              <div class="text-[13px] font-semibold" style="color:var(--accent)">Ankit shared a plan</div>
+              <h1 class="serif text-[28px] font-semibold leading-tight mt-0.5">An evening in Indiranagar</h1>
+              <p class="text-[14px] mt-1" style="color:var(--muted)">Today · 4:00 to 9:00 PM · ₹1,320 per person</p>
+            </div>
+            <div class="px-6">
+              <div class="w-full h-[176px] rounded-[12px] overflow-hidden">${bengaluruMapSVG()}</div>
+            </div>
+            <div class="px-6 pt-5 pb-4 flex-1">
+              ${timelineHTML({ showClosed: false })}
+              <p class="text-[12px] text-center mt-5" style="color:var(--muted)">Hours and prices checked today. Estimates may vary.</p>
+            </div>
+            <div class="relative h-[108px] mt-auto">
+              ${bengaluruMapSVG({ pins: false, labels: false, viewBox: '40 210 880 220' })}
+              <div class="glass-day-night absolute left-6 right-6 bottom-6 h-[66px] px-2.5 flex items-center gap-2.5">
+                <button class="btn-secondary flex-1" onclick="go('m03')">Open route</button>
+                <button class="btn-primary flex-[1.5]" onclick="go('m01')">Plan your own day</button>
+              </div>
+            </div>
+          </div>`;
+      } else if (state.view === 'm08') {
+        stage.innerHTML = `
+          <div class="phone-frame paper-turn flex flex-col justify-between p-6" style="min-height:693px">
+            <div>
+              <div class="text-[13px] font-semibold mb-2" style="color:var(--accent)">Bengaluru · Today, 4:00 PM</div>
+              <h1 class="serif text-[34px] font-semibold leading-[1.08] mb-5">An evening in<br/>Indiranagar</h1>
+              <div class="w-full h-[250px] rounded-[12px] overflow-hidden mb-6">${bengaluruMapSVG({ animate: true })}</div>
+              <div class="space-y-4">
+                ${STOPS.map(s => `
+                  <div class="flex items-center justify-between text-[16px]">
+                    <div class="flex items-center gap-3"><span class="font-bold" style="color:var(--accent)">${s.id}</span><span class="font-semibold">${s.name}</span></div>
+                    <span class="text-[14px]" style="color:var(--muted)">${s.time}</span>
+                  </div>`).join('')}
+              </div>
+            </div>
+            <div class="pt-4 mt-6 border-t flex items-center justify-between cursor-pointer" style="border-color:var(--divider)" onclick="go('m07')">
+              <span class="text-[18px] font-bold">₹1,320 per person</span>
+              <span class="serif text-[22px] font-bold" style="color:var(--accent)">outplan</span>
+            </div>
+          </div>`;
+      } else if (state.view === 'd03') {
+        stage.innerHTML = `
+          <div class="w-full max-w-[1440px] h-[760px] rounded-[20px] overflow-hidden flex border" style="background:var(--paper);color:var(--ink);border-color:var(--divider)">
+            <div class="w-[58%] h-full border-r" style="border-color:var(--divider)">${bengaluruMapSVG({ viewBox: '20 30 960 560', animate: true })}</div>
+            <div class="w-[42%] flex flex-col">
+              ${sunArcHTML(0.22)}
+              <div class="px-10 pt-5 pb-4 border-b" style="border-color:var(--divider)">
+                <h1 class="serif text-[34px] font-semibold leading-tight">An evening in Indiranagar</h1>
+                <p class="text-[15px] mt-1" style="color:var(--muted)">Today · 4:00 to 9:00 PM · ₹1,320 of ₹1,500 per person</p>
+              </div>
+              <div class="px-10 py-6">${timelineHTML({ showClosed: true, animate: true })}</div>
+              <div class="px-10 pt-4 pb-6 border-t flex gap-3" style="border-color:var(--divider)">
+                <button class="btn-secondary flex-1" onclick="go('m05')">Refine</button>
+                <button class="btn-primary flex-[1.7]" onclick="go('m08')">Share plan</button>
+              </div>
+            </div>
+          </div>`;
+      } else if (state.view === 'spec') {
+        stage.innerHTML = `
+          <div class="w-full max-w-[1180px] rounded-[20px] p-8 border" style="background:var(--paper);color:var(--ink);border-color:var(--divider)">
+            <div class="text-[13px] font-semibold mb-1" style="color:var(--accent)">Outplan v2 · Signature motion spec</div>
+            <h1 class="serif text-[36px] font-semibold mb-2">Motion spec</h1>
+            <p class="text-[14px] mb-6" style="color:var(--muted)">No looping decoration outside planning, nothing over 2 s except the planning loop, every animation has a reduced-motion fallback.</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-[13px] border-collapse">
+                <thead>
+                  <tr class="border-b" style="border-color:var(--divider);color:var(--muted)">
+                    <th class="py-3 pr-4">Animation</th><th class="py-3 pr-4">Trigger</th><th class="py-3 pr-4">Duration</th><th class="py-3 pr-4">Easing</th><th class="py-3">Reduced-motion fallback</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">1. The ink route</td><td class="pr-4">Plan appears</td><td class="pr-4 font-semibold" style="color:var(--accent)">1.8 s</td><td class="pr-4">cubic-bezier(0.22, 1, 0.36, 1) + spring (300/22)</td><td>Full route and rows with 200 ms fade</td></tr>
+                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">2. The moving sun</td><td class="pr-4">Scroll plan</td><td class="pr-4 font-semibold" style="color:var(--accent)">300 ms crossfade</td><td class="pr-4">Scroll-linked + ease-out tint</td><td>Sun fixed at start time</td></tr>
+                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">3. City wakes up</td><td class="pr-4">Screen 02</td><td class="pr-4 font-semibold" style="color:var(--accent)">3 to 6 s loop</td><td class="pr-4">Organic cluster drift</td><td>Static map with caption only</td></tr>
+                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">4. Paper turn</td><td class="pr-4">Tap Share plan</td><td class="pr-4 font-semibold" style="color:var(--accent)">450 ms</td><td class="pr-4">Spring (240 / 24)</td><td>200 ms crossfade</td></tr>
+                  <tr class="border-b" style="border-color:var(--divider)"><td class="py-3.5 pr-4 serif text-[16px] font-semibold">5. Chip press</td><td class="pr-4">Tap any chip</td><td class="pr-4 font-semibold" style="color:var(--accent)">160 ms</td><td class="pr-4">Spring scale 0.96 to 1.0</td><td>Instant colour swap</td></tr>
+                  <tr><td class="py-3.5 pr-4 serif text-[16px] font-semibold">6. Glass sheet</td><td class="pr-4">Tap stop / Refine</td><td class="pr-4 font-semibold" style="color:var(--accent)">220 ms blur + spring</td><td class="pr-4">Spring (260 / 26)</td><td>180 ms opacity fade</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>`;
+      }
+    }
+
+    function go(v) { state.view = v; render(); }
+    function openStop(id) { state.selectedStop = id; state.view = 'm04'; render(); }
+
+    document.querySelectorAll('[data-view]').forEach(btn => btn.addEventListener('click', () => go(btn.dataset.view)));
+    document.getElementById('toggleNight').addEventListener('click', () => { state.night = !state.night; render(); });
+    document.getElementById('toggleReduced').addEventListener('click', () => { state.reduced = !state.reduced; render(); });
+
+    render();
+  </script>
+</body>
+</html>
