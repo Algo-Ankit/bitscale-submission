@@ -446,7 +446,19 @@ The product is now Outplan and plans the day the person picks, not only Saturday
 - **Known limit:** the clock is the browser's zone (India when an API caller sends none), not the planned city's. Planning another country's city for today can use the wrong "now"; working the zone out from the city is left for the data-provider ticket (EP-03).
 - **Evals plan the coming Saturday after today**, so runs never depend on the hour they start and stay comparable with earlier reports.
 
-## 038 — 50 second time budget for each planner run
+## 038 — Honest results when a plan fails its checks (BUG-01, UX-01)
+
+- **Two texts per issue:** the checker writes a fix note for the AI and a plain line for people.
+  Only the plain line and a `passed` flag leave the server; the AI still gets the full note.
+- **Keep the plan, say it failed:** after the last retry a plan with errors is still shown, under
+  a banner that says it didn't pass, because a rough plan can still be refined. At most 20 lines,
+  errors first, no repeats.
+- **Retries are not failures:** a rejected or badly formed draft shows as a calm step, never a
+  red cross. Red is kept for a plan that ends with problems.
+- **Share links v2:** links carry `passed` and plain lines only. Old v1 links still open with
+  their AI notes dropped. The encoder runs the decoder's schema so it never makes a dead link.
+
+## 039 — 50 second time budget for each planner run
 
 - **Why:** Vercel stops the plan function at 60 s. A long run used to be cut off mid-stream and the
   page blamed the user's network.

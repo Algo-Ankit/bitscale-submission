@@ -130,7 +130,7 @@ describe("runAgent", () => {
     expect(events.at(-1)).toMatchObject({
       type: "plan",
       plan: planAt("W1", 0),
-      check: { total_cost: 100, total_minutes: 90, issues: [] },
+      check: { total_cost: 100, total_minutes: 90, passed: true, issues: [] },
       places: { W1: { name: "Cubbon Park" } },
       weather: { sunset: "17:52" },
     });
@@ -233,8 +233,8 @@ describe("runAgent", () => {
     expect(events).toContainEqual({
       type: "tool_result",
       name: "submit_plan",
-      ok: false,
-      summary: "Plan rejected: Plan costs 5100 but the budget is 2000. Cut 3100.",
+      ok: true,
+      summary: "Checked the draft, adjusting a few details",
     });
     expect(inputs[3]).toEqual([
       {
@@ -242,19 +242,40 @@ describe("runAgent", () => {
         output: { accepted: false, issues: ["Plan costs 5100 but the budget is 2000. Cut 3100."] },
       },
     ]);
-    expect(events.at(-1)).toMatchObject({ type: "plan", check: { issues: [] } });
+    expect(events.at(-1)).toMatchObject({ type: "plan", check: { passed: true, issues: [] } });
   });
 
-  it("ships the plan with its issues after three rejected revisions", async () => {
+  it("marks the plan as not passed, in plain words, after three rejected revisions", async () => {
     const overBudget = { name: "submit_plan", args: planAt("W1", 5000) };
-    const { client } = scriptedLlm(...researchCalls, [overBudget], [overBudget], [overBudget], [overBudget]);
+    const { client, inputs } = scriptedLlm(...researchCalls, [overBudget], [overBudget], [overBudget], [overBudget]);
 
     const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
 
     expect(events.at(-1)).toMatchObject({
       type: "plan",
-      check: { issues: [{ severity: "error", message: "Plan costs 5100 but the budget is 2000. Cut 3100." }] },
+      check: { passed: false, issues: [{ severity: "error", message: "This plan costs 5100, which is 3100 over your 2000 budget." }] },
     });
+    expect(events.at(-2)).toEqual({
+      type: "tool_result",
+      name: "submit_plan",
+      ok: false,
+      summary: "Plan finished with 1 problem it couldn't fix",
+    });
+    expect(JSON.stringify(events)).not.toContain("Cut 3100");
+    expect(JSON.stringify(inputs[5])).toContain("Cut 3100");
+  });
+
+  it("shows a badly formed draft as a calm step and still tells the planner what was wrong", async () => {
+    const broken = { name: "submit_plan", args: { headline: "x" } };
+    const { client, inputs } = scriptedLlm(...researchCalls, [broken], [{ name: "submit_plan", args: planAt("W1", 0) }]);
+
+    const events = await collect(runAgent(request, { llm: client, fetchFn: routedFetch(), today: new Date("2026-12-09") }));
+
+    expect(events.filter((event) => event.type === "tool_result" && event.name === "submit_plan")).toEqual([
+      { type: "tool_result", name: "submit_plan", ok: true, summary: "Checked the draft, adjusting a few details" },
+      { type: "tool_result", name: "submit_plan", ok: true, summary: "Plan accepted: 100 total, 90 min" },
+    ]);
+    expect(JSON.stringify(inputs[3])).toContain("Invalid arguments");
   });
 
   it("stops and asks the user when the agent needs clarification", async () => {

@@ -2,7 +2,7 @@ import { compressToEncodedURIComponent, decompressFromEncodedURIComponent } from
 import { cache } from "react";
 import { z } from "zod";
 import type { AgentEvent } from "./agent/events";
-import { MAX_PEOPLE, planSchema } from "./domain";
+import { MAX_PEOPLE, MAX_SHOWN_ISSUES, planSchema } from "./domain";
 import { money } from "./money";
 import { isCalendarDate } from "./plan-day";
 
@@ -13,7 +13,7 @@ type PlanEvent = Extract<AgentEvent, { type: "plan" }>;
  * Only what the read-only view needs goes in: the plan, its check, the places it stops at
  * and the forecast. The start point stays out, because it can be the sender's own location.
  */
-const SHARE_VERSION = 1;
+const SHARE_VERSION = 2;
 
 /** Links past this length get cut by some chat apps, so the encoder refuses to make one. */
 export const MAX_SHARE_LENGTH = 12_000;
@@ -67,7 +67,7 @@ const weatherSchema = z.object({
 });
 
 const sharedPlanSchema = z.object({
-  v: z.literal(SHARE_VERSION),
+  v: z.union([z.literal(1), z.literal(SHARE_VERSION)]),
   city: z.string().max(120).optional(),
   budget: z.number().positive(),
   people: z.number().int().min(1).max(MAX_PEOPLE).default(1),
@@ -77,9 +77,10 @@ const sharedPlanSchema = z.object({
   check: z.object({
     total_cost: z.number(),
     total_minutes: z.number(),
+    passed: z.boolean().optional(),
     issues: z
       .array(z.object({ severity: z.enum(["error", "warning"]), message: z.string().max(400) }))
-      .max(20)
+      .max(MAX_SHOWN_ISSUES)
       .default([]),
   }),
   places: z
@@ -89,9 +90,20 @@ const sharedPlanSchema = z.object({
   date: z.string().refine(isCalendarDate).optional().catch(undefined),
   weather: weatherSchema.optional(),
   country_code: z.string().max(3).optional(),
+}).transform((shared, ctx) => {
+  const { total_cost, total_minutes, passed, issues } = shared.check;
+  if (shared.v === 1) {
+    return { ...shared, check: { total_cost, total_minutes, passed: !issues.some((issue) => issue.severity === "error"), issues: [] } };
+  }
+  if (passed === undefined) {
+    ctx.addIssue({ code: "custom", message: "check.passed is required" });
+    return z.NEVER;
+  }
+  const unique = issues.filter((issue, i) => issues.findIndex((other) => other.message === issue.message) === i);
+  return { ...shared, check: { total_cost, total_minutes, passed: passed && !issues.some((issue) => issue.severity === "error"), issues: unique } };
 });
 
-export type SharedPlan = z.infer<typeof sharedPlanSchema>;
+export type SharedPlan = z.output<typeof sharedPlanSchema>;
 
 interface ShareInput {
   result: PlanEvent;
@@ -116,13 +128,15 @@ export function encodeShare({ result, budget, people, city }: ShareInput): strin
     budget,
     people,
     plan: result.plan,
-    check: result.check,
+    check: { ...result.check, issues: result.check.issues.slice(0, MAX_SHOWN_ISSUES) },
     places,
     date: result.date,
     weather: result.weather,
     country_code: result.country_code ?? result.start?.country_code,
   };
-  const encoded = compressToEncodedURIComponent(JSON.stringify(payload));
+  const parsed = sharedPlanSchema.safeParse(payload);
+  if (!parsed.success) return undefined;
+  const encoded = compressToEncodedURIComponent(JSON.stringify({ ...parsed.data, v: SHARE_VERSION }));
   return encoded.length <= MAX_SHARE_LENGTH ? encoded : undefined;
 }
 
