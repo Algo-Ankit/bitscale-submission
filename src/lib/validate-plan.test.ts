@@ -200,7 +200,7 @@ describe("validatePlan", () => {
     expect(issue).toEqual({
       severity: "error",
       message: '"Late drinks" runs past midnight (22:00 to 00:30). Every stop must end by 23:55 on the same day.',
-      user_message: '"Late drinks" runs past midnight, and plans have to finish by midnight.',
+      user_message: '"Late drinks" runs past midnight, and plans have to finish by 11:55 PM.',
     });
     expect(review.issues.some((item) => /-\d+ min/.test(item.user_message))).toBe(false);
   });
@@ -213,10 +213,23 @@ describe("validatePlan", () => {
       ]),
       { ...rules, availableMinutes: 240 },
     );
-    expect(review.issues.map((item) => item.user_message)).toContain('"Dessert" starts after midnight, and plans have to finish by midnight.');
+    expect(review.issues.map((item) => item.user_message)).toContain('"Dessert" starts after midnight, and plans have to finish by 11:55 PM.');
     expect(review.issues.some((item) => item.message.includes("starts before"))).toBe(false);
     expect(review.issues.some((item) => /-\d+ min/.test(item.message))).toBe(false);
     expect(review.total_minutes).toBe(240);
+  });
+
+  it("BUG-03: never reports a negative plan length for out-of-order stops", () => {
+    const review = runValidator(
+      plan([
+        { title: "A", start: "18:00", end: "19:00" },
+        { title: "B", start: "07:30", end: "08:30" },
+      ]),
+      { ...rules, availableMinutes: 120 },
+    );
+    expect(review.total_minutes).toBeGreaterThanOrEqual(0);
+    expect(review.issues.some((item) => /-\d+/.test(item.user_message))).toBe(false);
+    expect(review.issues.some((item) => item.severity === "error")).toBe(true);
   });
 
   it("rejects places that did not come from search results", () => {

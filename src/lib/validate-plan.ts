@@ -80,14 +80,15 @@ export function validatePlan(plan: Plan, rules: Rules): PlanReview {
       clockMinutes(stop.start) - clockMinutes(stop.end) > HALF_DAY_MINUTES ||
       (i > 0 && clockMinutes(stops[i - 1].end) - clockMinutes(stop.start) > HALF_DAY_MINUTES),
   );
-  const total_minutes = (crossesMidnight && span < 0 ? span + DAY_MINUTES : span) + firstLeg;
+  const outOfOrder = span < 0 && !crossesMidnight;
+  const total_minutes = (crossesMidnight && span < 0 ? span + DAY_MINUTES : outOfOrder ? 0 : span) + firstLeg;
   return {
     total_cost,
     total_minutes,
     issues: [
       ...budgetIssues(total_cost, rules.budget),
       ...costBreakdownIssues(stops),
-      ...(crossesMidnight ? [] : durationIssues(stops, total_minutes, rules.availableMinutes, firstLeg)),
+      ...(crossesMidnight || outOfOrder ? [] : durationIssues(stops, total_minutes, rules.availableMinutes, firstLeg)),
       ...startIssues(stops[0], rules.startTime, firstLeg),
       ...stopCountIssues(stops.length, rules.availableMinutes, rules.mood),
       ...timelineIssues(stops),
@@ -289,7 +290,7 @@ function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
       issues.push({
         severity: "error",
         message: `"${stop.title}" runs past midnight (${stop.start} to ${stop.end}). Every stop must end by ${LAST_STOP_END} on the same day.`,
-        user_message: `"${stop.title}" runs past midnight, and plans have to finish by midnight.`,
+        user_message: `"${stop.title}" runs past midnight, and plans have to finish by 11:55 PM.`,
       });
     } else if (length <= 0) {
       issues.push({
@@ -310,7 +311,7 @@ function timelineIssues(stops: Plan["stops"]): CheckIssue[] {
       issues.push({
         severity: "error",
         message: `"${stop.title}" starts at ${stop.start}, after midnight. Every stop must end by ${LAST_STOP_END} on the same day.`,
-        user_message: `"${stop.title}" starts after midnight, and plans have to finish by midnight.`,
+        user_message: `"${stop.title}" starts after midnight, and plans have to finish by 11:55 PM.`,
       });
     } else if (previous && startMin < clockMinutes(previous.end)) {
       issues.push({

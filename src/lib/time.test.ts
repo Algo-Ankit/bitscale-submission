@@ -32,6 +32,15 @@ describe("parseDuration", () => {
     expect(parseDuration("30")).toBeNull();
     expect(parseDuration("from 10:00 to 14:00")).toBeNull();
     expect(parseDuration("start 12:00")).toBeNull();
+    expect(parseDuration("10:00")).toBeNull();
+  });
+
+  it("stays fast on long junk input and refuses it", () => {
+    for (const text of ["1h" + " ".repeat(16_000) + "x", "1".repeat(16_000)]) {
+      const started = performance.now();
+      expect(parseDuration(text)).toBeNull();
+      expect(performance.now() - started).toBeLessThan(20);
+    }
   });
 });
 

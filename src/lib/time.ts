@@ -1,11 +1,13 @@
 const UNIT_MINUTES: Record<string, number> = { h: 60, m: 1 };
-const WHOLE_CLOCK = /^(\d{1,2}):([0-5]\d)$/;
+const WHOLE_CLOCK = /^(\d):([0-5]\d)$/;
+const MAX_DURATION_CHARS = 40;
 const CLOCKS = /\b\d{1,2}:\d{2}\b/g;
 const AMOUNT = /(\d+(?:\.\d+)?)\s*(?:(h)(?:ours?|rs?|r)?|(m)(?:in(?:ute)?s?)?)(?![a-z])/g;
-const TRAILING_MINUTES = /\d(?:\.\d+)?\s*h[a-z]*\.?\s*,?\s*(?:and\s*)?(\d{1,2})\s*$/;
+const TRAILING_MINUTES = /\d(?:\.\d+)?\s*h[a-z]*\.?\s*(?:,\s*)?(?:and\s*)?(\d{1,2})\s*$/;
 
-/** Minutes in "4 hours", "1h30", "1 hour 30", "90 min" or "1:30", rounded to whole minutes. */
+/** Minutes in "4 hours", "1h30", "1 hour 30", "90 min" or "1:30", rounded to whole minutes; null past 40 characters. */
 export function parseDuration(text: string): number | null {
+  if (text.length > MAX_DURATION_CHARS) return null;
   const lower = text.toLowerCase().trim();
   const clock = WHOLE_CLOCK.exec(lower);
   if (clock) return Number(clock[1]) * 60 + Number(clock[2]);
